@@ -19,14 +19,14 @@
 #   make clean
 #
 # The original OPC7 (opc7cpu.v, its testbench, emulators and assembler) and the claude-tests are in
-# ../../opc7 (OPC7 below); a missing test .hex is built there. Several checks can run at once with
+# ../opc/opc7 (OPC7 below); a missing test .hex is built there. Several checks can run at once with
 # make -j. Synthesis and Fmax figures: ../synthesis.
 
 CPU    ?= opc7hp
 TESTS  ?= writefmt cmptest optest optest32
 ALLTESTS = cmptest optest optest32 writefmt randtest divtest bittest shifttest p2divtest p2div32test xdivtest multest cmp32test
 
-OPC7    = ../../opc7
+OPC7    = ../opc/opc7
 TESTDIR = $(OPC7)/claude-tests
 HAZGEN   = haz_raw haz_flags haz_jump haz_misc haz_int
 HAZTESTS = $(HAZGEN) haz_steps

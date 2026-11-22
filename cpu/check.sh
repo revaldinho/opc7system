@@ -1,7 +1,7 @@
 #!/bin/bash
 # check.sh test [cpu] - run an OPC7 test (opc/opc7/claude-tests/<test>.hex, or
 # any .hex path) on an opc7h CPU (default opc7hpcpu) with opc7htb.v, and on
-# opc7cpu.v (in ../../opc7) with opc7tb.v, and compare their STORE and OUT sequences. Prints
+# opc7cpu.v (in ../opc/opc7) with opc7tb.v, and compare their STORE and OUT sequences. Prints
 # the halt cycle of each (simulation time / 1000, including 4 reset cycles).
 # Work files go in build/<cpu>.<test> and build/opc7.<test> (plus .$WORKTAG if set, so that
 # runs with different options can share the machine); each run's output
@@ -10,7 +10,7 @@
 # when several simulations share the machine). TBDEFS adds iverilog options for the opc7h CPU's
 # build and SIMARGS vvp plusargs, e.g. TBDEFS=-DWAIT_TEST SIMARGS='+iwp=30 +dwp=30'.
 t=$1; cpu=${2:-opc7hpcpu}
-d=$(cd "$(dirname "$0")" && pwd); opc=$d/../../opc7
+d=$(cd "$(dirname "$0")" && pwd); opc=$d/../opc/opc7
 hex=$opc/claude-tests/$t.hex; [ -e "$t" ] && { hex=$(readlink -f "$t"); t=$(basename "$t" .hex); }
 [ -e "$hex" ] || { echo "no $hex"; exit 2; }
 src=$d/$cpu.v; [ -e "$src" ] || src=$opc/$cpu.v

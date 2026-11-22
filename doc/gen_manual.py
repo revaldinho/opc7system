@@ -6,13 +6,13 @@ gen_manual.py - build the OPC7HP manual, opc7hp_manual.html
 
 Chapter 1 (the programmer's summary) comes from manual_ch1.html; chapter 2, one page per instruction
 in alphabetical order, in the style of Rodnay Zaks's Programming the Z80, comes from the INSTR table below. Every example is
-assembled with ../../opc7/opc7asm.py and its encoded word is put on the page, so the encodings can't
+assembled with ../opc/opc7/opc7asm.py and its encoded word is put on the page, so the encodings can't
 drift from the assembler: the build stops if an example doesn't assemble.
 '''
 import os, sys, re, subprocess, tempfile, html
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASM = os.path.join(HERE, '..', '..', 'opc7', 'opc7asm.py')
+ASM = os.path.join(HERE, '..', 'opc', 'opc7', 'opc7asm.py')
 
 ALL = 'V SWI EI S C Z'.split()
 # timing text by class: (opc7cpu, opc7hpcpu)

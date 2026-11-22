@@ -7,7 +7,7 @@
 # system; 14 for its block RAM one) and IDLE (seconds of quiet that end a run, default 30: from the
 # uncached SDRAM, heapqsort's sorts run silently for longer than 15 s) are passed on. The board must
 # have the loader bitstream (../synthesis/tangnano20k/build_sys.sh loader). Results: build/board.txt.
-d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../.. && pwd); cd $d
+d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd); cd $d
 progs="$*"
 [ -n "$progs" ] || progs=$(for f in build/*/*.hex; do p=$(basename $(dirname $f)); [ "$f" = "build/$p/$p.hex" ] && echo $p; done)
 : > build/board.txt

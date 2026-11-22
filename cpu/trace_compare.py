@@ -4,7 +4,7 @@ trace_compare.py - compare an opc7h CPU's retirement trace with opc7emu.py
 
   trace_compare.py test [cpu]
 
-test is a claude-tests name (../../opc7/claude-tests/<test>.hex) or a path to a .hex
+test is a claude-tests name (../opc/opc7/claude-tests/<test>.hex) or a path to a .hex
 file; cpu is the module (default opc7hpcpu), or a path to a .v file whose
 module has the same name as the file. The CPU is simulated with
 opc7htb.v built with -DRETIRE_TRACE, and opc7emu.py runs the same program with
@@ -16,7 +16,7 @@ before instruction n+1. Registers the RTL has not written yet are 'x' and
 match anything. The first difference is reported with the instructions just
 before it; on success the number of instructions compared is printed.
 Environment: EMU, the Python that runs opc7emu.py (default pypy3 if installed, else
-python3), or EMU=c for the compiled C emulator ../../opc7/opc7emu instead (much faster; it must be
+python3), or EMU=c for the compiled C emulator ../opc/opc7/opc7emu instead (much faster; it must be
 built from the current opc7emu.c, and is refused if it is older); TBDEFS, extra iverilog
 options, and SIMARGS, vvp plusargs (as for check.sh); WORKTAG, a suffix for the work
 directory, so that runs of the same test with different options can run at once.
@@ -24,7 +24,7 @@ directory, so that runs of the same test with different options can run at once.
 import sys, os, re, shutil, subprocess, collections
 
 here = os.path.dirname(os.path.abspath(__file__))
-opc7 = os.path.normpath(os.path.join(here, '..', '..', 'opc7'))   # the original OPC7
+opc7 = os.path.normpath(os.path.join(here, '..', 'opc', 'opc7'))   # the original OPC7
 
 def main():
     if len(sys.argv) < 2:

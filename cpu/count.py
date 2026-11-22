@@ -12,7 +12,7 @@ QUICK = 'writefmt cmptest optest optest32'.split()
 ALL = 'cmptest optest optest32 writefmt randtest divtest bittest shifttest p2divtest p2div32test xdivtest multest'.split()
 
 def run(t):
-    hexf = t if os.path.exists(t) else os.path.join(here, '..', '..', 'opc7', 'claude-tests', t + '.hex')
+    hexf = t if os.path.exists(t) else os.path.join(here, '..', 'opc', 'opc7', 'claude-tests', t + '.hex')
     name = os.path.basename(hexf)[:-4]
     w = os.path.join(here, 'build', 'count.' + name)
     os.makedirs(w, exist_ok=True)

@@ -5,7 +5,7 @@
 # (heapqsort, heapsort, nqsort, pesort), which run for hours in simulation.
 d=$(cd "$(dirname "$0")" && pwd); cd $d; mkdir -p build
 SKIP=" bcpllib sial-check flt jge0m_mlab_nop heapqsort heapsort nqsort pesort "
-T=$(for f in ../../opc7/claude-tests/*.sial ../../opc7/bcpltests/*.sial; do b=$(basename $f .sial); [[ "$SKIP" == *" $b "* ]] || echo $b; done | sort -u)
+T=$(for f in ../opc/opc7/claude-tests/*.sial ../opc/opc7/bcpltests/*.sial; do b=$(basename $f .sial); [[ "$SKIP" == *" $b "* ]] || echo $b; done | sort -u)
 echo $T | tr ' ' '\n' | xargs -P ${JOBS:-10} -I{} sh -c './sysrun.sh {} > build/{}.run 2>&1; tail -1 build/{}.run' > build/all.txt
 n=$(echo $T | wc -w); p=$(grep -c '^PASS' build/all.txt)
 grep -v '^PASS' build/all.txt

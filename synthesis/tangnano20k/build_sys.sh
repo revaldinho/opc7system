@@ -31,7 +31,7 @@ pll_params() {
 }
 p=$1; shift; opts="${*:--nowidelut}"
 d=$(cd "$(dirname "$0")" && pwd); sys=$(cd $d/../../system && pwd); cpu=$(cd $d/../../cpu && pwd); w=$d/build/$p${BRAM:+.bram}
-opc=$(cd $d/../../.. && pwd)
+opc=$(cd $d/../../opc && pwd)
 mhz=${MHZ:-81}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
 [ $mhz = 81 ] && [ $ratio = 2 ] || w=$w.${mhz}m.r$ratio
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}

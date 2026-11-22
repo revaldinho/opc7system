@@ -8,7 +8,7 @@
 #                   synthesise CPU in its test top (tops/top_<cpu>.v: 4K words of block RAM and
 #                   only the LEDs on pins), place and route it with each of SEEDS, and append a
 #                   line to <board>/results.txt (min/median/max Fmax over the seeds)
-#     CPU=opc7      the original OPC7 (../../opc7/opc7cpu.v)
+#     CPU=opc7      the original OPC7 (../opc/opc7/opc7cpu.v)
 #     CPU=opc7h     the reference Harvard OPC7, one instruction at a time (../cpu/opc7hcpu.v)
 #     CPU=opc7hp    the pipelined OPC7 (../cpu/opc7hpcpu.v), the default
 #   make SYNTHOPTS=-nowidelut ...   extra synthesis options (the build files get them in their
@@ -30,7 +30,7 @@ SEEDS ?= 1 2 3
 NOTE  ?=
 SYNTHOPTS ?=
 
-SRCS_opc7   = ../../opc7/opc7cpu.v
+SRCS_opc7   = ../opc/opc7/opc7cpu.v
 SRCS_opc7h  = ../cpu/opc7hcpu.v
 SRCS_opc7hp = ../cpu/opc7hpcpu.v
 SRCS = tops/top_$(CPU).v $(SRCS_$(CPU))

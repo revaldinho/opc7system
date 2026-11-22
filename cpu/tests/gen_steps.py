@@ -6,7 +6,7 @@ gen_steps.py - write haz_steps.s, the pipeline test of mulstep and divstep (adde
   divstep rd, rs, imm   t := rd<<1 | C (33 bits); t >= rs+imm: rd := t-(rs+imm), C := 1; else rd := t, C := 0
 
 Like the hazard tests (gen_hazards.py) it is checked by comparing the CPU's retirement trace with
-opc7emu.py (make hazards, make waits); ../../../opc7/tests/steps.s checks the arithmetic itself.
+opc7emu.py (make hazards, make waits); ../../opc/opc7/tests/steps.s checks the arithmetic itself.
 It has, from a fixed seed:
   - single steps with random and extreme operands, imm 0 and not, C 0 and 1 before them, their rd and
     rs written 1-3 instructions earlier (forwarding), rd and rs the same register, the source read

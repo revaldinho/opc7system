@@ -16,7 +16,7 @@
 # runs at twice the SDRAM's clock (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
 p=$1; aw=${2:-20}
-d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../.. && pwd)   # the repository root
+d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
 for s in $d/../software $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
 [ -n "$src" ] || { echo "no $p.sial in software, claude-tests or bcpltests"; exit 2; }
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
