@@ -1,9 +1,27 @@
-# OPC7HP: Harvard, pipelined OPC7
+# opc7system: a Harvard, pipelined OPC7 and an FPGA computer around it
 
-An alternative implementation of the 32 bit OPC7 (`../opc7`): the same instruction set, with
-separate instruction and data ports (Harvard) and a four stage pipeline, and an FPGA system built
-around it. It depends on the original OPC7 in `../opc7` (opc7cpu.v, the emulators, the assembler,
-the claude-tests and bcpltests) and on the BCPL tools in `../bcpl`.
+OPC7HP is an alternative implementation of the 32 bit OPC7 from the
+[OPC series](https://github.com/revaldinho/opc): the same instruction set, with separate
+instruction and data ports (Harvard) and a four stage pipeline. Around it is an FPGA system
+with a boot ROM, main memory in SDRAM, a UART boot loader and GPIO, running on the Tang Nano 20K.
+
+This work started in the OPC repository as `opc7hp/` and moved here on 23/11/2026, with its history.
+It depends on the OPC repository, included as the git submodule `opc/`, for the original OPC7
+(`opc/opc7`: opc7cpu.v, the emulators, the assembler, the claude-tests and bcpltests), the OPC7
+include files (`opc/include/opc7`) and the BCPL tools (`opc/bcpl`). Clone with
+
+    git clone --recursive <this repository>
+
+or, in a clone made without it, `git submodule update --init`. The submodule is pinned to a
+particular OPC commit; to move to a later one, `git -C opc pull origin master`, check, and commit
+the new `opc` pointer here. A change to the OPC7 tools is made and pushed in the OPC repository
+first, then picked up here the same way.
+
+The test programs the system runs (opc/opc7/claude-tests and opc/opc7/bcpltests) are compiled from
+BCPL, so they need building once in a new clone, with cintsys (the BCPL Cintcode system) on the
+PATH: `make` in each of those two directories compiles them to SIAL and runs them on the emulator
+for their reference outputs. The files it makes are ignored here (`ignore = untracked` for the
+submodule).
 
 ## Layout
 
