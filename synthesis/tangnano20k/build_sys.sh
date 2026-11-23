@@ -8,8 +8,7 @@
 # Fmax, and the bitstream's name. Load it with: openFPGALoader -b tangnano20k build/<prog>/tn20k_sys.fs
 # (into SRAM, lost at power off; -f writes the flash instead)
 # MHZ (default 72; 54, 81, 94.5, 99, 108) sets the system clock and RATIO (default 2, or 1) the
-# SDRAM's, MHZ / RATIO (default 36 MHz: the cached system fails on the chip at 81 MHz, its timing
-# estimate a few % optimistic; 23/11/2026): build/<prog>/ for the defaults, else
+# SDRAM's, MHZ / RATIO (default 36 MHz; few seeds reach 81 MHz): build/<prog>/ for the defaults, else
 # build/<prog>.<MHZ>m.r<RATIO>/. CAP_T overrides the read capture (sdram_cap below).
 # sdram_cap MHZ RATIO: the read capture in system cycles (CAP_T), as measured on the board for the
 # SDRAM clock MHZ / RATIO: 3 SDRAM cycles at 54 MHz (single reads only: bursts need 2.5, which ratio 1
@@ -51,6 +50,7 @@ else
   python3 $sys/sysimg.py $sys/build/$p/$p.hex rom.hex ram.hex 14 --rom loader.hex || exit 1
 fi
 yosys -q -l synth.log -p "read_verilog -DGOWIN ${BRAM:+-DBRAM_ONLY} $d/tn20k_sys.v $d/tn20k_pll.v $sys/opc7hsys.v $sys/opc7_uart.v $sys/sdram_ctrl.v $sys/opc7_cache.v $sys/opc7_memsys.v $cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv tn20k_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} synth_gowin -family gw2a $opts -top tn20k_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
+# nextpnr must have commit 538fd34c (19/11/2026): before it the caches' addresses were not timed.
 # place and route with SEEDS seeds at once (default 16), keeping the fastest that meets MHZ: the
 # cached system's paths are near the clock, and nextpnr's result varies with the seed
 best=; bestf=0

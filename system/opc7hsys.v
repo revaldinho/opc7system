@@ -1,8 +1,9 @@
-// opc7hsys.v - OPC7 system: opc7hpcpu with a boot ROM, main memory in block RAM or SDRAM (no caches
-// yet), and I/O. Board independent; a board top adds the clock, reset and pins.
+// opc7hsys.v - OPC7 system: opc7hpcpu with a boot ROM, main memory in block RAM or SDRAM (with caches
+// or without), and I/O. Board independent; a board top adds the clock, reset and pins.
 //
 // Memory (word addresses, both CPU ports):
-//   0x00000-0x00FFF  boot ROM, 4K words, two read ports (instruction and data): ROM_FILE
+//   0x00000-0x00FFF  boot ROM, 4K words: ROM_FILE (with caches, behind them: lines are filled from it;
+//                    else two read ports, instruction and data)
 //   0x01000-0xFFFFF  RAM. With SDRAM 0: block RAM, 2**RAM_AW words repeated through the space, loaded
 //                    from RAM_FILE. With SDRAM 1 (added 22/11/2026): the SDRAM, through sdram_ctrl.v,
 //                    all of it (the low 1M words of a 2M word part). The RAM words under the ROM are
@@ -16,7 +17,8 @@
 // With SDRAM and CACHE (the default, 23/11/2026) each port has a cache in front of the SDRAM
 // (opc7_cache.v: direct mapped, 8 word lines; 2**IC_AW words for instructions, 2**DC_AW for data,
 // write-through with a 4 word write buffer: opc7_memsys.v). A hit answers in one cycle; a miss fills
-// the line (after the write buffer is empty), about 12 SDRAM cycles. A system reset invalidates
+// the line (after the write buffer is empty), about 13 SDRAM cycles, or from the ROM in 8 cycles of clk
+// and a few more (since 23/11/2026 the ROM is read only by line fills, which keeps it off the CPU's paths). A system reset invalidates
 // both caches, and so must a program that writes code before running it (OUT to 0x30).
 // Without CACHE (uncached SDRAM), the ROM, the block RAM and I/O answer in one cycle. An SDRAM access holds its port's wait input
 // (iwait, dwait) high until the word is read or written (about 7 SDRAM cycles); the two ports share the SDRAM,
@@ -80,14 +82,16 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
     if (d_take) d_src <= vio ? SRC_IO : d_rom ? SRC_ROM : SRC_RAM;
   end
 
-  // the boot ROM
+  // the boot ROM: read by the memory side's line fills with caches (rom_fa), else by the two ports
+  localparam  CACHED = SDRAM && CACHE;
+  wire [11:0] rom_fa;
   reg  [31:0] rom [0:4095];
   initial $readmemh(ROM_FILE, rom);
   // read at every edge (the takes come late in the cycle, too late for a block RAM's enable); the
   // word read just after a take is kept (rom_dh, rom_ih) for a reply that a wait delays
   reg  [31:0] rom_d = 0, rom_i = 0, rom_dh = 0, rom_ih = 0;
   reg         d_new = 1'b0, i_new = 1'b0;      // the cycle after a take
-  always @(posedge clk) rom_d <= rom[address[11:0]];
+  always @(posedge clk) rom_d <= rom[CACHED ? rom_fa : address[11:0]];
   always @(posedge clk) rom_i <= rom[iaddr[11:0]];
   always @(posedge clk) begin
     {d_new, i_new} <= {d_take, i_take};
@@ -116,17 +120,17 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
     wire [19:0] i_fa, d_fa, w_a;
     wire [31:0] f_data, w_d;
     opc7_cache #(.SIZE_AW(IC_AW), .WRITE(0), .HIT2(IC_HIT2)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
-      .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take && !i_rom), .addr(iaddr), .we(1'b0), .wdata(32'h0),
+      .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take), .addr(iaddr), .we(1'b0), .wdata(32'h0),
       .wait_o(iwait), .rdata(ram_ri), .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd),
       .f_data(f_data), .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
     opc7_cache #(.SIZE_AW(DC_AW), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
-      .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda && !d_rom), .addr(address), .we(!rnw), .wdata(dout),
+      .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda), .addr(address), .we(!rnw), .wdata(dout),
       .wait_o(dwait), .rdata(ram_rd), .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd),
       .f_data(f_data), .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));
     opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US)) mem(
       .clk(clk), .rst_n(rst_n), .i_req(i_freq), .i_addr(i_fa), .i_valid(i_fv), .i_done(i_fd),
       .d_req(d_freq), .d_addr(d_fa), .d_valid(d_fv), .d_done(d_fd), .rdata(f_data),
-      .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full), .w_empty(w_empty), .ready(),
+      .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full), .w_empty(w_empty), .rom_addr(rom_fa), .rom_data(rom_d), .ready(),
       .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
       .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),
       .sdram_dqm(sdram_dqm), .sdram_dq(sdram_dq));
@@ -210,6 +214,6 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
     if (io_v) io_q <= io_rd ? io_rdata : 32'h0;   // 0 outside the decoded range
 
   // the replies, from where each port's last request went
-  assign din  = d_src == SRC_IO ? io_q : d_src == SRC_ROM ? rom_dr : ram_rd;
-  assign idin = i_src_rom ? rom_ir : ram_ri;
+  assign din  = d_src == SRC_IO ? io_q : !CACHED && d_src == SRC_ROM ? rom_dr : ram_rd;
+  assign idin = !CACHED && i_src_rom ? rom_ir : ram_ri;
 endmodule

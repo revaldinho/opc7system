@@ -77,8 +77,8 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
 </header>
 
 <div class="figs">
-  <div class="fig"><b>72 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 36 MHz; 80.7 MHz estimated Fmax</span></div>
-  <div class="fig"><b>2986</b><span>logic cells on the Tang Nano 20K (LUT4 + ALU)</span></div>
+  <div class="fig"><b>72 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 36 MHz; 80.3 MHz estimated Fmax, and 81 MHz works</span></div>
+  <div class="fig"><b>2919</b><span>logic cells on the Tang Nano 20K (LUT4 + ALU)</span></div>
   <div class="fig"><b>1M words</b><span>main memory in SDRAM, behind 8K-word instruction and 4K-word data caches; 34 of 46 block RAMs</span></div>
   <div class="fig"><b>115200</b><span>baud UART, 16-entry FIFOs each way</span></div>
 </div>
@@ -92,7 +92,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
     </div>
     <div class="col">
       <div class="lbl">Memory (vda)</div>
-      <div class="blk"><b>Boot ROM 0x00000-0x00FFF</b><span>4K words, two read ports, so instruction and data reads never clash. Not cached. Holds the boot loader and the console routines.</span></div>
+      <div class="blk"><b>Boot ROM 0x00000-0x00FFF</b><span>4K words, behind the caches: lines below 0x1000 are filled from it (without caches, two read ports). Holds the boot loader and the console routines.</span></div>
       <div class="blk"><b>RAM 0x01000-0xFFFFF</b><span>The in-package SDRAM (64 Mbit, 32 bits wide), one word an access, at half the CPU's clock on a clock enable (one clock domain), about 14 CPU cycles: the port's wait input is held meanwhile. Or 16K words of block RAM (BRAM=1).</span></div>
       <div class="blk"><b>I-cache, D-cache</b><span>8K and 4K words, direct mapped, 8-word lines filled by an SDRAM burst; one-cycle hits. Write-through data cache with a 4-word write buffer, emptied before any fill.</span></div>
     </div>
@@ -132,7 +132,8 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td>2</td><td>UART boot loader in ROM, host loader and test runner.</td><td><span class="pill done">done 22 Nov</span></td></tr>
       <tr><td>3</td><td>Main memory in SDRAM on the Tang Nano 20K, without caches: controller, bring-up test, checking model.</td><td><span class="pill done">done 22 Nov</span></td></tr>
       <tr><td>4</td><td>Instruction and data caches with SDRAM burst fills, tested by a random-traffic testbench, all programs in simulation and on the board. At 72 MHz.</td><td><span class="pill done">done 23 Nov</span></td></tr>
-      <tr><td>4a</td><td>Back towards 81 MHz: a change to how the CPU takes its waits (a fetch stage or skid buffer), so that a cache's wait acts on the next cycle.</td><td><span class="pill next">next</span></td></tr>
+      <tr><td>4a</td><td>81 MHz: the boot ROM behind the caches, and nextpnr's port B address timing fixed. All programs pass at 81 MHz on the board and in simulation; the default stays 72 for margin.</td><td><span class="pill done">done 23 Nov</span></td></tr>
+      <tr><td>4b</td><td>Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze). Store stalls (a full write buffer, about 10% of cycles in the median program, 34% in sudoku) matter as much.</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5</td><td>SDRAM on the ECP5 boards (ULX3S, Colorlight i9: 16 bits wide, two transfers a word).</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>6</td><td>SD card loading, PS/2 keyboard, HDMI frame buffer, other cache designs.</td><td><span class="pill plan">later</span></td></tr>
       <tr><td>7</td><td>The CPC-CPLINK interface (a link to an Amstrad CPC as terminal).</td><td><span class="pill plan">last</span></td></tr>
@@ -162,7 +163,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <ul class="plain">
         <li><b>On the board, block RAM:</b> hello and echo (13 Nov); then through the loader, 37 of 48 programs. The other 11 need more heap or stack than 16K words leaves with the BCPL start-up's layout.</li>
         <li><b>On the board, SDRAM:</b> the bring-up test, 2M words written and read back in every pass with no error; then at 54 MHz 28 programs through the loader, all passing, among them eval, ex7, enig, enigma-m3, heapsort and heapqsort, which 16K words was too small for. At 81 MHz with the SDRAM at 40.5 (23 Nov): the bring-up test with no error, and 30 programs, all passing.</li>
-        <li><b>On the board, caches:</b> all 63 programs through the loader pass at 72 MHz (23 Nov), the big sorts among them. Against the block RAM system at 54 MHz: median 1.12&times; on the 35 programs that run over 5 ms, up to 1.32&times; (the clock ratio) for programs that stay in the caches, 0.8&times; for the worst (sudoku, ack).</li>
+        <li><b>On the board, caches:</b> all 63 programs through the loader pass at 72 MHz and, with the ROM behind the caches, at 81 MHz (23 Nov), the big sorts among them. At 72 MHz: Against the block RAM system at 54 MHz: median 1.12&times; on the 35 programs that run over 5 ms, up to 1.32&times; (the clock ratio) for programs that stay in the caches, 0.8&times; for the worst (sudoku, ack).</li>
         <li><b>In simulation:</b> all 58 claude-tests and bcpltests programs pass through the loader (sysall.sh), and echo with its input; a load through records, each loader command, and a break during a run, followed by a correct second run. With the SDRAM model: hello, fact, writefmt, cmptest, echo, a load through records and a break, with no timing errors; hello, fact, cmptest and echo also at 108 and 81 MHz with the SDRAM at half the clock.</li>
       </ul>
     </div>
@@ -174,15 +175,15 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
   <div class="scroll"><table>
     <thead><tr><th></th><th class="num">System</th><th class="num">CPU alone</th></tr></thead>
     <tbody>
-      <tr><td>Logic cells (LUT4 + ALU)</td><td class="num">2986</td><td class="num">1333</td></tr>
-      <tr><td>Flip-flops</td><td class="num">1327</td><td class="num">416</td></tr>
-      <tr><td>RAM16 (register file, UART FIFOs)</td><td class="num">20</td><td class="num">16</td></tr>
+      <tr><td>Logic cells (LUT4 + ALU)</td><td class="num">2919</td><td class="num">1333</td></tr>
+      <tr><td>Flip-flops</td><td class="num">1267</td><td class="num">416</td></tr>
+      <tr><td>RAM16 (register file, UART FIFOs, write buffer)</td><td class="num">33</td><td class="num">16</td></tr>
       <tr><td>Block RAM</td><td class="num">34 of 46</td><td class="num">8</td></tr>
       <tr><td>PLL</td><td class="num">1 of 2</td><td class="num">0</td></tr>
-      <tr><td>Fmax estimate</td><td class="num">80.7 MHz</td><td class="num">109.9 MHz</td></tr>
+      <tr><td>Fmax estimate</td><td class="num">80.3 MHz</td><td class="num">109.9 MHz</td></tr>
     </tbody>
   </table></div>
-  <p class="note">The system: the loader bitstream at 72 MHz with the caches, -nowidelut, the best of 16 nextpnr seeds (the uncached SDRAM system: 2233 cells, 8 block RAMs, 86.1 MHz) (the block RAM system: 1993 cells, 40 block RAMs, 87 MHz). The CPU alone: opc7hpcpu with mulstep and divstep, the 5-seed median from 13 November in its test top (4K-word RAM). Cells are counted as in results.txt.</p>
+  <p class="note">The system: the loader bitstream at 72 MHz with the caches, -nowidelut, the best of 16 nextpnr seeds (with nextpnr before its port B fix, so too high: the uncached SDRAM system 2233 cells, 8 block RAMs, 86.1 MHz; the block RAM system 1993 cells, 40 block RAMs, 87 MHz). The CPU alone: opc7hpcpu with mulstep and divstep, the 5-seed median from 13 November in its test top (4K-word RAM). Cells are counted as in results.txt.</p>
 </section>
 
 <section>
@@ -193,9 +194,9 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
     <li><b>Breaks through the Tang Nano's USB bridge.</b> The bridge (a BL616) doesn't pass on a real break, so sysload.py sends a zero byte at 9600 baud, which holds the line low for 0.94 ms, over 100 bit times at 115200.</li>
     <li><b>Memory layout.</b> The BCPL start-up code puts the heap at 0xFEFFF and the stack frames 4K words above the global vector, for a large memory: with the SDRAM's 1M words every program gets the layout it has in the emulator. With 16K words of block RAM, repeated through the space, they can collide.</li>
     <li><b>SDRAM clock.</b> The SDRAM clock is the system clock inverted, from an ODDR in the pin's I/O cell. Through general routing (nextpnr can't reach the pin with dedicated clock routing) its delay moved the read data a cycle later than expected; with the ODDR the data is valid from 37-49 ns after a READ, measured at 54 and 40.5 MHz. The capture point is set per SDRAM clock: 3 cycles at 54 MHz, 2.5 at 40.5.</li>
-    <li><b>Clock speed.</b> 108 MHz with the SDRAM at 54 was the aim, and the SDRAM side works there, but the system routes at about 85 MHz: the CPU's paths. yosys and nextpnr don't work harder for a harder target, so 81 MHz was the target. With the caches a build at 81 MHz (82.2 MHz estimated) fails on the chip, the same way every run, while 72 MHz (80.7 estimated) passes everything: nextpnr's estimate for this chip is a few per cent optimistic. The caches' replies and waits come from block RAM late in the cycle, into the CPU's fetch and stall logic; more speed needs the CPU to take its waits a cycle later.</li>
+    <li><b>Clock speed.</b> 108 MHz with the SDRAM at 54 was the aim, and the SDRAM side works there, but the system routes at about 85 MHz: the CPU's paths. yosys and nextpnr don't work harder for a harder target, so 81 MHz was the target. With the caches a build at 81 MHz first failed on the chip: nextpnr before 19 Nov (538fd34c) did not time the port B address of a dual-port block RAM, so the caches' addresses were unchecked. Placed with the path timed, and the ROM behind the caches, 81 MHz passes everything (82.2 MHz estimated). Fmax figures from before that fix are too high for any design that reads a block RAM on port B. The limiting path is the data cache's wait to the instruction cache's address; more speed needs the CPU to take a miss a cycle later.</li>
     <li><b>Read window with bursts.</b> A single read leaves its word on the bus, so late captures looked right; in a burst the next word follows. Measured with alternating words: the data is valid from about 1.5 cycles + 10 ns to 2.5 cycles + 6.5 ns after a READ; captured at 2.5 cycles at 36 and 40.5 MHz.</li>
-    <li><b>Distributed RAM tags.</b> The data cache's tags in LUT RAM (off the block RAM's slow output) pass in simulation but failed on the board; block RAM tags are used.</li>
+    <li><b>Distributed RAM tags.</b> The data cache's tags in LUT RAM failed on the board at first, from the same untimed paths; timed properly they work but are no faster, so block RAM tags are used.</li>
     <li><b>Halt.</b> opc7hpcpu gained a <code>hlt</code> output so the system can stop the CPU at the end of a program. Without it, a finished program would return to address 0 and start again.</li>
     <li><b>Checked on the board.</b> The UART pins (69 TX, 70 RX), S1 (pin 88) and the halt LED work as constrained.</li>
   </ul>

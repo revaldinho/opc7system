@@ -12,6 +12,7 @@
 // request is taken: from the RAM in the compare cycle, then from rep_q, which keeps it. wait comes from the cache's registered state and
 // its RAMs only, as the CPU needs; it is also high while the cache is being invalidated, and for the
 // data cache while the write buffer is full (w_full), so that every write taken can be pushed.
+// The first 2**RO_AW words are read only (the boot ROM): a store there doesn't update a cached line.
 // A store answers at once (the CPU needs no reply); if it hits, its word is written into the line in
 // the next cycle, and a load taken at that same edge, of that word, gets the new value (bypass: the
 // two registered addresses are compared in the load's compare cycle).
@@ -23,7 +24,7 @@
 // cpu_rst is high a request taken is dropped. xwait is more wait, from the system's registers.
 // HIT2 1 makes a read wait in its compare cycle as well (a hit then answers in two cycles), so that
 // wait depends on the cache's registers only, not on its RAMs: a shorter path into the CPU.
-module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TAG_LUTRAM = 0) (
+module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TAG_LUTRAM = 0, RO_AW = 12) (
   input clk, input rst_n, input cpu_rst, input inv, input xwait,
   input take, input [19:0] addr, input we, input [31:0] wdata,
   output wait_o, output [31:0] rdata,
@@ -43,8 +44,7 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TA
   always @(posedge clk) d_q <= dram[addr[SIZE_AW-1:0]];
   // the tags: in block RAM, or with TAG_LUTRAM in distributed RAM, read into a register (t_q then
   // comes from a flip-flop, not from a block RAM's slower output: wait is on the CPU's critical path).
-  // TAG_LUTRAM passes in simulation, but a Tang Nano build of it with the data cache's 512 tags failed
-  // on the board (fact printed no digits; 23/11/2026), where block RAM tags pass: not used.
+  // TAG_LUTRAM works on the board but is no faster on the Tang Nano (81.3 MHz against 82.2): not used.
   wire           tw_en;
   wire [LINES_AW-1:0] tw_a;
   wire [TAG_W:0] tw_d;
@@ -79,7 +79,8 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TA
   wire        hit  = t_q == {1'b1, q_a[19:SIZE_AW]};
   wire        look = run && q_v && !inv_pend;                      // the tag compare cycle
   wire        miss = look && !q_we && !hit;
-  wire        upd  = WRITE && look && q_we && hit;                // a store hit: write its word
+  wire        q_ro = q_a[19:RO_AW] == 0;                           // in the ROM: never written
+  wire        upd  = WRITE && look && q_we && hit && !q_ro;       // a store hit: write its word
   // HIT2: a read waits in its compare cycle too, so that wait comes from registers only (a hit
   // answers a cycle later): for timing
   assign wait_o = !run || inv_pend || xwait || (HIT2 ? q_v && !q_we : miss) || (WRITE && w_full);

@@ -84,20 +84,40 @@ reset and by an OUT to 0x30 (bit 0 instructions, bit 1 data), which the loader's
 46 block RAMs are in use: the ROM 8, the instruction cache 16 for data and 1 for tags, the data
 cache 8 and 1.
 
-The clock is 72 MHz (27 x 8 / 3), the SDRAM at half that, 36 MHz. At 81 MHz the cached system meets
-timing only on some nextpnr seeds (82.2 MHz at best, of 16), and on the chip such a build fails
-(comptest, mrsort, mrsort2, heapqsort and pesort, the same way every run), while all of them pass
-at 72 MHz, whose build estimates about 81 MHz: nextpnr's estimate for this chip is a few per cent
-optimistic, and a margin of 10% or more is wise. The limiting paths are the caches' replies and
-waits into the CPU's fetch and stall logic (a cache's wait comes from its tag RAM's compare, in the
-same cycle); restructuring the CPU's logic for them (a Shannon expansion on the waits) didn't help,
-since abc remerges it. Getting back to 81 MHz needs a change in how the CPU takes its waits (a fetch
-stage or skid buffer, so that a wait only acts on the next cycle). build_sys.sh places and routes
-with 16 seeds at once and keeps the fastest that meets the clock (SEEDS, ALLOW_FAIL for experiments).
+The boot ROM is behind the caches: a fill of a line below 0x1000 reads it from the ROM instead of the
+SDRAM, a word a cycle, so the ROM is on none of the CPU's own paths.
+
+**Use a nextpnr that has commit 538fd34c (19/11/2026), binary and chip database together.** Before it,
+nextpnr did not time the port B address of a dual-port block RAM at all (one line of
+gowin_arch_gen.py added the arcs to the wrong cell type). Both caches read the CPU's address on port B,
+so the longest paths, a cache's wait through the CPU's stall logic and next PC to the instruction
+cache's address, were not in its reports. Figures from before are too high for any design that reads
+a block RAM on port B (with the fix and the fanout delays that came with it, e4c78599):
+
+| | seeds | median | best |
+|---|---|---|---|
+| caches, ROM with ports of its own (c881d2a), placed for 72 MHz | 16 | 68.1 | 75.3 MHz |
+| ROM behind the caches, placed for 81 MHz | 31 | 75.3 | 82.2 MHz |
+| ROM behind the caches, placed for 72 MHz (the default build) | 16 | 75.1 | 80.3 MHz |
+
+The same netlist at 81 MHz on the board: placed by the old nextpnr ("88.35 MHz") 5 of 6 programs
+failed; placed with only the port B line corrected (81.06 MHz) the same 6 passed, the five that had
+always failed at 81 (comptest, mrsort, mrsort2, heapqsort, pesort) among them; placed by the new
+nextpnr (82.2 MHz) all 63 programs pass, and 58 of 58 in simulation. So the failures at 81 MHz that
+c881d2a puts down to an optimistic estimate were untimed paths.
+
+The default clock is 72 MHz (27 x 8 / 3), the SDRAM at half that, 36 MHz; MHZ=81 builds at 81 and 40.5,
+which few seeds reach (2 of 31). The limiting path is still the data cache's tag compare through wait
+and the next PC to the instruction cache's address. More speed needs the CPU to take a miss a cycle
+later (assume a hit; a registered freeze for a miss): timing mock-ups give about 92 MHz (median, and
+before the new fanout delays). A fetch stage adds nothing to that and costs a cycle a taken jump.
+build_sys.sh places and routes with 16 seeds at once and keeps the fastest that meets the clock (SEEDS,
+ALLOW_FAIL for experiments); a seed now and then fails to route, and is ignored.
 
 Two more findings:
-- The data cache's tags in distributed RAM (TAG_LUTRAM), to take the block RAM's slow output off the
-  wait path, pass in simulation but failed on the board (fact printed no digits): block RAM tags pass.
+- The data cache's tags in distributed RAM (DC_TAG_LUTRAM) were thought to fail on the board; that was the
+  untimed paths too. Timed properly they pass (6 programs at 72 MHz, 8 at 81) but are no faster (81.3 MHz
+  at best, median 77.2): block RAM tags stay.
 - The read window must be measured with bursts: a single read leaves its word on the bus, so a late
   capture looks right; in a burst the next word follows a cycle later. sdram_test has a burst mode
   (BURST=1), with every other word inverted so that almost every bit changes between words. In SDRAM

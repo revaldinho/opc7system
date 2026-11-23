@@ -1,6 +1,6 @@
 // tn20k_sys.v - the OPC7 system (opc7hsys.v) on the Tang Nano 20K: 27 MHz in, CLK_KHZ from the PLL
 // (the SDRAM at CLK_KHZ / RATIO, capturing read data CAP_T cycles after a READ: all set by build_sys.sh,
-// by default 81 MHz and 40.5),
+// by default 72 MHz and 36),
 // UART on the onboard USB serial bridge (115200 baud), the RAM in the in-package SDRAM (1M words; its
 // pins are the GW2AR-18's internal ones, known to the tools by these port names), or with BRAM_ONLY
 // defined, 16K words of block RAM as before (22/11/2026). Reset is a power-on
