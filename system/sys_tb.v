@@ -10,20 +10,26 @@
 // which resets the system into the boot loader; then uart.in is sent again from its start.
 // With SDRAM 1 (iverilog -P sys_tb.SDRAM=1) the RAM is the SDRAM, through sdram_ctrl.v, with the model
 // sdram_model.v (its clock delayed 4 ns, as on the Tang Nano 20K), loaded from ram.hex at the start;
+// VIDEO 1 (and VMODE) adds the display; its picture is not checked here (video_tb.v does that).
 // with RATIO 2 (-P sys_tb.RATIO=2) the SDRAM runs at half the system clock (CLK_KHZ: by default
 // 54000 x RATIO), capturing read data CAP_T system cycles after a READ (as the board build does).
 `timescale 1ns / 1ps
 module sys_tb;
-  parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO;
+  parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
   reg clk = 0, rst_n = 0;
   wire tx, halted;
   reg  rx = 1'b1;
+  reg  pclk1 = 1'b0, half = 1'b0;                // the display's clock: 64.8 MHz, or with VMODE 0 clk and an enable
+  generate if (VIDEO && VMODE) begin : pc always #7.716 pclk1 = !pclk1; end endgenerate
+  always @(posedge clk) half <= !half;
+  wire pclk = VMODE ? pclk1 : clk, pce = VMODE ? 1'b1 : half;
   wire [31:0] gpio_out, gpio_oe;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
-             .SDRAM_CAP_T(CAP_T)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
+             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
+    .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .sdram_clk(sclk), .sdram_cke(scke), .sdram_cs_n(scs_n), .sdram_ras_n(sras_n), .sdram_cas_n(scas_n),
     .sdram_we_n(swe_n), .sdram_addr(saddr), .sdram_ba(sba), .sdram_dqm(sdqm), .sdram_dq(sdq));
   sdram_model #(.T_CLK(4.0)) sdram(.clk(sclk), .cke(scke), .cs_n(scs_n), .ras_n(sras_n), .cas_n(scas_n), .we_n(swe_n),

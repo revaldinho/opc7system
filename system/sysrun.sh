@@ -1,5 +1,6 @@
 #!/bin/bash
-# sysrun.sh prog [ram_aw] - build a BCPL program for the OPC7 system and run it on sys_tb.v.
+# sysrun.sh prog [ram_aw] - build a BCPL program (or an assembler one, ../software/<prog>.s) for the OPC7
+# system and run it on sys_tb.v. VIDEO=1 includes the display (VMODE=0: its 800 x 600 mode).
 # prog is a name in ../software, opc7/claude-tests or opc7/bcpltests, searched in that order (its
 # .sial, with that directory's bcpllib.sial, or the claude-tests one if it has none). The
 # program is assembled with opc7sys_rom.s in place of opc7_rom.s. The boot ROM is the boot loader
@@ -18,10 +19,13 @@
 p=$1; aw=${2:-20}
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
 for s in $d/../software $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
+[ -e $d/../software/$p.s ] && src=$d/../software        # an assembler program
 [ -n "$src" ] || { echo "no $p.sial in software, claude-tests or bcpltests"; exit 2; }
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
-w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
-python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial -f $lib -s $opc/bcpl/opc7_syslib.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
+if [ -e $src/$p.s ] && [ $src = $d/../software ]; then cp $src/$p.s $p.tmp.s; else
+  python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial -f $lib -s $opc/bcpl/opc7_syslib.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/opc7sys_rom.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
 cat $opc/include/opc7/macros.s $d/opc7sys_loader.s $d/opc7sys_rom.s > loader.s
@@ -34,7 +38,7 @@ else
   printf 'g\r' > uart.in
 fi
 [ -e $src/$p.stdin ] && cat $src/$p.stdin >> uart.in
-iverilog -o sim ${SDRAM:+-P sys_tb.SDRAM=1} ${UNCACHED:+-P sys_tb.CACHE=0} ${RATIO:+-P sys_tb.RATIO=$RATIO} ${MHZ:+-P sys_tb.CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+-P sys_tb.CAP_T=$CAP_T} $d/sys_tb.v $d/opc7hsys.v $d/opc7_uart.v $d/sdram_ctrl.v $d/sdram_model.v $d/opc7_cache.v $d/opc7_memsys.v $d/../cpu/opc7hpcpu.v || exit 1
+iverilog -o sim ${SDRAM:+-P sys_tb.SDRAM=1} ${UNCACHED:+-P sys_tb.CACHE=0} ${RATIO:+-P sys_tb.RATIO=$RATIO} ${MHZ:+-P sys_tb.CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+-P sys_tb.CAP_T=$CAP_T} ${VIDEO:+-P sys_tb.VIDEO=1} ${VMODE:+-P sys_tb.VMODE=$VMODE} $d/sys_tb.v $d/opc7hsys.v $d/opc7_uart.v $d/sdram_ctrl.v $d/sdram_model.v $d/opc7_cache.v $d/opc7_memsys.v $d/opc7_video.v $d/../cpu/opc7hpcpu.v || exit 1
 timeout ${TIMEOUT:-3600} vvp -n sim $SIMARGS > sim.log
 tail -1 sim.log
 # the program's output: uart.out after the loader's echo of the last g (so the last run, after any

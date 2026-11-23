@@ -8,12 +8,16 @@
 //                    from RAM_FILE. With SDRAM 1 (added 22/11/2026): the SDRAM, through sdram_ctrl.v,
 //                    all of it (the low 1M words of a 2M word part). The RAM words under the ROM are
 //                    not reachable. Writes to the ROM are ignored.
-// I/O (IN/OUT, qualified by vio; addresses with bits 15-8 zero, others read 0, writes ignored):
+// I/O (IN/OUT, qualified by vio; undecoded addresses read 0, writes ignored):
 //   0x00-0x01  UART: 0 status (read: bit 0 TX room, bit 1 RX data; write: empty the FIFOs), 1 data
 //   0x10-0x12  GPIO: 0x10 input pins (read), 0x11 output register, 0x12 direction (1 = drive)
 //   0x20-0x21  CPC-CPLINK (not yet: reads 0)
 //   0x30       cache control: write bit 0 to invalidate the instruction cache, bit 1 the data cache;
 //              reads bit 0 set if there is an instruction cache, bit 1 a data cache (0 without)
+//   with VIDEO 1 (24/11/2026), opc7_video.v's display: 0x40 its control, 0x1000-0x1FFF the 512 x 256
+//              frame by words, 0x4000-0x7FFF by bytes. An IN of these takes a cycle more than others.
+//              pclk is the pixel clock and pce its enable (VMODE 1: 64.8 MHz and 1; VMODE 0: clk and
+//              one cycle in two); without VIDEO they and the vid outputs aren't used.
 // With SDRAM and CACHE (the default, 23/11/2026) each port has a cache in front of the SDRAM
 // (opc7_cache.v: direct mapped, 8 word lines; 2**IC_AW words for instructions, 2**DC_AW for data,
 // write-through with a 4 word write buffer: opc7_memsys.v). A hit answers in one cycle; a miss fills
@@ -36,11 +40,12 @@
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", UART_DIV = 469,
                   BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 13, DC_AW = 12, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
-                  SDRAM_INIT_US = 200) (
+                  SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1) (
   input clk, input rst_n,
   input uart_rx, output uart_tx,
   input [31:0] gpio_in, output [31:0] gpio_out, output [31:0] gpio_oe,
   output halted,
+  input pclk, input pce, output vid_r, output vid_g, output vid_b, output vid_hs, output vid_vs,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
   output sdram_we_n, output [10:0] sdram_addr, output [1:0] sdram_ba, output [3:0] sdram_dqm,
   inout [31:0] sdram_dq);
@@ -111,7 +116,10 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
     io_v <= d_take && vio && rst_i_n;
     if (d_take && vio) {io_a, io_we, io_wd} <= {address[15:0], !rnw, dout};
   end
-  wire        io_w = io_v && !io_we;
+  reg         vid_w = 1'b0;                   // a display IN's second wait cycle (its block RAM's read)
+  wire        vid_sel;
+  wire        io_w = (io_v && !io_we) || vid_w;
+  always @(posedge clk) vid_w <= io_v && !io_we && vid_sel && rst_i_n;
   // cache control, an OUT to 0x30: bit 0 invalidates the instruction cache, bit 1 the data cache
   wire        cc_wr = io_v && io_we && io_a == 16'h0030;
   wire        m_dwait;                        // the memory's data port wait (dwait: or io_w)
@@ -209,9 +217,19 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
   wire [31:0] cc_rdata = io_a[3:0] == 4'h0 && SDRAM && CACHE ? 32'h3 : 32'h0;
   wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata : 32'h0;
+  // the display
+  wire [31:0] vid_rdata;
+  generate if (VIDEO) begin : video
+    opc7_video #(.MODE(VMODE)) vid(.clk(clk), .rst(!rst_i_n), .io_v(io_v), .io_we(io_we), .io_a(io_a), .io_wd(io_wd),
+      .sel(vid_sel), .rdata(vid_rdata), .pclk(pclk), .pce(pce),
+      .vid_r(vid_r), .vid_g(vid_g), .vid_b(vid_b), .vid_hs(vid_hs), .vid_vs(vid_vs));
+  end else begin : no_video
+    assign {vid_sel, vid_rdata, vid_r, vid_g, vid_b, vid_hs, vid_vs} = 0;
+  end endgenerate
   reg  [31:0] io_q = 0;
   always @(posedge clk)
     if (io_v) io_q <= io_rd ? io_rdata : 32'h0;   // 0 outside the decoded range
+    else if (vid_w) io_q <= vid_rdata;
 
   // the replies, from where each port's last request went
   assign din  = d_src == SRC_IO ? io_q : !CACHED && d_src == SRC_ROM ? rom_dr : ram_rd;
