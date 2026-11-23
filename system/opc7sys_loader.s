@@ -7,7 +7,8 @@
         #                          the words (8 hex digits each), and a checksum such that address +
         #                          count + words + checksum = 0 (mod 2**32). The words are stored as
         #                          they arrive, so a record that fails is sent again.
-        #   g [addr]               run from addr (default 0x01000), with r14 (the stack) 0xFFFFFFFF
+        #   g [addr]               run from addr (default 0x01000), with r14 (the stack) 0xFFFFFFFF,
+        #                          after invalidating the caches
         #   r addr [n]             print n words (default 1) from addr, one a line
         #   z addr n               zero n words from addr
         #   c addr n               print the sum of n words from addr (mod 2**32)
@@ -116,6 +117,8 @@ go:
         cmp     r5, r0
         z.lmov  r4, PROG_START
         lmov    r14, 0xFFFFF           # the stack, from the top of memory down (0xFFFFFFFF)
+        mov     r2, r0, 3              # invalidate both caches (0x30): the instruction cache holds
+        out     r2, r0, 0x30           # nothing of the code just loaded (ignored without caches)
         mov     pc, r4
 
         # r addr [n]

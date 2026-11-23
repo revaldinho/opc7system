@@ -6,8 +6,9 @@
 // a refresh at least every 15.6 us once initialised, and the initialisation (100 us idle, PRECHARGE
 // ALL, 2 or more AUTO REFRESH, LOAD MODE before any access). Each violation prints a line starting
 // "sdram_model: ERROR" and counts in errors. T_CLK delays the clock as it arrives, standing for the
-// board's clock and pin delays: 8 ns puts the read data's window where the Tang Nano 20K's is (valid
-// from about 2.3 cycles of the controller's clock after the READ until just after 3).
+// board's clock and pin delays: 4 ns puts the read data's window where the Tang Nano 20K's is, as
+// measured with single reads and 8 word bursts at 54, 40.5 and 36 MHz (23/11/2026): valid from about
+// 1.5 cycles + 10 ns after the READ (1.5 cycles + tAC + T_CLK) to 2.5 cycles + 6.5 ns.
 `timescale 1ns / 1ps
 module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, T_RP = 18, T_RC = 60, T_RAS = 42,
                      T_RFC = 60, T_WR = 12, T_REFI = 15600, T_INIT = 100000) (

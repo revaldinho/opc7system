@@ -4,6 +4,11 @@
 // Interface: present addr (a word address, 21 bits), we and, for a write, wdata, and hold req high
 // until ack, which is high for one cycle of clk: a write has been sent, or rdata holds the word read.
 // Then req may be dropped or held for the next access. ready is high once the SDRAM is initialised.
+// With burst high (a read only), the access reads the BURST words of the aligned block holding addr,
+// in address order from the block's start: rvalid is high for one cycle with each word in rdata, and
+// ack with the last (added 23/11/2026, for cache line fills). A single read has rvalid with its ack.
+// A burst is one ACTIVATE, then a READ in each of BURST SDRAM cycles, the last with auto precharge (a
+// block never crosses a row).
 //
 // Clocks: everything is on clk (CLK_KHZ), one clock domain. The SDRAM runs at clk / RATIO (RATIO 1
 // or 2): the controller's state machine advances on every RATIO'th clk edge (en), so its commands are
@@ -32,10 +37,10 @@
 // Initialisation: INIT_US with NOPs, PRECHARGE ALL, 8 AUTO REFRESH, LOAD MODE (CAS latency CL, burst
 // length 1).
 module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RATIO, SCLK_PH = RATIO,
-                    INIT_US = 200) (
+                    INIT_US = 200, BURST = 8) (
   input clk, input rst_n,
-  input req, input we, input [20:0] addr, input [31:0] wdata,
-  output reg ack = 1'b0, output reg [31:0] rdata = 0, output reg [31:0] rdata_e = 0, output reg [31:0] rdata_l = 0,
+  input req, input we, input burst, input [20:0] addr, input [31:0] wdata,
+  output reg ack = 1'b0, output reg rvalid = 1'b0, output reg [31:0] rdata = 0, output reg [31:0] rdata_e = 0, output reg [31:0] rdata_l = 0,
   output reg [31:0] rdata_h = 0, output reg [31:0] rdata_i = 0,
   output ready,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
@@ -66,7 +71,9 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
   reg  [3:0]  irefs = 0;
   reg  [11:0] ref_cnt = 0;
   reg         ref_due = 1'b0, inited = 1'b0;
-  reg         a_we = 1'b0;
+  localparam  BW = $clog2(BURST);
+  reg         a_we = 1'b0, a_burst = 1'b0;
+  reg  [BW-1:0] rd_k = 0, cap_k = 0;     // the burst's READs sent, and words captured
   reg  [20:0] a_addr = 0;
   reg  [31:0] a_wdata = 0, dq_out = 0;
   reg         dq_oe = 1'b0;
@@ -114,9 +121,13 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
   end endgenerate
   always @(posedge clk) begin
     ack <= 1'b0;
+    rvalid <= 1'b0;
     rd_t <= {rd_t[CAP_T+RATIO-1:0], en && state == S_RW && !a_we};   // (set as the READ is registered)
     if (rd_t[CAP_T-RATIO-1]) rdata_e <= sdram_dq;
-    if (rd_t[CAP_T-1]) begin rdata <= sdram_dq; ack <= 1'b1; end
+    if (rd_t[CAP_T-1]) begin
+      rdata <= sdram_dq; rvalid <= 1'b1; cap_k <= cap_k + 1'b1;
+      if (!a_burst || cap_k == BURST - 1) ack <= 1'b1;
+    end
     if (rd_t[CAP_T+RATIO-1]) rdata_l <= sdram_dq;
     if (!rst_n) begin
       state <= S_INIT; cnt <= 0; inited <= 1'b0; ref_due <= 1'b0; irefs <= 0; ref_cnt <= 0;
@@ -144,15 +155,19 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
             cmd <= C_REF; ref_due <= 1'b0;
             cnt <= T_RFC; next <= S_IDLE; state <= S_WAIT;
           end else if (req && !ack) begin  // (the cycle of an ack, req is still the last access's)
-            a_we <= we; a_addr <= addr; a_wdata <= wdata;
+            a_we <= we; a_burst <= burst && !we; a_wdata <= wdata;
+            a_addr <= burst && !we ? addr & ~(BURST - 1) : addr; rd_k <= 0; cap_k <= 0;
             cmd <= C_ACT; sdram_ba <= addr[20:19]; sdram_addr <= addr[18:8];
             cnt <= T_RCD - 1; next <= S_RW; state <= S_WAIT;
           end
-        S_RW: begin                        // READ or WRITE with auto precharge
+        S_RW: begin                        // READ or WRITE, the last of a burst with auto precharge
           cmd <= a_we ? C_WRITE : C_READ;
-          sdram_addr <= {3'b100, a_col};
+          sdram_addr <= {!a_burst || rd_k == BURST - 1, 2'b00, a_col | rd_k};   // A10: auto precharge
           if (a_we) begin dq_out <= a_wdata; dq_oe <= 1'b1; ack <= 1'b1; end
-          cnt <= a_we ? W_WR : W_RD; next <= S_IDLE; state <= S_WAIT;
+          rd_k <= rd_k + 1'b1;
+          if (!a_burst || rd_k == BURST - 1) begin
+            cnt <= a_we ? W_WR : W_RD; next <= S_IDLE; state <= S_WAIT;
+          end
         end
         S_WAIT: if (cnt <= 1) state <= next; else cnt <= cnt - 1'b1;
         default: state <= S_IDLE;

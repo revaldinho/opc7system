@@ -4,7 +4,7 @@
 // names (O_sdram_*, IO_sdram_dq), so they need no constraints. LEDs (active low): 0 pass parity, 1 an
 // error, 2 writing, 3 reading, 5 SDRAM ready.
 module tn20k_sdram_test #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, SCLK_PH = RATIO,
-                          PLL_IDIV = 0, PLL_FBDIV = 1, PLL_ODIV = 16) (input clk27, input btn, output uart_tx, output [5:0] led,
+                          PLL_IDIV = 0, PLL_FBDIV = 1, PLL_ODIV = 16, BURST = 0) (input clk27, input btn, output uart_tx, output [5:0] led,
   output O_sdram_clk, output O_sdram_cke, output O_sdram_cs_n, output O_sdram_cas_n, output O_sdram_ras_n,
   output O_sdram_wen_n, output [3:0] O_sdram_dqm, output [10:0] O_sdram_addr, output [1:0] O_sdram_ba,
   inout [31:0] IO_sdram_dq);
@@ -22,7 +22,7 @@ module tn20k_sdram_test #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATI
   end
   wire [5:0] leds;
   sdram_test_core #(.DIV((CLK_KHZ * 10 + 576) / 1152), .CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T),
-                    .SCLK_PH(SCLK_PH)) core(.clk(clk), .rst_n(rst_n), .tx(uart_tx), .leds(leds),
+                    .SCLK_PH(SCLK_PH), .BURST(BURST)) core(.clk(clk), .rst_n(rst_n), .tx(uart_tx), .leds(leds),
     .sdram_clk(O_sdram_clk), .sdram_cke(O_sdram_cke), .sdram_cs_n(O_sdram_cs_n), .sdram_ras_n(O_sdram_ras_n),
     .sdram_cas_n(O_sdram_cas_n), .sdram_we_n(O_sdram_wen_n), .sdram_addr(O_sdram_addr), .sdram_ba(O_sdram_ba),
     .sdram_dqm(O_sdram_dqm), .sdram_dq(IO_sdram_dq));

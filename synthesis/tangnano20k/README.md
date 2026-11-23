@@ -71,6 +71,42 @@ the data is valid from at most 2.5 cycles after the READ, so the controller capt
 later captures look right partly because nothing else drives the bus after a read. The model's clock
 is delayed 8 ns in the testbenches (`T_CLK`) to put its window in the same place.
 
+## Caches
+
+The default system (23/11/2026) has an instruction cache of 8K words and a data cache of 4K words in
+front of the SDRAM (`../../system/opc7_cache.v`): direct mapped, 8 word lines, tags and data in block
+RAM, a hit answering in one cycle. The data cache is write-through, without allocation on a store
+(a store hit updates its word), with a 4 word write buffer (`../../system/opc7_memsys.v`, which also
+shares the SDRAM between the two caches' line fills and the buffer's writes: the buffer is emptied
+before a fill, so a fill reads every earlier store). A fill is one SDRAM burst: an ACTIVATE, then a
+READ in each of 8 SDRAM cycles, about 13 SDRAM cycles in all. The caches are invalidated by a system
+reset and by an OUT to 0x30 (bit 0 instructions, bit 1 data), which the loader's g does. 34 of the
+46 block RAMs are in use: the ROM 8, the instruction cache 16 for data and 1 for tags, the data
+cache 8 and 1.
+
+The clock is 72 MHz (27 x 8 / 3), the SDRAM at half that, 36 MHz. At 81 MHz the cached system meets
+timing only on some nextpnr seeds (82.2 MHz at best, of 16), and on the chip such a build fails
+(comptest, mrsort, mrsort2, heapqsort and pesort, the same way every run), while all of them pass
+at 72 MHz, whose build estimates about 81 MHz: nextpnr's estimate for this chip is a few per cent
+optimistic, and a margin of 10% or more is wise. The limiting paths are the caches' replies and
+waits into the CPU's fetch and stall logic (a cache's wait comes from its tag RAM's compare, in the
+same cycle); restructuring the CPU's logic for them (a Shannon expansion on the waits) didn't help,
+since abc remerges it. Getting back to 81 MHz needs a change in how the CPU takes its waits (a fetch
+stage or skid buffer, so that a wait only acts on the next cycle). build_sys.sh places and routes
+with 16 seeds at once and keeps the fastest that meets the clock (SEEDS, ALLOW_FAIL for experiments).
+
+Two more findings:
+- The data cache's tags in distributed RAM (TAG_LUTRAM), to take the block RAM's slow output off the
+  wait path, pass in simulation but failed on the board (fact printed no digits): block RAM tags pass.
+- The read window must be measured with bursts: a single read leaves its word on the bus, so a late
+  capture looks right; in a burst the next word follows a cycle later. sdram_test has a burst mode
+  (BURST=1), with every other word inverted so that almost every bit changes between words. In SDRAM
+  cycles after the READ: at 40.5 MHz 1.5 wrong, 2.0 and 2.5 right, 3.0 the next word; at 36 MHz
+  the same; at 54 MHz 2.0 wrong and 3.0 the next word (only 2.5 would do, which ratio 1 can't
+  capture, so a cached system needs ratio 2). A quarter cycle later SDRAM clock (SCLK_PH 3) moves the
+  window a quarter later; a quarter earlier (SCLK_PH 1) fails at every capture. The capture used is
+  2.5 cycles. The SDRAM model's clock delay is now 4 ns (T_CLK), which matches all of these.
+
 ## First hardware test: hello and echo
 
 Once on the Linux machine:

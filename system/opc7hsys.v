@@ -11,8 +11,14 @@
 //   0x00-0x01  UART: 0 status (read: bit 0 TX room, bit 1 RX data; write: empty the FIFOs), 1 data
 //   0x10-0x12  GPIO: 0x10 input pins (read), 0x11 output register, 0x12 direction (1 = drive)
 //   0x20-0x21  CPC-CPLINK (not yet: reads 0)
-//   0x30       cache control (no caches yet: writes ignored, reads 0)
-// The ROM, the block RAM and I/O answer in one cycle. An SDRAM access holds its port's wait input
+//   0x30       cache control: write bit 0 to invalidate the instruction cache, bit 1 the data cache;
+//              reads bit 0 set if there is an instruction cache, bit 1 a data cache (0 without)
+// With SDRAM and CACHE (the default, 23/11/2026) each port has a cache in front of the SDRAM
+// (opc7_cache.v: direct mapped, 8 word lines; 2**IC_AW words for instructions, 2**DC_AW for data,
+// write-through with a 4 word write buffer: opc7_memsys.v). A hit answers in one cycle; a miss fills
+// the line (after the write buffer is empty), about 12 SDRAM cycles. A system reset invalidates
+// both caches, and so must a program that writes code before running it (OUT to 0x30).
+// Without CACHE (uncached SDRAM), the ROM, the block RAM and I/O answer in one cycle. An SDRAM access holds its port's wait input
 // (iwait, dwait) high until the word is read or written (about 7 SDRAM cycles); the two ports share the SDRAM,
 // the data port first if both are waiting. Each port takes a request only when its wait is low, and
 // keeps its reply (and where it came from) until it takes the next, as opc7hpcpu.v needs.
@@ -27,7 +33,7 @@
 // SDRAM_CAP_T is the read capture in cycles of clk (sdram_ctrl.v's CAP_T): it depends on the SDRAM's
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", UART_DIV = 469,
-                  BRK_BITS = 20, SDRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
+                  BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 13, DC_AW = 12, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
                   SDRAM_INIT_US = 200) (
   input clk, input rst_n,
   input uart_rx, output uart_tx,
@@ -77,13 +83,54 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   // the boot ROM
   reg  [31:0] rom [0:4095];
   initial $readmemh(ROM_FILE, rom);
-  reg  [31:0] rom_d = 0, rom_i = 0;
-  always @(posedge clk) if (d_take) rom_d <= rom[address[11:0]];
-  always @(posedge clk) if (i_take) rom_i <= rom[iaddr[11:0]];
+  // read at every edge (the takes come late in the cycle, too late for a block RAM's enable); the
+  // word read just after a take is kept (rom_dh, rom_ih) for a reply that a wait delays
+  reg  [31:0] rom_d = 0, rom_i = 0, rom_dh = 0, rom_ih = 0;
+  reg         d_new = 1'b0, i_new = 1'b0;      // the cycle after a take
+  always @(posedge clk) rom_d <= rom[address[11:0]];
+  always @(posedge clk) rom_i <= rom[iaddr[11:0]];
+  always @(posedge clk) begin
+    {d_new, i_new} <= {d_take, i_take};
+    if (d_new) rom_dh <= rom_d;
+    if (i_new) rom_ih <= rom_i;
+  end
+  wire [31:0] rom_dr = d_new ? rom_d : rom_dh, rom_ir = i_new ? rom_i : rom_ih;
 
   // the RAM
   wire [31:0] ram_rd, ram_ri;                 // the RAM's replies to the data and instruction ports
-  generate if (SDRAM) begin : sdram_ram
+  // I/O is done in the cycle after its take, from registers (the take comes late in the cycle); an
+  // IN then answers a cycle later, so the data port waits for one cycle (io_w)
+  reg         io_v = 1'b0, io_we = 1'b0;
+  reg  [15:0] io_a = 0;
+  reg  [31:0] io_wd = 0;
+  always @(posedge clk) begin
+    io_v <= d_take && vio && rst_i_n;
+    if (d_take && vio) {io_a, io_we, io_wd} <= {address[15:0], !rnw, dout};
+  end
+  wire        io_w = io_v && !io_we;
+  // cache control, an OUT to 0x30: bit 0 invalidates the instruction cache, bit 1 the data cache
+  wire        cc_wr = io_v && io_we && io_a == 16'h0030;
+  wire        m_dwait;                        // the memory's data port wait (dwait: or io_w)
+  generate if (SDRAM && CACHE) begin : cached_ram
+    wire        i_freq, d_freq, i_fv, i_fd, d_fv, d_fd, w_push, w_full, w_empty;
+    wire [19:0] i_fa, d_fa, w_a;
+    wire [31:0] f_data, w_d;
+    opc7_cache #(.SIZE_AW(IC_AW), .WRITE(0), .HIT2(IC_HIT2)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+      .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take && !i_rom), .addr(iaddr), .we(1'b0), .wdata(32'h0),
+      .wait_o(iwait), .rdata(ram_ri), .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd),
+      .f_data(f_data), .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
+    opc7_cache #(.SIZE_AW(DC_AW), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+      .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda && !d_rom), .addr(address), .we(!rnw), .wdata(dout),
+      .wait_o(dwait), .rdata(ram_rd), .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd),
+      .f_data(f_data), .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));
+    opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US)) mem(
+      .clk(clk), .rst_n(rst_n), .i_req(i_freq), .i_addr(i_fa), .i_valid(i_fv), .i_done(i_fd),
+      .d_req(d_freq), .d_addr(d_fa), .d_valid(d_fv), .d_done(d_fd), .rdata(f_data),
+      .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full), .w_empty(w_empty), .ready(),
+      .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
+      .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),
+      .sdram_dqm(sdram_dqm), .sdram_dq(sdram_dq));
+  end else if (SDRAM) begin : sdram_ram
     // each port: a RAM request taken makes it pending (its wait high) until the SDRAM has done it
     reg         i_pend = 1'b0, d_pend = 1'b0, d_we = 1'b0;
     reg  [19:0] i_a = 0, d_a = 0;
@@ -92,7 +139,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
     wire        ack, ready;
     wire [31:0] rdata;
     sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US)) ctrl(.clk(clk), .rst_n(rst_n), .req(g != 0), .we(g == 2 && d_we),
-      .addr({1'b0, g == 2 ? d_a : i_a}), .wdata(d_wd), .ack(ack), .rdata(rdata), .rdata_e(), .rdata_l(),
+      .burst(1'b0), .addr({1'b0, g == 2 ? d_a : i_a}), .wdata(d_wd), .ack(ack), .rvalid(), .rdata(rdata), .rdata_e(), .rdata_l(),
       .rdata_h(), .rdata_i(), .ready(ready),
       .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
       .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),
@@ -110,7 +157,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
           g <= 0;
         end
       end
-    assign {iwait, dwait} = {i_pend, d_pend};
+    assign {iwait, dwait} = {i_pend, d_pend || io_w};
     assign {ram_ri, ram_rd} = {i_rep, d_rep};
   end else begin : bram_ram
     // no_rw_check: the CPU never uses din in a write cycle (see top_opc7hp.v)
@@ -129,7 +176,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
         ram_d <= ram[address[RAM_AW-1:0]];
       end
     always @(posedge clk) if (i_take) ram_i <= ram[iaddr[RAM_AW-1:0]];
-    assign {iwait, dwait} = 2'b00;
+    assign {iwait, dwait} = {1'b0, io_w};
     assign {ram_ri, ram_rd} = {ram_i, ram_d};
     assign {sdram_clk, sdram_cke, sdram_cs_n, sdram_ras_n, sdram_cas_n, sdram_we_n} = 6'b011111;
     assign {sdram_addr, sdram_ba, sdram_dqm} = {11'h0, 2'b0, 4'hF};
@@ -137,30 +184,32 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   end endgenerate
 
   // I/O
-  wire        io    = d_take && vio && address[15:8] == 8'h0;
-  wire        io_rd = io && rnw, io_wr = io && !rnw;
-  wire [3:0]  dev   = address[7:4];
+  wire        io    = io_v && io_a[15:8] == 8'h0;
+  wire        io_rd = io && !io_we, io_wr = io && io_we;
+  wire [3:0]  dev   = io_a[7:4];
   wire [31:0] uart_rdata;
   opc7_uart #(.DIV(UART_DIV)) uart(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h0), .wr(io_wr && dev == 4'h0),
-                                   .a(address[0]), .wdata(dout[7:0]), .rdata(uart_rdata), .rx(uart_rx), .tx(uart_tx));
+                                   .a(io_a[0]), .wdata(io_wd[7:0]), .rdata(uart_rdata), .rx(uart_rx), .tx(uart_tx));
   reg  [31:0] gpio_o = 0, gpio_d = 0, gpio_s0 = 0, gpio_s1 = 0;
   assign {gpio_out, gpio_oe} = {gpio_o, gpio_d};
   always @(posedge clk) begin
     {gpio_s1, gpio_s0} <= {gpio_s0, gpio_in};    // synchroniser
     if (!rst_i_n) {gpio_o, gpio_d} <= 0;
     else if (io_wr && dev == 4'h1) begin
-      if (address[1:0] == 2'd1) gpio_o <= dout;
-      if (address[1:0] == 2'd2) gpio_d <= dout;
+      if (io_a[1:0] == 2'd1) gpio_o <= io_wd;
+      if (io_a[1:0] == 2'd2) gpio_d <= io_wd;
     end
   end
-  wire [31:0] gpio_rdata = address[1:0] == 2'd0 ? gpio_s1 : address[1:0] == 2'd1 ? gpio_o :
-                           address[1:0] == 2'd2 ? gpio_d : 32'h0;
-  wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : 32'h0;
+  wire [31:0] gpio_rdata = io_a[1:0] == 2'd0 ? gpio_s1 : io_a[1:0] == 2'd1 ? gpio_o :
+                           io_a[1:0] == 2'd2 ? gpio_d : 32'h0;
+  // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
+  wire [31:0] cc_rdata = io_a[3:0] == 4'h0 && SDRAM && CACHE ? 32'h3 : 32'h0;
+  wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata : 32'h0;
   reg  [31:0] io_q = 0;
   always @(posedge clk)
-    if (d_take && vio) io_q <= io_rd ? io_rdata : 32'h0;   // 0 outside the decoded range
+    if (io_v) io_q <= io_rd ? io_rdata : 32'h0;   // 0 outside the decoded range
 
   // the replies, from where each port's last request went
-  assign din  = d_src == SRC_IO ? io_q : d_src == SRC_ROM ? rom_d : ram_rd;
-  assign idin = i_src_rom ? rom_i : ram_ri;
+  assign din  = d_src == SRC_IO ? io_q : d_src == SRC_ROM ? rom_dr : ram_rd;
+  assign idin = i_src_rom ? rom_ir : ram_ri;
 endmodule

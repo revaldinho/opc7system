@@ -7,14 +7,16 @@
 # simulation; the image is checked against the 16K words); at reset the loader's g runs it. Work files: build/<prog>/ here. Prints the resources and
 # Fmax, and the bitstream's name. Load it with: openFPGALoader -b tangnano20k build/<prog>/tn20k_sys.fs
 # (into SRAM, lost at power off; -f writes the flash instead)
-# MHZ (default 81; 54, 94.5, 99, 108) sets the system clock and RATIO (default 2, or 1) the SDRAM's,
-# MHZ / RATIO (default 40.5 MHz, from 23/11/2026; 54 MHz with ratio 1 before): build/<prog>/ for the
-# defaults, else build/<prog>.<MHZ>m.r<RATIO>/. CAP_T overrides the read capture (sdram_cap below).
+# MHZ (default 72; 54, 81, 94.5, 99, 108) sets the system clock and RATIO (default 2, or 1) the
+# SDRAM's, MHZ / RATIO (default 36 MHz: the cached system fails on the chip at 81 MHz, its timing
+# estimate a few % optimistic; 23/11/2026): build/<prog>/ for the defaults, else
+# build/<prog>.<MHZ>m.r<RATIO>/. CAP_T overrides the read capture (sdram_cap below).
 # sdram_cap MHZ RATIO: the read capture in system cycles (CAP_T), as measured on the board for the
-# SDRAM clock MHZ / RATIO: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5 (23/11/2026); others unmeasured
+# SDRAM clock MHZ / RATIO: 3 SDRAM cycles at 54 MHz (single reads only: bursts need 2.5, which ratio 1
+# can't capture), 2.5 at 40.5 and at 36 (bursts, 23/11/2026); others unmeasured
 sdram_cap() {
   case $1/$2 in
-    54/1) echo 3 ;; 108/2) echo 6 ;; 81/2) echo 5 ;;
+    54/1) echo 3 ;; 108/2) echo 6 ;; 81/2) echo 5 ;; 72/2) echo 5 ;;
     *) echo "no measured SDRAM read capture for $1 MHz / $2: set CAP_T" >&2 ;;
   esac
 }
@@ -22,6 +24,7 @@ sdram_cap() {
 pll_params() {
   case $1 in
     54)   echo "0 1 16 54000" ;;
+    72)   echo "2 7 8 72000" ;;
     81)   echo "0 2 8 81000" ;;
     94.5) echo "1 6 8 94500" ;;
     99)   echo "2 10 8 99000" ;;
@@ -32,8 +35,9 @@ pll_params() {
 p=$1; shift; opts="${*:--nowidelut}"
 d=$(cd "$(dirname "$0")" && pwd); sys=$(cd $d/../../system && pwd); cpu=$(cd $d/../../cpu && pwd); w=$d/build/$p${BRAM:+.bram}
 opc=$(cd $d/../../opc && pwd)
-mhz=${MHZ:-81}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
-[ $mhz = 81 ] && [ $ratio = 2 ] || w=$w.${mhz}m.r$ratio
+mhz=${MHZ:-72}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
+[ $mhz = 72 ] && [ $ratio = 2 ] || w=$w.${mhz}m.r$ratio
+w=$w${TAG:+.$TAG}      # TAG: a build directory of its own; SYSPARAMS: opc7hsys parameters, as -set NAME VALUE ...
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}
 [ $p = loader ] || [ -n "$BRAM" ] || { echo "the SDRAM can't be loaded from a bitstream: build the loader, or use BRAM=1"; exit 2; }
 [ $p = loader ] || [ -e $sys/build/$p/$p.hex ] || { echo "run ../../system/sysrun.sh $p first"; exit 2; }
@@ -46,9 +50,28 @@ if [ $p = loader ]; then
 else
   python3 $sys/sysimg.py $sys/build/$p/$p.hex rom.hex ram.hex 14 --rom loader.hex || exit 1
 fi
-yosys -q -l synth.log -p "read_verilog -DGOWIN ${BRAM:+-DBRAM_ONLY} $d/tn20k_sys.v $d/tn20k_pll.v $sys/opc7hsys.v $sys/opc7_uart.v $sys/sdram_ctrl.v $cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv tn20k_sys; synth_gowin -family gw2a $opts -top tn20k_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
-nextpnr-himbaechel --json sys.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=$d/tn20k_sys.cst \
-  --freq $mhz --write pnr.json > pnr.log 2>&1 || { tail pnr.log; exit 1; }
+yosys -q -l synth.log -p "read_verilog -DGOWIN ${BRAM:+-DBRAM_ONLY} $d/tn20k_sys.v $d/tn20k_pll.v $sys/opc7hsys.v $sys/opc7_uart.v $sys/sdram_ctrl.v $sys/opc7_cache.v $sys/opc7_memsys.v $cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv tn20k_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} synth_gowin -family gw2a $opts -top tn20k_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
+# place and route with SEEDS seeds at once (default 16), keeping the fastest that meets MHZ: the
+# cached system's paths are near the clock, and nextpnr's result varies with the seed
+best=; bestf=0
+for s in $(seq 1 ${SEEDS:-16}); do
+  nextpnr-himbaechel --json sys.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=$d/tn20k_sys.cst \
+    --freq $mhz --seed $s --timing-allow-fail --write pnr_s$s.json > pnr_s$s.log 2>&1 &
+done; wait
+for s in $(seq 1 ${SEEDS:-16}); do
+  f=$(grep 'Max frequency' pnr_s$s.log | tail -1 | grep -o '[0-9.]* MHz (PASS' | cut -d' ' -f1)
+  [ -n "$f" ] && awk "BEGIN{exit !($f > $bestf)}" && { best=$s; bestf=$f; }
+done
+if [ -z "$best" ] && [ -n "$ALLOW_FAIL" ]; then     # ALLOW_FAIL: the fastest seed even so (for experiments)
+  for s in $(seq 1 ${SEEDS:-16}); do
+    f=$(grep 'Max frequency' pnr_s$s.log | tail -1 | grep -o '[0-9.]* MHz' | cut -d' ' -f1)
+    [ -n "$f" ] && awk "BEGIN{exit !($f > $bestf)}" && { best=$s; bestf=$f; }
+  done
+  echo "ALLOW_FAIL: seed $best, $bestf MHz, below $mhz MHz"
+fi
+[ -n "$best" ] || { echo "no seed of ${SEEDS:-16} meets $mhz MHz:"; grep -h 'Max frequency' pnr_s*.log | grep ERROR; exit 1; }
+cp pnr_s$best.json pnr.json; cp pnr_s$best.log pnr.log
+echo "seed $best of ${SEEDS:-16}: $(grep -h 'Max frequency' pnr_s*.log | grep -o '[0-9.]* MHz' | sort -n | tr '\n' ' ')"
 grep -E 'Info:\s+(LUT4|ALU|DFF|RAM16SDP4|BSRAM|rPLL|PLL)\b' pnr.log | sed 's/Info://'
 grep 'Max frequency' pnr.log | tail -2
 /home/parallels/Documents/claude/sial/apycula-venv/bin/gowin_pack -d GW2A-18C -o tn20k_sys.fs pnr.json || exit 1

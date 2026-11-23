@@ -10,9 +10,13 @@
 // test", one line a pass, in hex:
 //   P<pass> 2<errors at 2> h<at 2.5> 3<at 3> i<at 3.5> 4<at 4> A<first bad address> G<got> X<expected>
 // (the last three for the capture at 3 cycles; A is FFFFFFFF if there were none).
+// With BURST 1 (added 23/11/2026) the reads are 8 word bursts, as the caches' line fills, and only
+// the controller's capture (CAP_T) is checked, each word as it comes (rvalid): the "3" field counts
+// its errors, the other capture fields are 0. A burst puts a new word on the bus every SDRAM cycle,
+// so a capture too late gets the next word (single reads leave the last word on the bus).
 // leds (active high here): 0 pass parity, 1 an error at 2 cycles, 2 writing, 3 reading, 5 ready.
 module sdram_test_core #(parameter N_WORDS = 1 << 21, DIV = 469, CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO,
-                         SCLK_PH = RATIO, INIT_US = 200) (
+                         SCLK_PH = RATIO, INIT_US = 200, BURST = 0) (
   input clk, input rst_n, output tx, output [5:0] leds,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
   output sdram_we_n, output [10:0] sdram_addr, output [1:0] sdram_ba, output [3:0] sdram_dqm,
@@ -21,20 +25,23 @@ module sdram_test_core #(parameter N_WORDS = 1 << 21, DIV = 469, CLK_KHZ = 54000
   reg         req = 1'b0, we = 1'b0;
   reg  [20:0] a = 0;
   wire [31:0] rdata, rdata_e, rdata_l, rdata_h, rdata_i;
-  wire        ack, ready;
+  wire        ack, ready, rvalid;
+  reg  [2:0]  bk = 0;                           // the word of the burst
   sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .SCLK_PH(SCLK_PH), .INIT_US(INIT_US)) ctrl(
-    .clk(clk), .rst_n(rst_n), .req(req), .we(we), .addr(a), .wdata(pat(a, pass)), .ack(ack),
+    .clk(clk), .rst_n(rst_n), .req(req), .we(we), .burst(BURST && !we), .addr(a), .rvalid(rvalid), .wdata(pat(a, pass)), .ack(ack),
     .rdata(rdata), .rdata_e(rdata_e), .rdata_l(rdata_l), .rdata_h(rdata_h), .rdata_i(rdata_i), .ready(ready),
     .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
     .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),
     .sdram_dqm(sdram_dqm), .sdram_dq(sdram_dq));
 
+  // in burst mode every other word is inverted, so that almost every bit changes from one word of a
+  // burst to the next (the bus's worst case)
   function [31:0] pat(input [20:0] aa, input [31:0] p);
-    pat = {aa, aa[10:0]} ^ {32{p[0]}} ^ {p[8:1], 24'h0};
+    pat = {aa, aa[10:0]} ^ {32{p[0]}} ^ {p[8:1], 24'h0} ^ {32{BURST && aa[0]}};
   endfunction
 
   // the tester
-  localparam W_READY = 0, W_BANNER = 1, W_WRITE = 2, W_READ = 3, W_CMP1 = 4, W_CMP2 = 5, W_REPORT = 6;
+  localparam W_READY = 0, W_BANNER = 1, W_WRITE = 2, W_READ = 3, W_CMP1 = 4, W_CMP2 = 5, W_REPORT = 6, W_GAP = 7;
   reg  [2:0]  st = W_READY;
   reg  [31:0] pass = 0, err2 = 0, errh = 0, err3 = 0, erri = 0, err4 = 0, bad_a = 32'hFFFFFFFF, bad_g = 0, bad_x = 0;
   reg         any_err = 1'b0;
@@ -54,7 +61,21 @@ module sdram_test_core #(parameter N_WORDS = 1 << 21, DIV = 469, CLK_KHZ = 54000
           if (last) begin a <= 0; we <= 1'b0; {err2, errh, err3, erri, err4} <= 0; bad_a <= 32'hFFFFFFFF; st <= W_READ; end
           else a <= a + 1'b1;
         end
-        W_READ: if (ack) begin req <= 1'b0; cmp_wait <= RATIO - 1; st <= W_CMP1; end
+        W_READ: if (BURST) begin
+          if (rvalid) begin
+            bk <= bk + 1'b1;
+            if (rdata !== pat(a | bk, pass)) begin
+              err3 <= err3 + 1'b1; any_err <= 1'b1;
+              if (bad_a == 32'hFFFFFFFF) begin bad_a <= a | bk; bad_g <= rdata; bad_x <= pat(a | bk, pass); end
+            end
+          end
+          if (ack) begin
+            req <= 1'b0; bk <= 0;
+            if (a == N_WORDS - 8) begin prt <= 1'b1; banner <= 1'b0; st <= W_REPORT; end
+            else begin a <= a + 8; st <= W_GAP; end
+          end
+        end else if (ack) begin req <= 1'b0; cmp_wait <= RATIO - 1; st <= W_CMP1; end
+        W_GAP: begin req <= 1'b1; st <= W_READ; end
         W_CMP1: if (cmp_wait == 0) st <= W_CMP2; else cmp_wait <= cmp_wait - 1'b1;  // (rdata_i, rdata_l come later)
         W_CMP2: begin                           // (!== so that x and z count in simulation)
           if (rdata_e !== pat(a, pass)) err2 <= err2 + 1'b1;
