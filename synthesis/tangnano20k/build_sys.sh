@@ -10,6 +10,8 @@
 # MHZ (default 72; 54, 81, 94.5, 99, 108) sets the system clock and RATIO (default 2, or 1) the
 # SDRAM's, MHZ / RATIO (default 36 MHz; few seeds reach 81 MHz): build/<prog>/ for the defaults, else
 # build/<prog>.<MHZ>m.r<RATIO>/. CAP_T overrides the read capture (sdram_cap below).
+# VIDEO=1 adds the display (opc7_video.v; VMODE=0 for 800 x 600) and its pins (tn20k_video.cst); the build
+# directory gets .vid (or .vid0).
 # sdram_cap MHZ RATIO: the read capture in system cycles (CAP_T), as measured on the board for the
 # SDRAM clock MHZ / RATIO: 3 SDRAM cycles at 54 MHz (single reads only: bursts need 2.5, which ratio 1
 # can't capture), 2.5 at 40.5 and at 36 (bursts, 23/11/2026); others unmeasured
@@ -36,6 +38,7 @@ d=$(cd "$(dirname "$0")" && pwd); sys=$(cd $d/../../system && pwd); cpu=$(cd $d/
 opc=$(cd $d/../../opc && pwd)
 mhz=${MHZ:-72}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
 [ $mhz = 72 ] && [ $ratio = 2 ] || w=$w.${mhz}m.r$ratio
+w=$w${VIDEO:+.vid}; [ "$VMODE" = 0 ] && [ -n "$VIDEO" ] && w=${w}0
 w=$w${TAG:+.$TAG}      # TAG: a build directory of its own; SYSPARAMS: opc7hsys parameters, as -set NAME VALUE ...
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}
 [ $p = loader ] || [ -n "$BRAM" ] || { echo "the SDRAM can't be loaded from a bitstream: build the loader, or use BRAM=1"; exit 2; }
@@ -49,22 +52,29 @@ if [ $p = loader ]; then
 else
   python3 $sys/sysimg.py $sys/build/$p/$p.hex rom.hex ram.hex 14 --rom loader.hex || exit 1
 fi
-yosys -q -l synth.log -p "read_verilog -DGOWIN ${BRAM:+-DBRAM_ONLY} $d/tn20k_sys.v $d/tn20k_pll.v $sys/opc7hsys.v $sys/opc7_uart.v $sys/sdram_ctrl.v $sys/opc7_cache.v $sys/opc7_memsys.v $cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv tn20k_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} synth_gowin -family gw2a $opts -top tn20k_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
+yosys -q -l synth.log -p "read_verilog -DGOWIN ${BRAM:+-DBRAM_ONLY} ${VIDEO:+-DVIDEO_PINS} $d/tn20k_sys.v $d/tn20k_pll.v $sys/opc7hsys.v $sys/opc7_uart.v $sys/sdram_ctrl.v $sys/opc7_cache.v $sys/opc7_memsys.v $sys/opc7_video.v $cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv ${VIDEO:+-set VIDEO 1 -set VMODE ${VMODE:-1}} tn20k_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} synth_gowin -family gw2a $opts -top tn20k_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
 # nextpnr must have commit 538fd34c (19/11/2026): before it the caches' addresses were not timed.
+cst=$d/tn20k_sys.cst; [ -z "$VIDEO" ] || { cat $d/tn20k_sys.cst $d/tn20k_video.cst > sys.cst; cst=$PWD/sys.cst; }
+# with the display in VMODE 1 there are two clocks, unrelated, so nextpnr checks each alone, both at MHZ
+# (the display's needs 64.8). fmax LOG: the lowest of the final frequencies, with PASS if all pass
+nclk=1; [ -n "$VIDEO" ] && [ "$VMODE" != 0 ] && nclk=2
+fmax() {
+  grep 'Max frequency' $1 | tail -$nclk | awk -v n=$nclk '{for (i = 1; i < NF; i++) if ($(i + 1) == "MHz") f = $i + 0; if (NR == 1 || f < m) m = f; if (!/\(PASS/) bad = 1; c++} END {if (c == n) printf "%.2f %s\n", m, bad ? "FAIL" : "PASS"}'
+}
 # place and route with SEEDS seeds at once (default 16), keeping the fastest that meets MHZ: the
 # cached system's paths are near the clock, and nextpnr's result varies with the seed
-best=; bestf=0
+best=; bestf=0; rm -f pnr_s*.json pnr_s*.log     # a seed that fails to route writes no json, and is ignored
 for s in $(seq 1 ${SEEDS:-16}); do
-  nextpnr-himbaechel --json sys.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=$d/tn20k_sys.cst \
+  nextpnr-himbaechel --json sys.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=$cst \
     --freq $mhz --seed $s --timing-allow-fail --write pnr_s$s.json > pnr_s$s.log 2>&1 &
 done; wait
 for s in $(seq 1 ${SEEDS:-16}); do
-  f=$(grep 'Max frequency' pnr_s$s.log | tail -1 | grep -o '[0-9.]* MHz (PASS' | cut -d' ' -f1)
+  read f r <<< "$(fmax pnr_s$s.log)"; [ "$r" = PASS ] && [ -e pnr_s$s.json ] || f=
   [ -n "$f" ] && awk "BEGIN{exit !($f > $bestf)}" && { best=$s; bestf=$f; }
 done
 if [ -z "$best" ] && [ -n "$ALLOW_FAIL" ]; then     # ALLOW_FAIL: the fastest seed even so (for experiments)
   for s in $(seq 1 ${SEEDS:-16}); do
-    f=$(grep 'Max frequency' pnr_s$s.log | tail -1 | grep -o '[0-9.]* MHz' | cut -d' ' -f1)
+    read f r <<< "$(fmax pnr_s$s.log)"; [ -e pnr_s$s.json ] || f=
     [ -n "$f" ] && awk "BEGIN{exit !($f > $bestf)}" && { best=$s; bestf=$f; }
   done
   echo "ALLOW_FAIL: seed $best, $bestf MHz, below $mhz MHz"

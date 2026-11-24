@@ -127,6 +127,34 @@ Two more findings:
   window a quarter later; a quarter earlier (SCLK_PH 1) fails at every capture. The capture used is
   2.5 cycles. The SDRAM model's clock delay is now 4 ns (T_CLK), which matches all of these.
 
+## Display
+
+`VIDEO=1 ./build_sys.sh loader` (24/11/2026; build directory `build/loader.vid`) adds the display
+(`../../system/opc7_video.v`): 512 x 256 monochrome, the frame in 8 block RAMs, reached by IN and OUT. A
+Digilent Pmod VGA is driven by five header pins (`tn20k_video.cst`), each colour's four inputs tied
+together (its inputs are buffered):
+
+| Signal | Pin | Header position |
+|---|---|---|
+| R | 27 | left side (USB at the top), 8th down |
+| G | 28 | 9th |
+| HS | 25 | 10th |
+| VS | 26 | 11th |
+| B | 29 | 12th |
+
+They are 3.3 V (bank 5) and otherwise used only by the LCD connector, which must be empty. Power the
+Pmod from a 3V3 pin. The main mode is 1024 x 768 at 60 Hz, each frame pixel 2 x 3, from a 64.8 MHz pixel
+clock (27 x 12 / 5, from the second PLL; 65 MHz is the standard's, 0.3% more): the display's own clock
+domain, with the frame in dual clock block RAM. VMODE=0 is 800 x 600 at 56 Hz (the system clock / 2, so
+at 72 MHz no second clock); it has not been tried on the board.
+
+With it: 42 of 46 block RAMs, both PLLs, 2922 LUT4; 15 of 16 seeds route, with the system clock at
+74.7-81.3 MHz (72 needed) and the display's at 179 or more (64.8 needed).
+
+On the board (24/11/2026): frametest passes, and six other programs; the test pattern (vidpat) is
+complete and steady on a Siemens C384FA-M (native 1024 x 768), every edge of the border visible. On a
+Hanns-G it works too, with the picture slightly up and left until the monitor is adjusted.
+
 ## First hardware test: hello and echo
 
 Once on the Linux machine:

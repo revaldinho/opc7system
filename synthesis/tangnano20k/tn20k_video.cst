@@ -1,0 +1,13 @@
+// The display's pins (24/11/2026), added to tn20k_sys.cst by VIDEO=1: five header pins next to each other,
+// 3.3 V bank 5, labelled only for the LCD connector (so no LCD panel with them). Pmod VGA: each colour's four
+// inputs tied to its pin.
+IO_LOC "vga_r" 27;
+IO_LOC "vga_g" 28;
+IO_LOC "vga_b" 29;
+IO_LOC "vga_hs" 25;
+IO_LOC "vga_vs" 26;
+IO_PORT "vga_r" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_PORT "vga_g" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_PORT "vga_b" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_PORT "vga_hs" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_PORT "vga_vs" IO_TYPE=LVCMOS33 DRIVE=8;

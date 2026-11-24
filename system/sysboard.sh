@@ -13,6 +13,7 @@ progs="$*"
 : > build/board.txt
 for p in $progs; do
   src=; for s in $d/../software $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
+  [ -e $d/../software/$p.s ] && src=$d/../software        # an assembler program
   exp=$src/$p.expected; [ -e $exp ] || exp=$src/$p.emu.stdout
   [ -n "$src" ] && [ -e $exp ] && [ -e build/$p/$p.hex ] || { echo "SKIP $p: no image or expected output" | tee -a build/board.txt; continue; }
   st=; [ -e $src/$p.stdin ] && st="--stdin $src/$p.stdin"
