@@ -151,6 +151,11 @@ at 72 MHz no second clock); it has not been tried on the board.
 With it: 42 of 46 block RAMs, both PLLs, 2922 LUT4; 15 of 16 seeds route, with the system clock at
 74.7-81.3 MHz (72 needed) and the display's at 179 or more (64.8 needed).
 
+Text (24/11/2026): the boot ROM has text routines and a character set (`../../system/opc7sys_screen.s`,
+`opc7sys_font.s`), used from BCPL through the streams in `../../software`. With them in the ROM the build
+has 2892 LUT4 and 79.2 MHz on the system clock; streamtest, viddemo, frametest and five other programs pass on
+the board, and the demo's picture is right on the monitor.
+
 On the board (24/11/2026): frametest passes, and six other programs; the test pattern (vidpat) is
 complete and steady on a Siemens C384FA-M (native 1024 x 768), every edge of the border visible. On a
 Hanns-G it works too, with the picture slightly up and left until the monitor is adjusted.

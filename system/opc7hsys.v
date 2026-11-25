@@ -14,7 +14,7 @@
 //   0x20-0x21  CPC-CPLINK (not yet: reads 0)
 //   0x30       cache control: write bit 0 to invalidate the instruction cache, bit 1 the data cache;
 //              reads bit 0 set if there is an instruction cache, bit 1 a data cache (0 without)
-//   with VIDEO 1 (24/11/2026), opc7_video.v's display: 0x40 its control, 0x1000-0x1FFF the 512 x 256
+//   with VIDEO 1 (24/11/2026), opc7_video.v's display: 0x40 its control, 0x41 the cursor, 0x1000-0x1FFF the 512 x 256
 //              frame by words, 0x4000-0x7FFF by bytes. An IN of these takes a cycle more than others.
 //              pclk is the pixel clock and pce its enable (VMODE 1: 64.8 MHz and 1; VMODE 0: clk and
 //              one cycle in two); without VIDEO they and the vid outputs aren't used.

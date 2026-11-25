@@ -120,6 +120,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td class="mono">0x20-0x21</td><td>CPC-CPLINK</td><td>reads 0 (not yet built)</td><td>ignored</td></tr>
       <tr><td class="mono">0x30</td><td>Cache control</td><td>bit 0: instruction cache present; bit 1: data cache present</td><td>bit 0, bit 1: invalidate it</td></tr>
       <tr><td class="mono">0x40</td><td>Display control (VIDEO)</td><td>as written; bit 31: vertical blanking</td><td>bit 0: on; bits 6-4, 10-8, 14-12: foreground, background, border (R, G, B)</td></tr>
+      <tr><td class="mono">0x41</td><td>Cursor (VIDEO)</td><td>as written</td><td>13 bits for text software: column + 256 * row</td></tr>
       <tr><td class="mono">0x1000-0x1FFF</td><td>Frame, words (VIDEO)</td><td>16 words a line, the leftmost pixel in bit 31</td><td>the word</td></tr>
       <tr><td class="mono">0x4000-0x7FFF</td><td>Frame, bytes (VIDEO)</td><td>64 bytes a line, the leftmost pixel in bit 7</td><td>the byte</td></tr>
     </tbody>
@@ -139,7 +140,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td>4a</td><td>81 MHz: the boot ROM behind the caches, and nextpnr's port B address timing fixed. All programs pass at 81 MHz on the board and in simulation; the default stays 72 for margin.</td><td><span class="pill done">done 23 Nov</span></td></tr>
       <tr><td>4b</td><td>Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze). Store stalls (a full write buffer, about 10% of cycles in the median program, 34% in sudoku) matter as much.</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5</td><td>SDRAM on the ECP5 boards (ULX3S, Colorlight i9: 16 bits wide, two transfers a word).</td><td><span class="pill plan">planned</span></td></tr>
-      <tr><td>5a</td><td>Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware on the board; a font, text routines and the console on the screen to come.</td><td><span class="pill next">in progress</span></td></tr>
+      <tr><td>5a</td><td>Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware, text routines, font and BCPL streams on the board; the console on the screen to come.</td><td><span class="pill next">in progress</span></td></tr>
       <tr><td>6</td><td>SD card loading, PS/2 keyboard, other cache designs.</td><td><span class="pill plan">later</span></td></tr>
       <tr><td>7</td><td>The CPC-CPLINK interface (a link to an Amstrad CPC as terminal).</td><td><span class="pill plan">last</span></td></tr>
     </tbody>
@@ -159,6 +160,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
         <li><code>tn20k_sys.v</code>: the Tang Nano top, with PLL, power-on reset, S1 reset and LEDs (LED 5 shows halted).</li>
         <li><code>opc7sys_rom.s</code>: the BCPL runtime's console routines on the UART, so programs need no change.</li>
         <li><code>opc7sys_loader.s</code>: the boot loader. Hex records with checksums, and commands to run, read, zero and sum memory. Every character is echoed, so it works from a terminal too.</li>
+        <li><code>opc7sys_screen.s</code>, <code>opc7sys_font.s</code>: text on the display and I/O for BCPL in the boot ROM, with the unscii-8 characters (public domain). <code>streams.b</code>, <code>devices.b</code>: standard BCPL streams over the UART and the screen.</li>
         <li><code>sysload.py</code>: sends a program to the board (zero the RAM, records, check the sum, run) and shows or checks its output. <code>sysboard.sh</code> runs a list of programs that way.</li>
         <li><code>sysrun.sh</code>, <code>sysall.sh</code>: build programs for the system and simulate them, through the loader (<code>LOAD=1</code>: loaded through its records).</li>
         <li><code>build_sys.sh</code>: the Tang Nano bitstream, the loader alone or with a program in RAM.</li>
@@ -170,7 +172,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
         <li><b>On the board, block RAM:</b> hello and echo (13 Nov); then through the loader, 37 of 48 programs. The other 11 need more heap or stack than 16K words leaves with the BCPL start-up's layout.</li>
         <li><b>On the board, SDRAM:</b> the bring-up test, 2M words written and read back in every pass with no error; then at 54 MHz 28 programs through the loader, all passing, among them eval, ex7, enig, enigma-m3, heapsort and heapqsort, which 16K words was too small for. At 81 MHz with the SDRAM at 40.5 (23 Nov): the bring-up test with no error, and 30 programs, all passing.</li>
         <li><b>On the board, caches:</b> all 63 programs through the loader pass at 72 MHz and, with the ROM behind the caches, at 81 MHz (23 Nov), the big sorts among them. At 72 MHz: Against the block RAM system at 54 MHz: median 1.12&times; on the 35 programs that run over 5 ms, up to 1.32&times; (the clock ratio) for programs that stay in the caches, 0.8&times; for the worst (sudoku, ack).</li>
-        <li><b>On the board, display:</b> frametest, and the test pattern, complete and steady, on a 1024 x 768 LCD (24 Nov).</li>
+        <li><b>On the board, display:</b> frametest, streamtest (streams, text, scrolling, pixels), and the test pattern and a BCPL demo, complete and steady, on a 1024 x 768 LCD (24 Nov).</li>
         <li><b>In simulation:</b> all 58 claude-tests and bcpltests programs pass through the loader (sysall.sh), and echo with its input; a load through records, each loader command, and a break during a run, followed by a correct second run. With the SDRAM model: hello, fact, writefmt, cmptest, echo, a load through records and a break, with no timing errors; hello, fact, cmptest and echo also at 108 and 81 MHz with the SDRAM at half the clock.</li>
       </ul>
     </div>

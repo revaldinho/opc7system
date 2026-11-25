@@ -21,14 +21,15 @@ d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC reposit
 for s in $d/../software $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
 [ -e $d/../software/$p.s ] && src=$d/../software        # an assembler program
 [ -n "$src" ] || { echo "no $p.sial in software, claude-tests or bcpltests"; exit 2; }
+mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial"   # ../software's streams
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
 w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $d/../software ]; then cp $src/$p.s $p.tmp.s; else
-  python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial -f $lib -s $opc/bcpl/opc7_syslib.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/opc7sys_rom.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
-cat $opc/include/opc7/macros.s $d/opc7sys_loader.s $d/opc7sys_rom.s > loader.s
+cat $opc/include/opc7/macros.s $d/opc7sys_loader.s $d/opc7sys_rom.s $d/opc7sys_screen.s $d/opc7sys_font.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
 if [ -n "$LOAD" ]; then

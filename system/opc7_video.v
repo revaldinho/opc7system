@@ -6,6 +6,8 @@
 //   0x0040         control: bit 0 display on, bits 6-4 foreground, 10-8 background, 14-12 border, each
 //                  {R, G, B}; reads the same, and bit 31 set during the vertical blanking. Reset: 0x0071
 //                  (on, white on black, border black)
+//   0x0041         cursor: 13 bits for text software (col + 256 * row in opc7sys_screen.s), only kept here;
+//                  reset: 0
 //   0x1000-0x1FFF  the frame by words, 16 words a line: the word at 16 * y + x / 32 has pixel x in bit
 //                  31 - x % 32 (the leftmost pixel in the top bit)
 //   0x4000-0x7FFF  the frame by bytes, 64 bytes a line: the byte at 64 * y + x / 8 (bits 7-0 of the word
@@ -36,20 +38,23 @@ module opc7_video #(parameter MODE = 1) (
   localparam HT = HA + HF + HS + HB, VT = VA + VF + VS + VB;
 
   // the CPU side
-  wire        a_ctl = io_a == 16'h0040, a_word = io_a[15:12] == 4'h1, a_byte = io_a[15:14] == 2'b01;
-  assign      sel = a_ctl || a_word || a_byte;
+  wire        a_ctl = io_a == 16'h0040, a_cur = io_a == 16'h0041, a_word = io_a[15:12] == 4'h1, a_byte = io_a[15:14] == 2'b01;
+  assign      sel = a_ctl || a_cur || a_word || a_byte;
   wire [11:0] fa = a_byte ? io_a[13:2] : io_a[11:0];
   wire        f_wr = io_v && io_we && (a_word || a_byte);
   wire [3:0]  lane = a_byte ? 4'b1000 >> io_a[1:0] : 4'b1111;        // lane 3 is bits 31-24
   wire [31:0] fd = a_byte ? {4{io_wd[7:0]}} : io_wd;
   reg  [14:0] ctl = 15'h0071;
+  reg  [12:0] cur = 13'h0;
   reg  [1:0]  vb_s = 2'b0, r_byte = 2'b0;
-  reg         r_ctl = 1'b0, r_isb = 1'b0;
+  reg         r_ctl = 1'b0, r_cur = 1'b0, r_isb = 1'b0;
   always @(posedge clk) begin
     if (rst) ctl <= 15'h0071;
     else if (io_v && io_we && a_ctl) ctl <= {io_wd[14:12], 1'b0, io_wd[10:8], 1'b0, io_wd[6:4], 3'b0, io_wd[0]};
+    if (rst) cur <= 13'h0;
+    else if (io_v && io_we && a_cur) cur <= io_wd[12:0];
     vb_s <= {vb_s[0], vblank};
-    {r_ctl, r_isb, r_byte} <= {a_ctl, a_byte, io_a[1:0]};
+    {r_ctl, r_cur, r_isb, r_byte} <= {a_ctl, a_cur, a_byte, io_a[1:0]};
   end
 
   // the frame: four byte lanes, each a 4K x 8 RAM, one port for the CPU and one for the display
@@ -70,7 +75,7 @@ module opc7_video #(parameter MODE = 1) (
     assign cq[8*i+:8] = c;
     assign dq[8*i+:8] = d;
   end endgenerate
-  assign rdata = r_ctl ? {vb_s[1], 16'h0, ctl} : r_isb ? {24'h0, cq[8*(3 - r_byte)+:8]} : cq;
+  assign rdata = r_ctl ? {vb_s[1], 16'h0, ctl} : r_cur ? {19'h0, cur} : r_isb ? {24'h0, cq[8*(3 - r_byte)+:8]} : cq;
 
   // the display side: the counters, then registers in step: 1 the place in the frame, 2 the frame's word
   // (from the RAM), 3 the shift register, 4 the outputs

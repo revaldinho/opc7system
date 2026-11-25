@@ -25,7 +25,7 @@ module video_tb;
   opc7_video #(.MODE(MODE)) dut(.clk(clk), .rst(rst), .io_v(io_v), .io_we(io_we), .io_a(io_a), .io_wd(io_wd),
     .sel(sel), .rdata(rdata), .pclk(pclk), .pce(pce), .vid_r(r), .vid_g(g), .vid_b(b), .vid_hs(hs), .vid_vs(vs));
 
-  reg [31:0] fref [0:4095]; reg [14:0] cref = 15'h0071;
+  reg [31:0] fref [0:4095]; reg [14:0] cref = 15'h0071; reg [12:0] curref = 0;
   integer errors = 0, seed = 1, k, n_wr = 0, n_rd = 0, npix = 0, nframes = 0;
   task fail(input [8*44-1:0] what, input integer a, input integer got, input integer exp); begin
     errors = errors + 1;
@@ -52,7 +52,9 @@ module video_tb;
       io_v = 1; io_a = 16'h4000 + ba; rd_p = 1; rd_c = 0; n_rd = n_rd + 1;
       rd_exp = fref[ba[13:2]][8*(3 - ba[1:0])+:8];
     end else if (op == 7) begin io_v = 1; io_a = 16'h0040; rd_p = 1; rd_c = 1; rd_exp = cref; end
-    else if (op == 8) begin io_v = 1; io_we = 1; io_a = {8'h30, wa[7:0]}; end   // not this module's
+    else if (op == 8) begin io_v = 1; io_we = 1; io_a = {8'h30, wa[7:0]}; end
+    else if (op == 9 && wa[0]) begin io_v = 1; io_we = 1; io_a = 16'h0041; curref = io_wd[12:0]; end
+    else if (op == 9) begin io_v = 1; io_a = 16'h0041; rd_p = 1; rd_c = 0; rd_exp = curref; n_rd = n_rd + 1; end
     if (!io_v && io_a == 16'h0040) io_a = 0;
   end
   // the read's address must be held through the cycle after io_v's edge only: the next negedge checks rdata
@@ -117,7 +119,7 @@ module video_tb;
     traffic = 0; repeat (3) @(negedge clk); ctl_write({3'b111, 1'b0, 3'b111, 1'b0, 3'b111, 3'b0, 1'b0});
     frame;                                                    // off: black
     // reset puts the control register back, not the frame
-    rst = 1; repeat (2) @(negedge clk); rst = 0; cref = 15'h0071;
+    rst = 1; repeat (2) @(negedge clk); rst = 0; cref = 15'h0071; curref = 0;
     traffic = 1; repeat (2000) @(posedge clk); traffic = 0;
     if (nframes < 4) fail("frames seen", 0, nframes, 4);
     $display("video_tb: MODE %0d: %0d writes, %0d reads, %0d pixel ticks checked, %0d frames", MODE, n_wr, n_rd, npix, nframes);

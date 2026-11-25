@@ -1,0 +1,37 @@
+// opc7sys.h - header for BCPL programs using the OPC7 system's streams, display and I/O (24/11/2026):
+// GET "opc7sys" after GET "libhdr". sysrun.sh links such programs with streams.sial and devices.sial.
+// Call initstreams() first, at the start of start(); then wrch, writef, rdch... use the selected
+// streams, the UART to begin with.
+// Streams are found by name, as in standard BCPL: findinput("UART:"), findoutput("UART:" "SCREEN:" "BOTH:"
+// or "NIL:"), then selectinput or selectoutput; input() and output() give the selected ones. A name not
+// known gives 0. Globals 240-269 are used here: a program's own start at ug2.
+MANIFEST {
+  ug2 = 270
+  Sys_ext = 68
+  // the boot ROM's entries (../system/opc7sys_screen.s)
+  rom_wrch = #x400; rom_clear = #x401; rom_draw = #x402; rom_scroll = #x403; rom_inw = #x404
+  rom_outw = #x405; rom_outblk = #x406; rom_inblk = #x407; rom_fill = #x408
+  // I/O ports
+  io_uartst = #x00; io_uartdata = #x01; io_gpioin = #x10; io_gpioout = #x11; io_gpiodir = #x12
+  io_cache = #x30; io_vidctl = #x40; io_cursor = #x41
+  io_frame = #x1000; io_frameb = #x4000       // the frame: 4096 words, 16 a line; 16384 bytes, 64 a line
+  vid_blank = #x80000000                      // in io_vidctl: vertical blanking
+  scr_w = 512; scr_h = 256; txt_w = 64; txt_h = 32
+}
+GLOBAL {
+  initstreams: 240    // ()                    take over wrch and rdch, the UART selected
+  initdevices: 241    // ()                    (called by initstreams) devices.b's devices
+  adddevice: 242      // (name, rdfn, wrfn)    ch := rdfn(scb), wrfn(scb, ch); 0 if it can't
+  inw: 243            // (port)
+  outw: 244           // (port, value)
+  outblk: 245         // (port, vec, n)        n words to ports port, port+1, ...
+  inblk: 246          // (port, vec, n)
+  fillports: 247      // (port, value, n)
+  scrclear: 248       // ()
+  scrdraw: 249        // (ch, col, row)        any of 256 characters, the cursor left alone
+  scrscroll: 250      // ()                    up a text line
+  scrcolours: 251     // (fg, bg, border)      each 0-7: 4 red, 2 green, 1 blue
+  plot: 252           // (x, y, on)            0-511, 0-255 (others ignored)
+  drawline: 253       // (x0, y0, x1, y1, on)
+  scrgoto: 254        // (col, row)            the text cursor
+}
