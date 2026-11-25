@@ -6,7 +6,8 @@
 //   lengths, the sync widths, polarity and the coincidence of the vertical sync with a horizontal one, and
 //   it rebuilds the picture from the edges and the porches, as a monitor does. Every pixel of a frame is
 //   checked: frame pixels (while the CPU leaves the frame alone), border, and black blanking.
-// Three frames are checked: a random picture; after random writes, with other colours; and display off.
+// Six frames are checked: a random picture; after random writes, two with other colours and the cursor on
+// (blinking every frame, so one with it and one without), two with the cursor at col 64; and display off.
 // Run: iverilog -o build/video_sim video_tb.v opc7_video.v && vvp -n build/video_sim [+seed=S]
 // +ppm writes the first frame to video.ppm.
 `timescale 1ns / 1ps
@@ -22,7 +23,7 @@ module video_tb;
   wire pclk = MODE ? pclk1 : clk, pce = MODE ? 1'b1 : half;
   reg rst = 1, io_v = 0, io_we = 0; reg [15:0] io_a = 0; reg [31:0] io_wd = 0;
   wire sel, r, g, b, hs, vs; wire [31:0] rdata;
-  opc7_video #(.MODE(MODE)) dut(.clk(clk), .rst(rst), .io_v(io_v), .io_we(io_we), .io_a(io_a), .io_wd(io_wd),
+  opc7_video #(.MODE(MODE), .BLINK(0)) dut(.clk(clk), .rst(rst), .io_v(io_v), .io_we(io_we), .io_a(io_a), .io_wd(io_wd),
     .sel(sel), .rdata(rdata), .pclk(pclk), .pce(pce), .vid_r(r), .vid_g(g), .vid_b(b), .vid_hs(hs), .vid_vs(vs));
 
   reg [31:0] fref [0:4095]; reg [14:0] cref = 15'h0071; reg [12:0] curref = 0;
@@ -33,7 +34,7 @@ module video_tb;
   end endtask
 
   // the CPU side: random I/O when traffic is on (frame writes only if fwr)
-  reg traffic = 0, fwr = 0, rd_p = 0, rd_b = 0, rd_c = 0; reg [31:0] rd_exp = 0; reg [13:0] ba;
+  reg traffic = 0, fwr = 0, curwr = 1, rd_p = 0, rd_b = 0, rd_c = 0; reg [31:0] rd_exp = 0; reg [13:0] ba;
   integer op; reg [11:0] wa;
   always @(negedge clk) if (traffic) begin
     if (rd_p) begin
@@ -53,7 +54,7 @@ module video_tb;
       rd_exp = fref[ba[13:2]][8*(3 - ba[1:0])+:8];
     end else if (op == 7) begin io_v = 1; io_a = 16'h0040; rd_p = 1; rd_c = 1; rd_exp = cref; end
     else if (op == 8) begin io_v = 1; io_we = 1; io_a = {8'h30, wa[7:0]}; end
-    else if (op == 9 && wa[0]) begin io_v = 1; io_we = 1; io_a = 16'h0041; curref = io_wd[12:0]; end
+    else if (op == 9 && wa[0] && curwr) begin io_v = 1; io_we = 1; io_a = 16'h0041; curref = io_wd[12:0]; end
     else if (op == 9) begin io_v = 1; io_a = 16'h0041; rd_p = 1; rd_c = 0; rd_exp = curref; n_rd = n_rd + 1; end
     if (!io_v && io_a == 16'h0040) io_a = 0;
   end
@@ -67,6 +68,8 @@ module video_tb;
   // the monitor: pt counts pixel ticks; edges in ticks
   integer pt = 0, hs_t = -1, hs_prev = -1, vs_t = -1, vs_prev = -1, hk = -1, x, y, fx, fy;
   reg hs_q, vs_q, check = 0; reg [2:0] want;
+  reg cur_vis = 0; integer n_vis = 0, n_inv = 0;
+  always @(negedge vsa) begin cur_vis = dut.fcnt[0]; if (check) begin n_vis = n_vis + cur_vis; end end
   integer ppm = 0, ppmf; reg ppm_on;
   wire hsa = hs == POL, vsa = vs == POL;
   initial ppm_on = $test$plusargs("ppm");
@@ -96,7 +99,7 @@ module video_tb;
         want = cref[14:12];
         fx = (x - X0) / SX; fy = (y - Y0) / SY;
         if (x >= X0 && y >= Y0 && fx < 512 && fy < 256)
-          want = fref[16 * fy + fx / 32][31 - fx % 32] ? cref[6:4] : cref[10:8];
+          want = (fref[16 * fy + fx / 32][31 - fx % 32] ^ (cref[1] && cur_vis && fy / 8 == curref[12:8] && fx / 8 == (curref[6] ? 63 : curref[5:0]))) ? cref[6:4] : cref[10:8];
       end
       npix = npix + 1;
       if ({r, g, b} !== want) fail("pixel", y * 10000 + x, {r, g, b}, want);
@@ -104,6 +107,8 @@ module video_tb;
     end
   end
   task frame; begin @(negedge vsa); check = 1; @(negedge vsa); check = 0; end endtask
+
+  task frames2; begin @(negedge vsa); check = 1; @(negedge vsa); @(negedge vsa); check = 0; end endtask
 
   initial begin
     if (!$value$plusargs("seed=%d", seed)) seed = 1;
@@ -113,15 +118,19 @@ module video_tb;
     fwr = 1; traffic = 1; repeat (60000) @(posedge clk);
     fwr = 0; @(negedge clk); #0.1;
     frame;                                                    // a random picture, reads going on
-    traffic = 0; repeat (3) @(negedge clk); ctl_write({3'b001, 1'b0, 3'b010, 1'b0, 3'b101, 3'b0, 1'b1});
-    traffic = 1; fwr = 1; repeat (20000) @(posedge clk); fwr = 0;
-    frame;                                                    // other colours and a border
-    traffic = 0; repeat (3) @(negedge clk); ctl_write({3'b111, 1'b0, 3'b111, 1'b0, 3'b111, 3'b0, 1'b0});
+    traffic = 0; repeat (3) @(negedge clk); rd_p = 0; ctl_write({3'b001, 1'b0, 3'b010, 1'b0, 3'b101, 2'b0, 1'b1, 1'b1});
+    curwr = 0; traffic = 1; fwr = 1; repeat (20000) @(posedge clk); fwr = 0;
+    frames2;                                                  // other colours, a border, and the cursor on: two
+                                                              // frames, one with it shown and one without
+    traffic = 0; repeat (3) @(negedge clk); rd_p = 0; io_v = 1; io_we = 1; io_a = 16'h0041; io_wd = 32'h1E40; curref = 13'h1E40; @(negedge clk); io_v = 0; io_we = 0;
+    traffic = 1; frames2;                                // the cursor at col 64: shown in 63
+    traffic = 0; repeat (3) @(negedge clk); rd_p = 0; ctl_write({3'b111, 1'b0, 3'b111, 1'b0, 3'b111, 3'b0, 1'b0});
     frame;                                                    // off: black
     // reset puts the control register back, not the frame
     rst = 1; repeat (2) @(negedge clk); rst = 0; cref = 15'h0071; curref = 0;
     traffic = 1; repeat (2000) @(posedge clk); traffic = 0;
     if (nframes < 4) fail("frames seen", 0, nframes, 4);
+    $display("video_tb: cursor shown at %0d of the checked frames' ends", n_vis);
     $display("video_tb: MODE %0d: %0d writes, %0d reads, %0d pixel ticks checked, %0d frames", MODE, n_wr, n_rd, npix, nframes);
     if (errors == 0) $display("video_tb: PASS"); else $display("video_tb: FAIL (%0d errors)", errors);
     $finish;

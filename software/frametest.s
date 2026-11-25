@@ -147,19 +147,19 @@ fl:     out     r2, r1, 0x1100
         in      r7, r0, 0x1300
         cmp     r7, r0, 0x66
         nz.lmov pc, fail
-        # H: the control register (bit 31 is the blanking), as reset, and its writable bits
+        # H: the control register (bit 31 is the blanking), as the loader leaves it, and its writable bits
         mov     r5, r0, 72                      # H
         in      r4, r0, 0x40
         lmov    r3, 0x7FFFF
         movt    r3, r0, 0x7FFF
         and     r4, r3
-        cmp     r4, r0, 0x0071
+        cmp     r4, r0, 0x0073
         nz.lmov pc, fail
         mov     r2, r0, -1
         out     r2, r0, 0x40
         in      r4, r0, 0x40
         and     r4, r3
-        cmp     r4, r0, 0x7771
+        cmp     r4, r0, 0x7773
         nz.lmov pc, fail
         mov     r2, r0, 0x0071
         out     r2, r0, 0x40

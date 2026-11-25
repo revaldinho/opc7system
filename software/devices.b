@@ -14,7 +14,12 @@ AND scrclear()                 BE sys(Sys_ext, rom_clear, 0)
 AND scrdraw(ch, col, row)      BE sys(Sys_ext, rom_draw, ch, col, row)
 AND scrscroll()                BE sys(Sys_ext, rom_scroll, 0)
 AND scrgoto(col, row)          BE outw(io_cursor, (row << 8) + col)
-AND scrcolours(fg, bg, border) BE outw(io_vidctl, (border << 12) + (bg << 8) + (fg << 4) + 1)
+AND scrcolours(fg, bg, border) BE
+  outw(io_vidctl, (border << 12) + (bg << 8) + (fg << 4) + (inw(io_vidctl) & 2) + 1)
+AND scrcursor(on)              BE
+{ LET c = inw(io_vidctl) & #x7FFD
+  outw(io_vidctl, on -> c + 2, c)
+}
 
 AND plot(x, y, on) BE IF 0 <= x < scr_w & 0 <= y < scr_h DO
 { LET port = io_frame + (y << 4) + (x >> 5)

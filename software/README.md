@@ -10,7 +10,7 @@ BCPL programs with `GET "opc7sys"` (`opc7sys.h`) are linked with two modules by 
 - `streams.b`: standard BCPL's streams by name (`findoutput`, `selectoutput`, `findinput`...) over devices. It is
   generic, and takes over `wrch` and `rdch` through their globals when the program calls `initstreams()`.
 - `devices.b`: this system's devices (`UART:`, `SCREEN:`, `BOTH:`, `NIL:`), I/O (`inw`, `outw`, block copies and
-  fill) and the display (text position, colours, characters, `plot`, `drawline`), through the boot ROM's entries
+  fill) and the display (text position, colours, cursor on or off, characters, `plot`, `drawline`), through the boot ROM's entries
   (`../system/opc7sys_screen.s`).
 
 `streamtest` tests them and the ROM routines, and `viddemo` is a demonstration; both need `VIDEO=1`. The

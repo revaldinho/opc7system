@@ -156,6 +156,16 @@ Text (24/11/2026): the boot ROM has text routines and a character set (`../../sy
 has 2892 LUT4 and 79.2 MHz on the system clock; streamtest, viddemo, frametest and five other programs pass on
 the board, and the demo's picture is right on the monitor.
 
+The loader's screen (25/11/2026): with the display, everything the loader prints or echoes goes to the
+screen as well as the UART, except the records a program is sent in, with a blinking cursor (control bit
+1; a cell inverted by the hardware at the position in the cursor register, 16 frames on and 16 off). The
+loader clears the screen at reset. Programs' output goes where they send it, the UART by default. The
+loader now has a stack and a variable in the top 256 words of memory (0xFFF00-0xFFFFF), and a program's
+stack starts below them, at 0xFFEFF. This build has 42 of 46 block RAMs, and 79.05 MHz on the system clock
+and 181 MHz on the display's. Eight programs through the loader pass on the board: frametest, streamtest,
+fact, comptest, mrsort, sudoku, des and viddemo. The loader's screen, cursor and scrolling are right on
+the monitor.
+
 On the board (24/11/2026): frametest passes, and six other programs; the test pattern (vidpat) is
 complete and steady on a Siemens C384FA-M (native 1024 x 768), every edge of the border visible. On a
 Hanns-G it works too, with the picture slightly up and left until the monitor is adjusted.

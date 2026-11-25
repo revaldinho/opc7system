@@ -34,4 +34,5 @@ GLOBAL {
   plot: 252           // (x, y, on)            0-511, 0-255 (others ignored)
   drawline: 253       // (x0, y0, x1, y1, on)
   scrgoto: 254        // (col, row)            the text cursor
+  scrcursor: 255      // (on)                  show it or not
 }

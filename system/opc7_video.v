@@ -3,11 +3,12 @@
 // the frame directly.
 //
 // CPU side (clk, the system's registered I/O: io_v for one cycle with io_we, io_a and io_wd):
-//   0x0040         control: bit 0 display on, bits 6-4 foreground, 10-8 background, 14-12 border, each
-//                  {R, G, B}; reads the same, and bit 31 set during the vertical blanking. Reset: 0x0071
+//   0x0040         control: bit 0 display on, bit 1 cursor shown, bits 6-4 foreground, 10-8 background,
+//                  14-12 border, each {R, G, B}; reads the same, and bit 31 set during the vertical blanking. Reset: 0x0071
 //                  (on, white on black, border black)
-//   0x0041         cursor: 13 bits for text software (col + 256 * row in opc7sys_screen.s), only kept here;
-//                  reset: 0
+//   0x0041         cursor: col + 256 * row (13 bits), 8 x 8 cells: the text software's place, and where the
+//                  cursor is shown, a cell inverted, blinking (2**BLINK frames on, as many off); a col of 64
+//                  (a full line, see opc7sys_screen.s) shows as 63. Reset: 0
 //   0x1000-0x1FFF  the frame by words, 16 words a line: the word at 16 * y + x / 32 has pixel x in bit
 //                  31 - x % 32 (the leftmost pixel in the top bit)
 //   0x4000-0x7FFF  the frame by bytes, 64 bytes a line: the byte at 64 * y + x / 8 (bits 7-0 of the word
@@ -22,7 +23,7 @@
 // MODE 0: 800 x 600 at 56 Hz, 36 MHz, each frame pixel 1 x 2, with a border, syncs positive. VESA timings
 // in both; the vertical sync changes at the leading edge of a horizontal sync. Every output is from a register
 // and all are delayed alike.
-module opc7_video #(parameter MODE = 1) (
+module opc7_video #(parameter MODE = 1, BLINK = 4) (
   input clk, input rst, input io_v, input io_we, input [15:0] io_a, input [31:0] io_wd,
   output sel, output [31:0] rdata,
   input pclk, input pce,
@@ -50,7 +51,7 @@ module opc7_video #(parameter MODE = 1) (
   reg         r_ctl = 1'b0, r_cur = 1'b0, r_isb = 1'b0;
   always @(posedge clk) begin
     if (rst) ctl <= 15'h0071;
-    else if (io_v && io_we && a_ctl) ctl <= {io_wd[14:12], 1'b0, io_wd[10:8], 1'b0, io_wd[6:4], 3'b0, io_wd[0]};
+    else if (io_v && io_we && a_ctl) ctl <= {io_wd[14:12], 1'b0, io_wd[10:8], 1'b0, io_wd[6:4], 2'b0, io_wd[1:0]};
     if (rst) cur <= 13'h0;
     else if (io_v && io_we && a_cur) cur <= io_wd[12:0];
     vb_s <= {vb_s[0], vblank};
@@ -82,6 +83,9 @@ module opc7_video #(parameter MODE = 1) (
   reg  [14:0] ct0 = 15'h0, ct = 15'h0;         // the control bits in pclk's domain
   reg  [10:0] hc = 0;
   reg  [9:0]  vc = 0;
+  reg  [12:0] cu0 = 13'h0, cu = 13'h0;         // and the cursor
+  reg  [BLINK:0] fcnt = 0;                     // frames
+  reg         cm2 = 0, cm3 = 0;
   reg         hs1 = 0, vs1 = 0, de1 = 0, w1 = 0, hs2 = 0, vs2 = 0, de2 = 0, w2 = 0, ld2 = 0, sf2 = 0;
   reg         hs3 = 0, vs3 = 0, de3 = 0, w3 = 0, vblank = 0;
   reg  [8:0]  xp = 0;
@@ -89,9 +93,11 @@ module opc7_video #(parameter MODE = 1) (
   reg  [1:0]  xs = 0, ys = 0;
   reg  [31:0] sh = 0;
   assign      da = {ln, xp[8:5]};
-  wire [2:0]  col = !de3 || !ct[0] ? 3'b0 : !w3 ? ct[14:12] : sh[31] ? ct[6:4] : ct[10:8];
+  wire [2:0]  col = !de3 || !ct[0] ? 3'b0 : !w3 ? ct[14:12] : sh[31] ^ cm3 ? ct[6:4] : ct[10:8];
   always @(posedge pclk) if (pce) begin
     {ct, ct0} <= {ct0, ctl};
+    {cu, cu0} <= {cu0, cur};
+    if (hc == 0 && vc == 0) fcnt <= fcnt + 1'b1;
     if (hc == HT - 1) begin hc <= 0; vc <= vc == VT - 1 ? 10'd0 : vc + 1'b1; end
     else hc <= hc + 1'b1;
     vblank <= vc >= VA;
@@ -112,8 +118,9 @@ module opc7_video #(parameter MODE = 1) (
     {hs2, vs2, de2, w2} <= {hs1, vs1, de1, w1};
     ld2 <= xs == 0 && xp[4:0] == 0;
     sf2 <= xs == 0;
+    cm2 <= ct[1] && !fcnt[BLINK] && ln[7:3] == cu[12:8] && xp[8:3] == (cu[6] ? 6'd63 : cu[5:0]);
     // 3
-    {hs3, vs3, de3, w3} <= {hs2, vs2, de2, w2};
+    {hs3, vs3, de3, w3, cm3} <= {hs2, vs2, de2, w2, cm2};
     if (ld2) sh <= dq; else if (sf2) sh <= {sh[30:0], 1'b0};
     // 4
     {vid_r, vid_g, vid_b} <= col;

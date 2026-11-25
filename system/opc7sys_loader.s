@@ -7,8 +7,8 @@
         #                          the words (8 hex digits each), and a checksum such that address +
         #                          count + words + checksum = 0 (mod 2**32). The words are stored as
         #                          they arrive, so a record that fails is sent again.
-        #   g [addr]               run from addr (default 0x01000), with r14 (the stack) 0xFFFFFFFF,
-        #                          after invalidating the caches
+        #   g [addr]               run from addr (default 0x01000), with r14 (the stack) 0xFFEFF, after
+        #                          invalidating the caches
         #   r addr [n]             print n words (default 1) from addr, one a line
         #   z addr n               zero n words from addr
         #   c addr n               print the sum of n words from addr (mod 2**32)
@@ -16,26 +16,47 @@
         #
         # Numbers are hex. Programs start at 0x01000, as sial2opc.py's start-up code does; the host
         # (sysload.py) zeroes the program's range first, since its image leaves out blocks of zeros.
-        # The loader uses no RAM. Registers: r1 character, r2 scratch, r3 string (and gethex's
-        # scratch), r4 value, r5 digit count, r6 address, r7 count, r8 sum, r9 error flag; r13 links
-        # putc and hexval, r12 getc, r11 the other subroutines, r10 range.
+        # With a display (opc7_video.v; read back from its control register) it is also the loader's screen:
+        # cleared at reset, the cursor shown, and everything the loader prints or echoes goes to it as
+        # well as to the UART, except records (they would fill it). Programs' output goes only where they
+        # send it (WRITECHAR: the UART). The loader's stack and variables are in the system's space, the top
+        # 256 words of memory (0xFFF00-0xFFFFF), and a program's stack starts below that. Registers: r1
+        # character, r2 scratch, r3 string (and gethex's scratch), r4 value, r5 digit count, r6 address,
+        # r7 count, r8 sum, r9 error flag; r13 links putc and hexval, r12 getc, r11 the other subroutines,
+        # r10 range.
 
         EQU     UART_ST, 0x00          # read: bit 0 room in the TX FIFO, bit 1 data in the RX FIFO
         EQU     UART_DATA, 0x01
         EQU     PROG_START, 0x01000
+        EQU     VID_CTL, 0x40          # the display's control register (0 without one)
+        EQU     CON_ON, 0xFFF00        # system variable: 1 if the loader's output goes to the screen too
+        EQU     SYS_STACK, 0xFFFFF
+        EQU     PROG_STACK, 0xFFEFF
 
         ORG     0x0000
         lmov    pc, loader             # reset (0x0002 and 0x0004, the interrupt vectors, unused)
 
         ORG     0x0200
 loader:
+        lmov    r14, SYS_STACK
+        jsr     r13, r0, con_on
+        cmp     r2, r0
+        z.mov   pc, r0, no_screen
+        mov     r1, r0, 0x0073         # the display on, the cursor too, white on black
+        out     r1, r0, VID_CTL
+        ljsr    r13, 0x0401            # clear it (opc7sys_screen.s)
+no_screen:
         mov     r3, r0, s_banner
         jsr     r11, r0, puts
 prompt:
         mov     r3, r0, s_prompt
         jsr     r11, r0, puts
 command:
-        jsr     r12, r0, getc
+        jsr     r12, r0, getr          # the command, echoed after deciding about the screen
+        cmp     r1, r0, 58             # ':': records are not shown there, nor the prompts between them
+        z.lsto  r0, CON_ON
+        nz.jsr  r13, r0, con_on
+        jsr     r12, r0, echo
         cmp     r1, r0, 13
         z.mov   pc, r0, prompt         # an empty line
         cmp     r1, r0, 10
@@ -64,6 +85,7 @@ bad:
         jsr     r12, r0, getc
         mov     pc, r0, bad
 bad_end:
+        jsr     r13, r0, con_on
         mov     r3, r0, s_error
         jsr     r11, r0, puts
         mov     pc, r0, prompt
@@ -116,7 +138,7 @@ go:
         nz.mov  pc, r0, bad
         cmp     r5, r0
         z.lmov  r4, PROG_START
-        lmov    r14, 0xFFFFF           # the stack, from the top of memory down (0xFFFFFFFF)
+        lmov    r14, PROG_STACK        # the stack, below the system's space
         mov     r2, r0, 3              # invalidate both caches (0x30): the instruction cache holds
         out     r2, r0, 0x30           # nothing of the code just loaded (ignored without caches)
         mov     pc, r4
@@ -209,6 +231,7 @@ getc:
         and     r1, r0, 0x02
         z.mov   pc, r0, getc
         in      r1, r0, UART_DATA
+echo:                                  # (link r12) echo r1 as getc does
         cmp     r1, r0, 13
         z.mov   pc, r0, getc_eol
         cmp     r1, r0, 10
@@ -224,12 +247,45 @@ getc_eol:
         mov     r1, r3
         mov     pc, r12
 
-        # putc (link r13): send r1; uses r2
+        # getr (link r12): r1 := the next character, not echoed
+getr:
+        in      r1, r0, UART_ST
+        and     r1, r0, 0x02
+        z.mov   pc, r0, getr
+        in      r1, r0, UART_DATA
+        mov     pc, r12
+
+        # con_on (link r13): the loader's output to the screen too, if there is one; r2 := CON_ON
+con_on:
+        in      r2, r0, VID_CTL
+        and     r2, r0, 1              # (the display's on bit: 0 without a display)
+        lsto    r2, CON_ON
+        mov     pc, r13
+
+        # putc (link r13): send r1, and show it on the screen if CON_ON; uses r2
 putc:
         in      r2, r0, UART_ST
         and     r2, r0, 0x01
         z.mov   pc, r0, putc
         out     r1, r0, UART_DATA
+        lld     r2, CON_ON
+        cmp     r2, r0
+        z.mov   pc, r13
+        PUSH    (r13)
+        PUSH    (r1)
+        PUSH    (r3)
+        PUSH    (r4)
+        PUSH    (r5)
+        PUSH    (r6)
+        PUSH    (r7)
+        ljsr    r13, 0x0400            # wrch (opc7sys_screen.s)
+        POP     (r7)
+        POP     (r6)
+        POP     (r5)
+        POP     (r4)
+        POP     (r3)
+        POP     (r1)
+        POP     (r13)
         mov     pc, r13
 
         # puts (link r11): send the string at r3, a character a word, ending with 0; uses r1, r2
