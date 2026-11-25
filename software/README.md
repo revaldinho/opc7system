@@ -13,5 +13,6 @@ BCPL programs with `GET "opc7sys"` (`opc7sys.h`) are linked with two modules by 
   fill) and the display (text position, colours, cursor on or off, characters, `plot`, `drawline`), through the boot ROM's entries
   (`../system/opc7sys_screen.s`).
 
-`streamtest` tests them and the ROM routines, and `viddemo` is a demonstration; both need `VIDEO=1`. The
+`streamtest` tests them and the ROM routines, `viddemo` is a demonstration, and `screenspeed` times the screen
+(a letter on the UART before each test; its input is the number of repetitions); all need `VIDEO=1`. The
 `.sial` files are made by `cintsys -c bcpl2sial <prog>.b to <prog>.sial` in this directory.

@@ -166,6 +166,26 @@ and 181 MHz on the display's. Eight programs through the loader pass on the boar
 fact, comptest, mrsort, sudoku, des and viddemo. The loader's screen, cursor and scrolling are right on
 the monitor.
 
+Speed (25/11/2026, 72 MHz; `../../software/screenspeed.b`). Cycles from simulation; the board, timed by the
+host over 500 repetitions, agrees within 1.2%:
+
+| Operation | Cycles | Time |
+|---|---|---|
+| character, the ROM's wrch | 149 | 2.1 us |
+| character, the SCREEN: stream | 392 | 5.4 us |
+| character, the NIL: stream (the streams' own cost) | 252 | 3.5 us |
+| scroll | 20,680 | 0.29 ms |
+| clear | 20,670 | 0.29 ms |
+| line of 64 characters through SCREEN:, with its scroll | 46,060 | 0.64 ms |
+| writef line through SCREEN:, with its scroll | 37,100 | 0.52 ms |
+| plot | 402 | 5.6 us |
+| drawline, 200 pixels | 97,800 | 1.4 ms |
+
+A program showing what arrives at the UART on the scrolling screen, sent about 20,000 characters without a
+pause at 115200: nothing lost with lines of 3 characters or more; with 2, 1 and 0 characters a line 80%,
+57% and 30% were received. A scroll takes 3.3 character times and the RX FIFO holds 16, so only a flood of
+nearly empty lines loses any.
+
 On the board (24/11/2026): frametest passes, and six other programs; the test pattern (vidpat) is
 complete and steady on a Siemens C384FA-M (native 1024 x 768), every edge of the border visible. On a
 Hanns-G it works too, with the picture slightly up and left until the monitor is adjusted.
