@@ -162,7 +162,8 @@ at 72 MHz no second clock; at 81 it would need a PLL setting of its own); it has
 
 With it: 42 of 46 block RAMs, both PLLs, 2922 LUT4; 15 of 16 seeds route, with the system clock at
 74.7-81.3 MHz (72 needed) and the display's at 179 or more (64.8 needed). With the 4K word instruction
-cache at 81 MHz (25/11/2026): 34 block RAMs, 2941 LUT4, the system clock at 89.3 MHz in the seed kept.
+cache at 81 MHz (25/11/2026): 34 block RAMs, 2941 LUT4, the system clock at 89.3 MHz in the seed kept. With the
+64-entry UART FIFOs, the interrupt controller and the timers (26/11/2026): 34 block RAMs, 3663 LUT4, 92.7 MHz.
 
 Text (24/11/2026): the boot ROM has text routines and a character set (`../../system/opc7sys_screen.s`,
 `opc7sys_font.s`), used from BCPL through the streams in `../../software`. With them in the ROM the build

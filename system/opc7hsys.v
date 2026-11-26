@@ -14,6 +14,10 @@
 //   0x20-0x21  CPC-CPLINK (not yet: reads 0)
 //   0x30       cache control: write bit 0 to invalidate the instruction cache, bit 1 the data cache;
 //              reads bit 0 set if there is an instruction cache, bit 1 a data cache (0 without)
+//   0x50-0x52  the interrupt controller (opc7_int.v, 26/11/2026): pending, mask, which; on the CPU's
+//              int_b[0] (vector 0x0002). Sources: 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room.
+//              int_b[1] (vector 0x0004) is unused, held high
+//   0x60-0x6A  the cycle counter, the clock in kHz (TIMER_KHZ) and two timers (opc7_int.v)
 //   with VIDEO 1 (24/11/2026), opc7_video.v's display: 0x40 its control, 0x41 the cursor, 0x1000-0x1FFF the 512 x 256
 //              frame by words, 0x4000-0x7FFF by bytes. An IN of these takes a cycle more than others.
 //              pclk is the pixel clock and pce its enable (VMODE 1: 64.8 MHz and 1; VMODE 0: clk and
@@ -40,7 +44,8 @@
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", UART_DIV = 469,
                   BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, DC_AW = 12, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
-                  SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1) (
+                  SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1,
+                  TIMER_KHZ = CLK_KHZ) (
   input clk, input rst_n,
   input uart_rx, output uart_tx,
   input [31:0] gpio_in, output [31:0] gpio_out, output [31:0] gpio_oe,
@@ -71,7 +76,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   always @(posedge clk)
     if (!rst_i_n) halted_q <= 1'b0; else if (hlt) halted_q <= 1'b1;
 
-  opc7hpcpu cpu(.idin(idin), .din(din), .clk(clk), .reset_b(rst_i_n), .int_b(2'b11), .clken(!halted_q),
+  opc7hpcpu cpu(.idin(idin), .din(din), .clk(clk), .reset_b(rst_i_n), .int_b({1'b1, !irq}), .clken(!halted_q),
                 .iwait(iwait), .dwait(dwait), .vda(vda), .vio(vio), .dout(dout), .address(address), .rnw(rnw),
                 .iaddr(iaddr), .ird(ird), .hlt(hlt));
 
@@ -199,9 +204,17 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   wire        io    = io_v && io_a[15:8] == 8'h0;
   wire        io_rd = io && !io_we, io_wr = io && io_we;
   wire [3:0]  dev   = io_a[7:4];
-  wire [31:0] uart_rdata;
+  wire [31:0] uart_rdata, intc_rdata, tim_rdata;
+  wire        uart_rxr, uart_txr, irq;
+  wire [1:0]  tim_ev;
   opc7_uart #(.DIV(UART_DIV)) uart(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h0), .wr(io_wr && dev == 4'h0),
-                                   .a(io_a[0]), .wdata(io_wd[7:0]), .rdata(uart_rdata), .rx(uart_rx), .tx(uart_tx));
+                                   .a(io_a[0]), .wdata(io_wd[7:0]), .rdata(uart_rdata), .rx(uart_rx), .tx(uart_tx),
+                                   .rx_ready(uart_rxr), .tx_room(uart_txr));
+  opc7_intc #(.N(4), .EDGE(4'b0110)) intc(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h5), .a(io_a[3:0]),
+    .wdata(io_wd), .rdata(intc_rdata), .src({uart_txr, tim_ev, uart_rxr}), .irq(irq));
+  // TIMER_KHZ: the clock the timers report, CLK_KHZ but for sys_tb's runs with a faster tick
+  opc7_timer #(.CLK_KHZ(TIMER_KHZ)) tim(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h6), .a(io_a[3:0]),
+    .wdata(io_wd), .rdata(tim_rdata), .ev(tim_ev));
   reg  [31:0] gpio_o = 0, gpio_d = 0, gpio_s0 = 0, gpio_s1 = 0;
   assign {gpio_out, gpio_oe} = {gpio_o, gpio_d};
   always @(posedge clk) begin
@@ -216,7 +229,8 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
                            io_a[1:0] == 2'd2 ? gpio_d : 32'h0;
   // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
   wire [31:0] cc_rdata = io_a[3:0] == 4'h0 && SDRAM && CACHE ? 32'h3 : 32'h0;
-  wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata : 32'h0;
+  wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata :
+                           dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : 32'h0;
   // the display
   wire [31:0] vid_rdata;
   generate if (VIDEO) begin : video

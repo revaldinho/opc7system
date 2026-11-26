@@ -14,6 +14,11 @@ MANIFEST {
   // I/O ports
   io_uartst = #x00; io_uartdata = #x01; io_gpioin = #x10; io_gpioout = #x11; io_gpiodir = #x12
   io_cache = #x30; io_vidctl = #x40; io_cursor = #x41
+  io_intpend = #x50; io_intmask = #x51; io_intwhich = #x52   // the interrupt controller
+  io_cycles = #x60; io_clock = #x61                           // cycles since reset; the clock in kHz
+  io_t1period = #x64; io_t1count = #x65; io_t1ctl = #x66; io_t2period = #x68; io_t2count = #x69; io_t2ctl = #x6A
+  int_uartrx = 0; int_timer1 = 1; int_timer2 = 2; int_uarttx = 3   // its sources
+  sys_ticks = #xFFF01                         // milliseconds since reset (the ROM's 1 kHz tick)
   io_frame = #x1000; io_frameb = #x4000       // the frame: 4096 words, 16 a line; 16384 bytes, 64 a line
   vid_blank = #x80000000                      // in io_vidctl: vertical blanking
   scr_w = 512; scr_h = 256; txt_w = 64; txt_h = 32

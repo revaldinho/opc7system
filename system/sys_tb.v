@@ -16,6 +16,7 @@
 `timescale 1ns / 1ps
 module sys_tb;
   parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
+  parameter TICK_KHZ = CLK_KHZ;                  // the clock the timers report: lower for a faster tick
   reg clk = 0, rst_n = 0;
   wire tx, halted;
   reg  rx = 1'b1;
@@ -27,7 +28,7 @@ module sys_tb;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
-             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
+             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .sdram_clk(sclk), .sdram_cke(scke), .sdram_cs_n(scs_n), .sdram_ras_n(sras_n), .sdram_cas_n(scas_n),

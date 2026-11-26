@@ -14,5 +14,7 @@ BCPL programs with `GET "opc7sys"` (`opc7sys.h`) are linked with two modules by 
   (`../system/opc7sys_screen.s`).
 
 `streamtest` tests them and the ROM routines, `viddemo` is a demonstration, and `screenspeed` times the screen
-(a letter on the UART before each test; its input is the number of repetitions); all need `VIDEO=1`. The
+(a letter on the UART before each test; its input is the number of repetitions); all need `VIDEO=1`.
+`inttest` tests the interrupt controller, the timers and the ROM's 1 kHz tick (`sys_ticks`, milliseconds), with or without
+the display; `TICK_KHZ=500 ../system/sysrun.sh` runs a program with a tick every 500 cycles. The
 `.sial` files are made by `cintsys -c bcpl2sial <prog>.b to <prog>.sial` in this directory.

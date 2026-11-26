@@ -77,7 +77,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
 </header>
 
 <div class="figs">
-  <div class="fig"><b>81 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 89.3 MHz estimated Fmax</span></div>
+  <div class="fig"><b>81 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 92.7 MHz estimated Fmax</span></div>
   <div class="fig"><b>2919</b><span>logic cells on the Tang Nano 20K (LUT4 + ALU)</span></div>
   <div class="fig"><b>1M words</b><span>main memory in SDRAM, behind 4K-word instruction and data caches; 34 of 46 block RAMs with the display</span></div>
   <div class="fig"><b>115200</b><span>baud UART, 64-entry FIFOs each way</span></div>
@@ -102,6 +102,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <div class="blk"><b>GPIO 0x10-0x12</b><span>32 bits: input, output, direction.</span></div>
       <div class="blk later"><b>CPC-CPLINK 0x20-0x21</b><span>Byte link to an Amstrad CPC as terminal.</span></div>
       <div class="blk"><b>Cache control 0x30</b><span>Invalidates the instruction cache (bit 0) and the data cache (bit 1).</span></div>
+      <div class="blk"><b>Interrupts 0x50, timers 0x60</b><span>An interrupt controller for four sources on the CPU's int_b[0]; a cycle counter and two timers, timer 1 the ROM's 1 kHz tick (milliseconds).</span></div>
       <div class="blk"><b>Display 0x40, 0x1000-0x7FFF</b><span>512 x 256 monochrome frame in block RAM, VGA 1024 x 768 at 60 Hz through a Pmod VGA (build option).</span></div>
     </div>
   </div>
@@ -119,6 +120,11 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td class="mono">0x12</td><td>GPIO direction</td><td>direction register</td><td>1 drives the pin</td></tr>
       <tr><td class="mono">0x20-0x21</td><td>CPC-CPLINK</td><td>reads 0 (not yet built)</td><td>ignored</td></tr>
       <tr><td class="mono">0x30</td><td>Cache control</td><td>bit 0: instruction cache present; bit 1: data cache present</td><td>bit 0, bit 1: invalidate it</td></tr>
+      <tr><td class="mono">0x50</td><td>Interrupts pending</td><td>bit 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room (masked or not)</td><td>1s clear the timer events</td></tr>
+      <tr><td class="mono">0x51</td><td>Interrupt mask</td><td>as written (reset 0; the loader sets bit 1)</td><td>1: the source may interrupt</td></tr>
+      <tr><td class="mono">0x52</td><td>Interrupt source</td><td>the lowest numbered pending, unmasked source, or 0xFFFFFFFF</td><td>-</td></tr>
+      <tr><td class="mono">0x60, 0x61</td><td>Cycles, clock</td><td>cycles since reset; the clock in kHz</td><td>-</td></tr>
+      <tr><td class="mono">0x64-0x66, 0x68-0x6A</td><td>Timers 1 and 2</td><td>period, count, control</td><td>period (restarts the count); control bit 0 run, bit 1 one-shot</td></tr>
       <tr><td class="mono">0x40</td><td>Display control (VIDEO)</td><td>as written; bit 31: vertical blanking</td><td>bit 0: on; bit 1: cursor shown; bits 6-4, 10-8, 14-12: foreground, background, border (R, G, B)</td></tr>
       <tr><td class="mono">0x41</td><td>Cursor (VIDEO)</td><td>as written</td><td>column + 256 * row (13 bits): the text position, and the 8 x 8 cell the cursor blinks in</td></tr>
       <tr><td class="mono">0x1000-0x1FFF</td><td>Frame, words (VIDEO)</td><td>16 words a line, the leftmost pixel in bit 31</td><td>the word</td></tr>
@@ -143,6 +149,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td>5</td><td>SDRAM on the ECP5 boards (ULX3S, Colorlight i9: 16 bits wide, two transfers a word).</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5a</td><td>Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware, text routines, font, BCPL streams, a blinking cursor and the loader on the screen, all on the board.</td><td><span class="pill done">done 25 Nov</span></td></tr>
       <tr><td>5b</td><td>The system's own interface, free of the BBC MOS layout (PiTubeDirect's): one jump table for every ROM call (UART, screen, I/O, later the keyboard), like the Amstrad CPC's firmware jump block, in one header; and the system's own copy of opc7_syslib.s calling it, the OPC library's left for PiTubeDirect.</td><td><span class="pill plan">planned</span></td></tr>
+      <tr><td>5c</td><td>Interrupts: a controller for four sources (UART RX data, two timers, UART TX room) on the CPU's int_b[0], a cycle counter and two timers, and the ROM's 1 kHz tick (sys_ticks, milliseconds) with its handler. The UART's FIFOs at 64 entries.</td><td><span class="pill done">done 26 Nov</span></td></tr>
       <tr><td>6</td><td>SD card loading, PS/2 keyboard, other cache designs.</td><td><span class="pill plan">later</span></td></tr>
       <tr><td>7</td><td>The CPC-CPLINK interface (a link to an Amstrad CPC as terminal).</td><td><span class="pill plan">last</span></td></tr>
     </tbody>
@@ -175,6 +182,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
         <li><b>On the board, SDRAM:</b> the bring-up test, 2M words written and read back in every pass with no error; then at 54 MHz 28 programs through the loader, all passing, among them eval, ex7, enig, enigma-m3, heapsort and heapqsort, which 16K words was too small for. At 81 MHz with the SDRAM at 40.5 (23 Nov): the bring-up test with no error, and 30 programs, all passing.</li>
         <li><b>On the board, caches:</b> all 63 programs through the loader pass at 72 MHz and, with the ROM behind the caches, at 81 MHz (23 Nov), the big sorts among them. At 72 MHz: Against the block RAM system at 54 MHz: median 1.12&times; on the 35 programs that run over 5 ms, up to 1.32&times; (the clock ratio) for programs that stay in the caches, 0.8&times; for the worst (sudoku, ack).</li>
         <li><b>On the board, display:</b> frametest, streamtest (streams, text, scrolling, pixels), and the test pattern and a BCPL demo, complete and steady, on a 1024 x 768 LCD (24 Nov); with the loader's screen and cursor, 8 programs through the loader, all passing (25 Nov).</li>
+        <li><b>Interrupts (26 Nov):</b> inttest (the tick against the cycle counter, a one-shot timer, an unhandled source masked off) on the board at 81 MHz, and all 69 programs through the loader with the tick running; in simulation all 58 programs and the 7 display programs with a tick every 500 cycles.</li>
         <li><b>In simulation:</b> all 58 claude-tests and bcpltests programs pass through the loader (sysall.sh), and echo with its input; a load through records, each loader command, and a break during a run, followed by a correct second run. With the SDRAM model: hello, fact, writefmt, cmptest, echo, a load through records and a break, with no timing errors; hello, fact, cmptest and echo also at 108 and 81 MHz with the SDRAM at half the clock.</li>
       </ul>
     </div>

@@ -7,10 +7,11 @@
 //   1  data     read:  pop a byte from the RX FIFO (0 if it is empty)
 //               write: push the low byte into the TX FIFO (lost if it is full)
 // rd and wr are one-cycle strobes, acted on at the clock edge; rdata is the value a read at that edge
-// returns. A byte received while the RX FIFO is full is lost.
+// returns. A byte received while the RX FIFO is full is lost. rx_ready and tx_room are status bits 1
+// and 0, for the interrupt controller.
 module opc7_uart #(parameter DIV = 469, FW = 6) (
   input clk, input rst, input rd, input wr, input a, input [7:0] wdata, output [31:0] rdata,
-  input rx, output tx);
+  input rx, output tx, output rx_ready, output tx_room);
   localparam CW = $clog2(DIV + 1);
   localparam [CW-1:0] D1 = DIV - 1, DH = DIV / 2;
   // FIFOs: an FW bit index, one more bit to tell full from empty
@@ -18,6 +19,7 @@ module opc7_uart #(parameter DIV = 469, FW = 6) (
   reg [FW:0] tx_wp = 0, tx_rp = 0, rx_wp = 0, rx_rp = 0;
   wire tx_empty = tx_wp == tx_rp, tx_full = tx_wp == {~tx_rp[FW], tx_rp[FW-1:0]};
   wire rx_empty = rx_wp == rx_rp, rx_full = rx_wp == {~rx_rp[FW], rx_rp[FW-1:0]};
+  assign {rx_ready, tx_room} = {!rx_empty, !tx_full};
   assign rdata = a ? {24'b0, rx_empty ? 8'b0 : rx_mem[rx_rp[FW-1:0]]} : {30'b0, !rx_empty, !tx_full};
   wire flush = wr && !a;
   // transmitter: start bit, 8 data bits LSB first, stop bit

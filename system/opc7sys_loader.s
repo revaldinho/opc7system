@@ -34,11 +34,16 @@
         EQU     PROG_STACK, 0xFFEFF
 
         ORG     0x0000
-        lmov    pc, loader             # reset (0x0002 and 0x0004, the interrupt vectors, unused)
+        lmov    pc, loader             # reset
+        ORG     0x0002
+        lmov    pc, int_handler        # int_b[0]: the interrupt controller (opc7sys_rom.s)
+        ORG     0x0004
+        lmov    pc, int_handler        # int_b[1]: unused, held high; the same handler if it ever comes
 
         ORG     0x0200
 loader:
         lmov    r14, SYS_STACK
+        ljsr    r13, sys_init          # the 1 kHz tick, interrupts on (opc7sys_rom.s)
         jsr     r13, r0, con_on
         cmp     r2, r0
         z.mov   pc, r0, no_screen
