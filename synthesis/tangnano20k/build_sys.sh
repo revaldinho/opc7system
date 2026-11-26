@@ -7,8 +7,8 @@
 # simulation; the image is checked against the 16K words); at reset the loader's g runs it. Work files: build/<prog>/ here. Prints the resources and
 # Fmax, and the bitstream's name. Load it with: openFPGALoader -b tangnano20k build/<prog>/tn20k_sys.fs
 # (into SRAM, lost at power off; -f writes the flash instead)
-# MHZ (default 72; 54, 81, 94.5, 99, 108) sets the system clock and RATIO (default 2, or 1) the
-# SDRAM's, MHZ / RATIO (default 36 MHz; few seeds reach 81 MHz): build/<prog>/ for the defaults, else
+# MHZ (default 81 since 25/11/2026, with the 4K word instruction cache; 54, 72, 94.5, 99, 108) sets the system
+# clock and RATIO (default 2, or 1) the SDRAM's, MHZ / RATIO (default 40.5 MHz): build/<prog>/ for the defaults, else
 # build/<prog>.<MHZ>m.r<RATIO>/. CAP_T overrides the read capture (sdram_cap below).
 # VIDEO=1 adds the display (opc7_video.v; VMODE=0 for 800 x 600) and its pins (tn20k_video.cst); the build
 # directory gets .vid (or .vid0).
@@ -36,8 +36,8 @@ pll_params() {
 p=$1; shift; opts="${*:--nowidelut}"
 d=$(cd "$(dirname "$0")" && pwd); sys=$(cd $d/../../system && pwd); cpu=$(cd $d/../../cpu && pwd); w=$d/build/$p${BRAM:+.bram}
 opc=$(cd $d/../../opc && pwd)
-mhz=${MHZ:-72}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
-[ $mhz = 72 ] && [ $ratio = 2 ] || w=$w.${mhz}m.r$ratio
+mhz=${MHZ:-81}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
+[ $mhz = 81 ] && [ $ratio = 2 ] || w=$w.${mhz}m.r$ratio
 w=$w${VIDEO:+.vid}; [ "$VMODE" = 0 ] && [ -n "$VIDEO" ] && w=${w}0
 w=$w${TAG:+.$TAG}      # TAG: a build directory of its own; SYSPARAMS: opc7hsys parameters, as -set NAME VALUE ...
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}

@@ -39,7 +39,7 @@
 // SDRAM_CAP_T is the read capture in cycles of clk (sdram_ctrl.v's CAP_T): it depends on the SDRAM's
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", UART_DIV = 469,
-                  BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 13, DC_AW = 12, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
+                  BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, DC_AW = 12, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
                   SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1) (
   input clk, input rst_n,
   input uart_rx, output uart_tx,

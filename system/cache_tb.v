@@ -6,7 +6,7 @@
 // - The data port does random loads and stores over 3 x 4K words (so lines conflict in the 4K word
 //   data cache), often a load of the word just stored (the bypass), and now and then invalidates the
 //   data cache.
-// - The instruction port reads 3 x 8K words of "code", which the data port doesn't write, except in
+// - The instruction port reads 3 x 4K words of "code" (the instruction cache is 4K words), which the data port doesn't write, except in
 //   a code phase: the instruction port stops, the data port writes new code words, the instruction
 //   cache is invalidated (as the loader's g does), and the instruction port reads on, checked against
 //   the new words.
@@ -37,7 +37,7 @@ module cache_tb;
   wire [11:0] rom_a;
   reg  [31:0] rom [0:4095], rom_q = 0;
   always @(posedge clk) rom_q <= rom[rom_a];
-  opc7_cache #(.SIZE_AW(13), .WRITE(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(i_inv), .xwait(1'b0),
+  opc7_cache #(.SIZE_AW(12), .WRITE(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(i_inv), .xwait(1'b0),
     .take(i_take), .addr(i_a), .we(1'b0), .wdata(32'h0), .wait_o(iwait), .rdata(i_rd),
     .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd), .f_data(f_data),
     .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
@@ -62,7 +62,7 @@ module cache_tb;
     for (k = 0; k < 4096; k = k + 1) begin rom[k] = 32'hC0DE0000 ^ (k * 32'h10003); ref[k] = rom[k]; end
   end
 
-  localparam D_BASE = 20'h20000, D_SPAN = 3 * 4096, I_BASE = 20'h40000, I_SPAN = 3 * 8192;
+  localparam D_BASE = 20'h20000, D_SPAN = 3 * 4096, I_BASE = 20'h40000, I_SPAN = 3 * 4096;
   integer cycles = 300000, seed = 1, drate = 75, cyc = 0, errors = 0;
   integer n_ld = 0, n_st = 0, n_if = 0, n_byp = 0, n_dinv = 0, n_code = 0, n_iwait = 0, n_dwait = 0, n_romi = 0, n_romd = 0, n_roms = 0;
   // pending replies: the expected word, and the reply held until the next take

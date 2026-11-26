@@ -77,9 +77,9 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
 </header>
 
 <div class="figs">
-  <div class="fig"><b>72 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 36 MHz; 80.3 MHz estimated Fmax, and 81 MHz works</span></div>
+  <div class="fig"><b>81 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 89.3 MHz estimated Fmax</span></div>
   <div class="fig"><b>2919</b><span>logic cells on the Tang Nano 20K (LUT4 + ALU)</span></div>
-  <div class="fig"><b>1M words</b><span>main memory in SDRAM, behind 8K-word instruction and 4K-word data caches; 34 of 46 block RAMs</span></div>
+  <div class="fig"><b>1M words</b><span>main memory in SDRAM, behind 4K-word instruction and data caches; 34 of 46 block RAMs with the display</span></div>
   <div class="fig"><b>115200</b><span>baud UART, 16-entry FIFOs each way</span></div>
 </div>
 
@@ -94,7 +94,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <div class="lbl">Memory (vda)</div>
       <div class="blk"><b>Boot ROM 0x00000-0x00FFF</b><span>4K words, behind the caches: lines below 0x1000 are filled from it (without caches, two read ports). Holds the boot loader and the console routines.</span></div>
       <div class="blk"><b>RAM 0x01000-0xFFFFF</b><span>The in-package SDRAM (64 Mbit, 32 bits wide), one word an access, at half the CPU's clock on a clock enable (one clock domain), about 14 CPU cycles: the port's wait input is held meanwhile. Or 16K words of block RAM (BRAM=1).</span></div>
-      <div class="blk"><b>I-cache, D-cache</b><span>8K and 4K words, direct mapped, 8-word lines filled by an SDRAM burst; one-cycle hits. Write-through data cache with a 4-word write buffer, emptied before any fill.</span></div>
+      <div class="blk"><b>I-cache, D-cache</b><span>4K words each, direct mapped, 8-word lines filled by an SDRAM burst; one-cycle hits. Write-through data cache with a 4-word write buffer, emptied before any fill.</span></div>
     </div>
     <div class="col">
       <div class="lbl">I/O (vio)</div>
@@ -137,8 +137,9 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td>2</td><td>UART boot loader in ROM, host loader and test runner.</td><td><span class="pill done">done 22 Nov</span></td></tr>
       <tr><td>3</td><td>Main memory in SDRAM on the Tang Nano 20K, without caches: controller, bring-up test, checking model.</td><td><span class="pill done">done 22 Nov</span></td></tr>
       <tr><td>4</td><td>Instruction and data caches with SDRAM burst fills, tested by a random-traffic testbench, all programs in simulation and on the board. At 72 MHz.</td><td><span class="pill done">done 23 Nov</span></td></tr>
-      <tr><td>4a</td><td>81 MHz: the boot ROM behind the caches, and nextpnr's port B address timing fixed. All programs pass at 81 MHz on the board and in simulation; the default stays 72 for margin.</td><td><span class="pill done">done 23 Nov</span></td></tr>
-      <tr><td>4b</td><td>Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze). Store stalls (a full write buffer, about 10% of cycles in the median program, 34% in sudoku) matter as much.</td><td><span class="pill plan">planned</span></td></tr>
+      <tr><td>4a</td><td>81 MHz: the boot ROM behind the caches, and nextpnr's port B address timing fixed. All programs pass at 81 MHz on the board and in simulation; the default stayed 72 for margin.</td><td><span class="pill done">done 23 Nov</span></td></tr>
+      <tr><td>4b</td><td>A 4K-word instruction cache (half the block RAMs to drive from the fetch address): 81 MHz with margin, now the default; all 68 programs on the board and 58 in simulation pass.</td><td><span class="pill done">done 25 Nov</span></td></tr>
+      <tr><td>4c</td><td>Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze), and jumps to an ALU result a cycle later: about 95 MHz (median, timing mock-up). Store stalls (a full write buffer, about 10% of cycles in the median program, 34% in sudoku) matter as much.</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5</td><td>SDRAM on the ECP5 boards (ULX3S, Colorlight i9: 16 bits wide, two transfers a word).</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5a</td><td>Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware, text routines, font, BCPL streams, a blinking cursor and the loader on the screen, all on the board.</td><td><span class="pill done">done 25 Nov</span></td></tr>
       <tr><td>6</td><td>SD card loading, PS/2 keyboard, other cache designs.</td><td><span class="pill plan">later</span></td></tr>

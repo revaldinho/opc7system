@@ -73,7 +73,7 @@ is delayed 8 ns in the testbenches (`T_CLK`) to put its window in the same place
 
 ## Caches
 
-The default system (23/11/2026) has an instruction cache of 8K words and a data cache of 4K words in
+The default system (23/11/2026) has an instruction cache of 4K words (8K until 25/11/2026: see below) and a data cache of 4K words in
 front of the SDRAM (`../../system/opc7_cache.v`): direct mapped, 8 word lines, tags and data in block
 RAM, a hit answering in one cycle. The data cache is write-through, without allocation on a store
 (a store hit updates its word), with a 4 word write buffer (`../../system/opc7_memsys.v`, which also
@@ -98,7 +98,7 @@ a block RAM on port B (with the fix and the fanout delays that came with it, e4c
 |---|---|---|---|
 | caches, ROM with ports of its own (c881d2a), placed for 72 MHz | 16 | 68.1 | 75.3 MHz |
 | ROM behind the caches, placed for 81 MHz | 31 | 75.3 | 82.2 MHz |
-| ROM behind the caches, placed for 72 MHz (the default build) | 16 | 75.1 | 80.3 MHz |
+| ROM behind the caches, placed for 72 MHz | 16 | 75.1 | 80.3 MHz |
 
 The same netlist at 81 MHz on the board: placed by the old nextpnr ("88.35 MHz") 5 of 6 programs
 failed; placed with only the port B line corrected (81.06 MHz) the same 6 passed, the five that had
@@ -106,11 +106,23 @@ always failed at 81 (comptest, mrsort, mrsort2, heapqsort, pesort) among them; p
 nextpnr (82.2 MHz) all 63 programs pass, and 58 of 58 in simulation. So the failures at 81 MHz that
 c881d2a puts down to an optimistic estimate were untimed paths.
 
-The default clock is 72 MHz (27 x 8 / 3), the SDRAM at half that, 36 MHz; MHZ=81 builds at 81 and 40.5,
-which few seeds reach (2 of 31). The limiting path is still the data cache's tag compare through wait
+The 4K word instruction cache (25/11/2026). The longest paths all ended at the instruction cache's
+address, which went to 16 block RAMs: about 2.8 ns of a path of 11 was the wiring to them. With 4K words
+(IC_AW 12) it goes to 8, and the display build, placed for 100 MHz, goes from a median of 73.6 MHz (best 79.0)
+to 83.2 (best 86.3); placed for 81 MHz, 13 of 16 seeds pass, the best at 89.3. It costs few cycles: over the
+28 suite programs that finish quickly in simulation, +0.07% in the median and +1.4% in all, the most fact
+(+14%) and multab (+8%), which call the boot ROM's output routines often: in a 4K word cache the ROM
+(0x0000-0x0FFF) shares lines with a program's first 4K words. A 2K word cache would cost 13% in the median.
+At 81 MHz all 68 programs on the board pass through the loader, and the 58 of the suite in simulation.
+34 of 46 block RAMs with the display.
+
+The default clock is now 81 MHz (27 x 3, MHZ=81), the SDRAM at half that, 40.5 MHz; MHZ=72 builds the
+previous 72 MHz (27 x 8 / 3, SDRAM 36 MHz). Before the 4K word instruction cache, 81 MHz was reached by few
+seeds (2 of 31). The limiting path is still the data cache's tag compare through wait
 and the next PC to the instruction cache's address. More speed needs the CPU to take a miss a cycle
 later (assume a hit; a registered freeze for a miss): timing mock-ups give about 92 MHz (median, and
-before the new fanout delays). A fetch stage adds nothing to that and costs a cycle a taken jump.
+before the new fanout delays; with them, 25/11/2026: about 87 MHz with the 8K word instruction cache, and
+about 95 with the 4K, when jumps to an ALU result also redirect the fetch a cycle later). A fetch stage adds nothing to that and costs a cycle a taken jump.
 build_sys.sh places and routes with 16 seeds at once and keeps the fastest that meets the clock (SEEDS,
 ALLOW_FAIL for experiments); a seed now and then fails to route, and is ignored.
 
@@ -146,10 +158,11 @@ They are 3.3 V (bank 5) and otherwise used only by the LCD connector, which must
 Pmod from a 3V3 pin. The main mode is 1024 x 768 at 60 Hz, each frame pixel 2 x 3, from a 64.8 MHz pixel
 clock (27 x 12 / 5, from the second PLL; 65 MHz is the standard's, 0.3% more): the display's own clock
 domain, with the frame in dual clock block RAM. VMODE=0 is 800 x 600 at 56 Hz (the system clock / 2, so
-at 72 MHz no second clock); it has not been tried on the board.
+at 72 MHz no second clock; at 81 it would need a PLL setting of its own); it has not been tried on the board.
 
 With it: 42 of 46 block RAMs, both PLLs, 2922 LUT4; 15 of 16 seeds route, with the system clock at
-74.7-81.3 MHz (72 needed) and the display's at 179 or more (64.8 needed).
+74.7-81.3 MHz (72 needed) and the display's at 179 or more (64.8 needed). With the 4K word instruction
+cache at 81 MHz (25/11/2026): 34 block RAMs, 2941 LUT4, the system clock at 89.3 MHz in the seed kept.
 
 Text (24/11/2026): the boot ROM has text routines and a character set (`../../system/opc7sys_screen.s`,
 `opc7sys_font.s`), used from BCPL through the streams in `../../software`. With them in the ROM the build
