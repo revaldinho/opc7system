@@ -1,45 +1,26 @@
         # opc7sys_rom.s - opc/bcpl/opc7_rom.s for the OPC7 system (opc7hsys.v): the same entry
         # points, with READCHAR and WRITECHAR on the system UART (I/O 0x00 status, 0x01 data).
         # Built with the program in phase 1: everything below 0x1000 becomes the boot ROM.
-	# 
-	#  :------------------- : 
-	#  :0xFFFF Data Space   :     
-	#  :          |         :    
-	#  :          v         :    
-	#  :                    :     
-	#  :                    : 
-	#  :          ^         : 
-	#  :          |         :
-	#  :      Local Vars    :
-	#  :          ^         :
-	#  :          |         :
-	#  :      Global Vec.   :                        
-	#  :          ^         :                        
-	#  :          |         :                        
-	#  :0x01000 Prog start  :        
-	#  :------------------- :        
-	#  :0x00FFF Stack       :        
-	#  :          |         :        
-	#  :0x00800   v         :  
-	#  :--------------------:
-	#  :0x007FF             :         
-	#  :          (Tube)    : 
-	#  :           ROM      :
-	#  :           OR       :
-	#  :0x00000   Monitor   : 
-	#  :------------------- : 
-	#  :                    : 
-	#  :        OPC7        : 
-	#            (D)          
         #
-        # Dummy Tube ROM for emulation only. Read and write char calls implemented
-        # but others all just have entry points present and return no data
+        # Memory (word addresses; the boot ROM is the first 4096 words, opc7sys_loader.s has the details):
+        #   0xFFF00-0xFFFFF  the system space: CON_ON at 0xFFF00, the loader's stack down from 0xFFFFF
+        #   0xFFEFF down     a program's stack (r14 at the loader's g)
+        #   0x01000 up       the program and its data
+        #   0x00800-0x00FFF  free
+        #   0x00600-0x007FF  the font (opc7sys_font.s)
+        #   0x00400-0x005FF  the screen and I/O routines, their jump table at 0x0400 (opc7sys_screen.s)
+        #   0x00200-0x003FF  the boot loader (opc7sys_loader.s)
+        #   0x00100-0x001FF  READCHAR, WRITECHAR and OSNEWL's code (here)
+        #   0x000C8-0x000F4  the MOS entry points, at their BBC offsets from &FFC8 (here)
+        #   0x00000          reset: to the loader (0x0002 and 0x0004, the interrupt vectors, unused)
+        #
+        # READCHAR and WRITECHAR use the UART; OSWORD and OSBYTE only return.
         #
 
         ORG 0x0100
         # --------------------------------------------------------------
         #
-        # READCHAR - for simulation/emulation only
+        # READCHAR
         #
         # Read a single ascii character from the UART, waiting for one to arrive
         #
@@ -57,7 +38,7 @@ READCHAR:
         RTS     ()
         # --------------------------------------------------------------
         #
-        # WRITECHAR - for simulation/emulation only
+        # WRITECHAR
         #
         # Output a single ascii character to the UART, waiting for room in its FIFO
         #
