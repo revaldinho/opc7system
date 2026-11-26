@@ -196,8 +196,9 @@ host over 500 repetitions, agrees within 1.2%:
 
 A program showing what arrives at the UART on the scrolling screen, sent about 20,000 characters without a
 pause at 115200: nothing lost with lines of 3 characters or more; with 2, 1 and 0 characters a line 80%,
-57% and 30% were received. A scroll takes 3.3 character times and the RX FIFO holds 16, so only a flood of
-nearly empty lines loses any.
+57% and 30% were received. A scroll takes 3.3 character times, so only a flood of nearly empty lines
+loses any. With the RX FIFO at 64 entries (26/11/2026, at 81 MHz) a burst of up to about 95 empty lines arrives
+whole, against about 24 with 16 entries; a flood loses as before (96%, 65% and 33% received at 81 MHz).
 
 On the board (24/11/2026): frametest passes, and six other programs; the test pattern (vidpat) is
 complete and steady on a Siemens C384FA-M (native 1024 x 768), every edge of the border visible. On a

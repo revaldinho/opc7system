@@ -80,7 +80,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
   <div class="fig"><b>81 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 89.3 MHz estimated Fmax</span></div>
   <div class="fig"><b>2919</b><span>logic cells on the Tang Nano 20K (LUT4 + ALU)</span></div>
   <div class="fig"><b>1M words</b><span>main memory in SDRAM, behind 4K-word instruction and data caches; 34 of 46 block RAMs with the display</span></div>
-  <div class="fig"><b>115200</b><span>baud UART, 16-entry FIFOs each way</span></div>
+  <div class="fig"><b>115200</b><span>baud UART, 64-entry FIFOs each way</span></div>
 </div>
 
 <section>
@@ -142,6 +142,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td>4c</td><td>Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze), and jumps to an ALU result a cycle later: about 95 MHz (median, timing mock-up). Store stalls (a full write buffer, about 10% of cycles in the median program, 34% in sudoku) matter as much.</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5</td><td>SDRAM on the ECP5 boards (ULX3S, Colorlight i9: 16 bits wide, two transfers a word).</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5a</td><td>Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware, text routines, font, BCPL streams, a blinking cursor and the loader on the screen, all on the board.</td><td><span class="pill done">done 25 Nov</span></td></tr>
+      <tr><td>5b</td><td>The system's own interface, free of the BBC MOS layout (PiTubeDirect's): one jump table for every ROM call (UART, screen, I/O, later the keyboard), like the Amstrad CPC's firmware jump block, in one header; and the system's own copy of opc7_syslib.s calling it, the OPC library's left for PiTubeDirect.</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>6</td><td>SD card loading, PS/2 keyboard, other cache designs.</td><td><span class="pill plan">later</span></td></tr>
       <tr><td>7</td><td>The CPC-CPLINK interface (a link to an Amstrad CPC as terminal).</td><td><span class="pill plan">last</span></td></tr>
     </tbody>
