@@ -1,5 +1,5 @@
         # opc7sys_loader.s - the boot loader in the OPC7 system's boot ROM (opc7hsys.v), assembled with
-        # opc7sys_rom.s (the character routines and MOS entry points) into the ROM image. At reset it
+        # the firmware (opc7sys_rom.s and the rest: see sysrun.sh) into the ROM image. At reset it
         # prints a banner and a prompt and obeys commands from the UART, one a line; every character
         # is echoed, CR or LF ends a line, and an error prints '?' before the next prompt:
         #
@@ -19,19 +19,13 @@
         # With a display (opc7_video.v; read back from its control register) it is also the loader's screen:
         # cleared at reset, the cursor shown, and everything the loader prints or echoes goes to it as
         # well as to the UART, except records (they would fill it). Programs' output goes only where they
-        # send it (WRITECHAR: the UART). The loader's stack and variables are in the system's space, the top
+        # send it (CON WRCH: the UART). The loader's stack and variables are in the system's space, the top
         # 256 words of memory (0xFFF00-0xFFFFF), and a program's stack starts below that. Registers: r1
         # character, r2 scratch, r3 string (and gethex's scratch), r4 value, r5 digit count, r6 address,
         # r7 count, r8 sum, r9 error flag; r13 links putc and hexval, r12 getc, r11 the other subroutines,
         # r10 range.
 
-        EQU     UART_ST, 0x00          # read: bit 0 room in the TX FIFO, bit 1 data in the RX FIFO
-        EQU     UART_DATA, 0x01
-        EQU     PROG_START, 0x01000
-        EQU     VID_CTL, 0x40          # the display's control register (0 without one)
-        EQU     CON_ON, 0xFFF00        # system variable: 1 if the loader's output goes to the screen too
-        EQU     SYS_STACK, 0xFFFFF
-        EQU     PROG_STACK, 0xFFEFF
+        # (The I/O ports and the system space are in opc7sys_defs.s.)
 
         ORG     0x0000
         lmov    pc, loader             # reset
@@ -49,7 +43,7 @@ loader:
         z.mov   pc, r0, no_screen
         mov     r1, r0, 0x0073         # the display on, the cursor too, white on black
         out     r1, r0, VID_CTL
-        ljsr    r13, 0x0401            # clear it (opc7sys_screen.s)
+        ljsr    r13, TXT_CLEAR         # clear it
 no_screen:
         mov     r3, r0, s_banner
         jsr     r11, r0, puts
@@ -146,6 +140,7 @@ go:
         lmov    r14, PROG_STACK        # the stack, below the system's space
         mov     r2, r0, 3              # invalidate both caches (0x30): the instruction cache holds
         out     r2, r0, 0x30           # nothing of the code just loaded (ignored without caches)
+        ljsr    r13, jb_init           # the jump block's vectors, CON WRCH and interrupts as at reset (r1-r3)
         mov     pc, r4
 
         # r addr [n]
@@ -283,7 +278,7 @@ putc:
         PUSH    (r5)
         PUSH    (r6)
         PUSH    (r7)
-        ljsr    r13, 0x0400            # wrch (opc7sys_screen.s)
+        ljsr    r13, TXT_OUTPUT
         POP     (r7)
         POP     (r6)
         POP     (r5)

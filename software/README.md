@@ -12,11 +12,13 @@ BCPL programs with `GET "opc7sys"` (`opc7sys.h`) are linked with two modules by 
 - `streams.b`: standard BCPL's streams by name (`findoutput`, `selectoutput`, `findinput`...) over devices. It is
   generic, and takes over `wrch` and `rdch` through their globals when the program calls `initstreams()`.
 - `devices.b`: this system's devices (`UART:`, `SCREEN:`, `BOTH:`, `NIL:`), I/O (`inw`, `outw`, block copies and
-  fill) and the display (text position, colours, cursor on or off, characters, `plot`, `drawline`), through the boot ROM's entries
-  (`../system/opc7sys_screen.s`).
+  fill) and the display (text position, colours, cursor on or off, characters, `plot`, `point`, `drawline`), through the boot ROM's
+  jump block (`../doc/jumpblock.md`); `callrom(slot, ...)` makes any of its calls, whose slots are in `opc7sys_slots.h`
+  (made by `../system/mkjump.py`).
 
 `streamtest` tests them and the ROM routines, `viddemo` is a demonstration, and `screenspeed` times the screen
 (a letter on the UART before each test; its input is the number of repetitions); all need `VIDEO=1`.
-`inttest` tests the interrupt controller, the timers and the ROM's 1 kHz tick (`sys_ticks`, milliseconds), with or without
+`jbtest` tests the jump block's calls (with or without the display) and `jbint` (assembler) a program's own interrupt
+handler. `inttest` tests the interrupt controller, the timers and the ROM's 1 kHz tick (`sys_ticks`, milliseconds), with or without
 the display; `TICK_KHZ=500 ../system/sysrun.sh` runs a program with a tick every 500 cycles. The
 `.sial` files are made by `cintsys -c bcpl2sial <prog>.b to <prog>.sial` in this directory.

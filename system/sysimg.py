@@ -9,12 +9,28 @@ Words below 0x1000 go to rom.hex (4096 words, the boot ROM); the rest to ram.hex
 modulo 2**ram_aw (default 20: the whole space), as the system's RAM repeats through the space.
 Fails if two words land on the same RAM word or the program doesn't fit.
 
-With --rom, the boot ROM is taken from loader.hex instead (the boot loader, opc7sys_loader.s, built
-with opc7sys_rom.s) and the program gives only the RAM. The program's own words below 0x1000 (the
-character routines and MOS entry points it was assembled with, and sial2opc.py's reset stub at 0,
-which the loader replaces) must then agree with the loader's, apart from that stub.
+With --rom, the boot ROM is taken from loader.hex instead (the boot loader with the firmware, as
+sysrun.sh builds it) and the program gives only the RAM. The program's own words below 0x1000 (any
+it was assembled with: since the jump block, only sial2opc.py's reset stub at 0, which the loader
+replaces) must then agree with the loader's, apart from that stub. If the loader's
+listing (loader.lst beside loader.hex, opc7asm.py's) is there, no ROM word may be assembled twice:
+the ROM's parts are placed by ORG, and the assembler doesn't notice one running into the next.
 '''
-import sys
+import os, re, sys
+
+def overlaps(lst):
+    '''the addresses opc7asm.py's listing lst gives more than one word, with the lines that do'''
+    seen, bad = {}, []
+    for line in open(lst):
+        m = re.match(r'([0-9a-f]{8})  ((?:[0-9a-f]{8} )*[0-9a-f]{8})(?:\s|$)', line)
+        if not m:
+            continue
+        a = int(m.group(1), 16)
+        for i in range(len(m.group(2).split())):
+            if a + i in seen:
+                bad.append((a + i, seen[a + i], line.strip()))
+            seen[a + i] = line.strip()
+    return bad
 
 def read_hex(f):
     '''{address: word} for the non-zero words of a $readmemh image'''
@@ -53,6 +69,11 @@ def main():
                 sys.exit('sysimg.py: words at 0x%05x and another address share RAM word 0x%05x' % (adr, i))
             ram[i] = w
     if loader:
+        lst = os.path.splitext(loader)[0] + '.lst'
+        if os.path.exists(lst):
+            bad = overlaps(lst)
+            if bad:
+                sys.exit('sysimg.py: %s: 0x%05x is assembled twice:\n  %s\n  %s' % ((lst,) + bad[0]))
         lrom = [0] * 4096
         for adr, w in read_hex(loader).items():
             if adr >= 0x1000:
@@ -62,7 +83,7 @@ def main():
         bad = [a for a in range(0x10, 0x1000) if rom[a] and rom[a] != lrom[a]]
         if bad:
             sys.exit('sysimg.py: the program\'s ROM words differ from %s\'s, first at 0x%03x: assemble it with '
-                     'the same opc7sys_rom.s' % (loader, bad[0]))
+                     'the same firmware' % (loader, bad[0]))
         rom = lrom
     with open(romf, 'w') as f:
         f.write('\n'.join('%08x' % w for w in rom) + '\n')

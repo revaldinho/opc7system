@@ -1,0 +1,102 @@
+        # opc7sys_jump.s - made by mkjump.py from its table: do not edit (see ../doc/jumpblock.md)
+        # Each slot jumps through its vector (JV + k, in the system space); KL SET VECTOR changes one.
+
+        # the vectors at reset (jb_init copies them), where the ROM's routines end (no ORG)
+jb_defaults:
+        WORD    kl_version
+        WORD    kl_time_please
+        WORD    kl_time_set
+        WORD    kl_delay
+        WORD    kl_cycles
+        WORD    kl_clock
+        WORD    kl_flush_caches
+        WORD    kl_set_vector
+        WORD    kl_set_interrupt
+        WORD    txt_output
+        WORD    txt_clear
+        WORD    txt_draw_char
+        WORD    txt_scroll
+        WORD    txt_set_cursor
+        WORD    txt_get_cursor
+        WORD    txt_cur_on
+        WORD    txt_cur_off
+        WORD    txt_set_colours
+        WORD    txt_get_colours
+        WORD    gra_plot
+        WORD    gra_test
+        WORD    gra_line
+        WORD    scr_present
+        WORD    scr_on
+        WORD    scr_off
+        WORD    scr_wait_flyback
+        WORD    sio_read_char
+        WORD    sio_wait_char
+        WORD    sio_write_char
+        WORD    sio_test
+        WORD    sio_flush
+        WORD    con_wrch
+        WORD    con_rdch
+        WORD    con_read_char
+        WORD    con_set_output
+        WORD    io_in
+        WORD    io_out
+        WORD    io_in_block
+        WORD    io_out_block
+        WORD    io_fill
+
+        ORG     0x0800                 # KL
+        lld     pc, JV + 0              # KL VERSION
+        lld     pc, JV + 1              # KL TIME PLEASE
+        lld     pc, JV + 2              # KL TIME SET
+        lld     pc, JV + 3              # KL DELAY
+        lld     pc, JV + 4              # KL CYCLES
+        lld     pc, JV + 5              # KL CLOCK
+        lld     pc, JV + 6              # KL FLUSH CACHES
+        lld     pc, JV + 7              # KL SET VECTOR
+        lld     pc, JV + 8              # KL SET INTERRUPT
+
+        ORG     0x0820                 # TXT
+        lld     pc, JV + 9              # TXT OUTPUT
+        lld     pc, JV + 10             # TXT CLEAR
+        lld     pc, JV + 11             # TXT DRAW CHAR
+        lld     pc, JV + 12             # TXT SCROLL
+        lld     pc, JV + 13             # TXT SET CURSOR
+        lld     pc, JV + 14             # TXT GET CURSOR
+        lld     pc, JV + 15             # TXT CUR ON
+        lld     pc, JV + 16             # TXT CUR OFF
+        lld     pc, JV + 17             # TXT SET COLOURS
+        lld     pc, JV + 18             # TXT GET COLOURS
+
+        ORG     0x0840                 # GRA
+        lld     pc, JV + 19             # GRA PLOT
+        lld     pc, JV + 20             # GRA TEST
+        lld     pc, JV + 21             # GRA LINE
+
+        ORG     0x0860                 # SCR
+        lld     pc, JV + 22             # SCR PRESENT
+        lld     pc, JV + 23             # SCR ON
+        lld     pc, JV + 24             # SCR OFF
+        lld     pc, JV + 25             # SCR WAIT FLYBACK
+
+        ORG     0x08A0                 # SIO
+        lld     pc, JV + 26             # SIO READ CHAR
+        lld     pc, JV + 27             # SIO WAIT CHAR
+        lld     pc, JV + 28             # SIO WRITE CHAR
+        lld     pc, JV + 29             # SIO TEST
+        lld     pc, JV + 30             # SIO FLUSH
+
+        ORG     0x08C0                 # CON
+        lld     pc, JV + 31             # CON WRCH
+        lld     pc, JV + 32             # CON RDCH
+        lld     pc, JV + 33             # CON READ CHAR
+        lld     pc, JV + 34             # CON SET OUTPUT
+
+        ORG     0x08E0                 # IO
+        lld     pc, JV + 35             # IO IN
+        lld     pc, JV + 36             # IO OUT
+        lld     pc, JV + 37             # IO IN BLOCK
+        lld     pc, JV + 38             # IO OUT BLOCK
+        lld     pc, JV + 39             # IO FILL
+
+        ORG     0x09E0
+        lmov    pc, jb_bcpl            # JB_BCPL

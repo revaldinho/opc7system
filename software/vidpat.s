@@ -63,7 +63,7 @@ same:
         mov     r6, r0, msg
 pr:     ld      r1, r6
         z.mov   pc, r0, done
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         add     r6, r0, 1
         mov     pc, r0, pr
 done:   halt    r0, r0

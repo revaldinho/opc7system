@@ -1,0 +1,42 @@
+        # opc7sys_defs.s - the OPC7 system's I/O ports and system space (28/11/2026), for the boot ROM and
+        # for programs (sysrun.sh assembles both with this and opc7sys_slots.s, the jump block's calls).
+        # Memory (word addresses):
+        #   0xFFF00-0xFFFFF  the system space: variables at 0xFFF00-0xFFF3F, the jump block's vectors at
+        #                    0xFFF40-0xFFF7F, the loader's stack from 0xFFFFF down
+        #   0xFFEFF down     a program's stack (r14 at the loader's g)
+        #   0x01000 up       the program and its data
+        #   0x00000-0x00FFF  the boot ROM: reset and the interrupt vectors at 0-5, the loader at 0x0200,
+        #                    the font at 0x0600, the jump block at 0x0800 (../doc/jumpblock.md), the
+        #                    routines from 0x0A00 (opc7sys_rom.s, opc7sys_screen.s)
+
+        # I/O
+        EQU     UART_ST, 0x00          # read: bit 0 room in the TX FIFO, bit 1 data in the RX FIFO; write: empty both
+        EQU     UART_DATA, 0x01
+        EQU     CACHE_CTL, 0x30        # write: bit 0 invalidates the instruction cache, bit 1 the data cache
+        EQU     VID_CTL, 0x40          # the display's control register (0 without one)
+        EQU     VID_CUR, 0x41          # its text cursor, col + 256 * row
+        EQU     INT_PEND, 0x50         # the interrupt controller: events (write 1s to clear them)
+        EQU     INT_MASK, 0x51
+        EQU     INT_WHICH, 0x52        # the source to serve (-1: none)
+        EQU     TIM_CYCLES, 0x60       # the timers: cycles since reset
+        EQU     TIM_CLOCK, 0x61        # the clock in kHz
+        EQU     TIM1_PERIOD, 0x64
+        EQU     TIM1_CTL, 0x66
+        EQU     TIM2_PERIOD, 0x68
+        EQU     TIM2_COUNT, 0x69
+        EQU     TIM2_CTL, 0x6A
+
+        # the system space
+        EQU     CON_ON, 0xFFF00        # 1 if the loader's own output goes to the screen too
+        EQU     TICKS, 0xFFF01         # milliseconds since reset (the 1 kHz tick; wraps after 49 days)
+        EQU     SCR_FLAG, 0xFFF02      # 1 if there is a display (found at reset)
+        EQU     CON_OUT, 0xFFF03       # CON WRCH's outputs: bit 0 the UART, bit 1 the screen
+        EQU     JB_R2, 0xFFF04         # JB_BCPL's copies of a call's r2 and r3, for BCPL
+        EQU     JB_R3, 0xFFF05
+        EQU     INT_H, 0xFFF08         # 8 words: a program's handler for each interrupt source (0: none)
+        EQU     JV, 0xFFF40            # the jump block's vectors (64)
+        EQU     PROG_START, 0x01000
+        EQU     SYS_STACK, 0xFFFFF
+        EQU     PROG_STACK, 0xFFEFF
+        EQU     KL_VERSION_NO, 0x0100  # KL VERSION's r1: the jump block's version, 1.0
+        EQU     PLATFORM_ID, 0x0700    # and its r2: sys(Sys_platform)

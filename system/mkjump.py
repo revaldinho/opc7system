@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+'''mkjump.py - the OPC7 system's jump block (../doc/jumpblock.md), from the table below, written as
+
+  opc7sys_slots.s           EQUs of every call's slot address (for the ROM and every program)
+  opc7sys_jump.s            the slots themselves (ORG 0x0800), each `lld pc, JV + k` through its vector
+                            in RAM, and the vectors' initial values (jb_defaults: the routines, assembled where
+                            the routines end), for the ROM
+  ../software/opc7sys_slots.h  the same addresses for BCPL (GET by opc7sys.h)
+
+Run it after changing the table: python3 mkjump.py. A call's routine is the label pack_name in lower
+case (txt_output for TXT OUTPUT), in opc7sys_rom.s or opc7sys_screen.s. New calls go at the end of their
+pack, so that no slot moves; k, a vector's number, is the call's place in the whole table (the vectors
+are reset to these at reset and at each g, by jb_init).
+'''
+import os
+
+BASE, PACK = 0x0800, 32
+TABLE = [   # (pack number, pack, [calls])
+    (0, 'KL',  ['VERSION', 'TIME_PLEASE', 'TIME_SET', 'DELAY', 'CYCLES', 'CLOCK', 'FLUSH_CACHES',
+                'SET_VECTOR', 'SET_INTERRUPT']),
+    (1, 'TXT', ['OUTPUT', 'CLEAR', 'DRAW_CHAR', 'SCROLL', 'SET_CURSOR', 'GET_CURSOR', 'CUR_ON', 'CUR_OFF',
+                'SET_COLOURS', 'GET_COLOURS']),
+    (2, 'GRA', ['PLOT', 'TEST', 'LINE']),
+    (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK']),
+    (4, 'KM',  []),                                         # the keyboard: to come
+    (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
+    (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),
+    (7, 'IO',  ['IN', 'OUT', 'IN_BLOCK', 'OUT_BLOCK', 'FILL']),
+]
+BCPL_ENTRY = BASE + 15 * PACK     # 0x09E0: sys(Sys_ext, JB_BCPL, slot, a1...a5), not a call of its own
+
+d = os.path.dirname(os.path.abspath(__file__))
+calls = [(p, n, i, BASE + PACK * pn + i) for pn, p, names in TABLE for i, n in enumerate(names)]
+head = '%s - made by mkjump.py from its table: do not edit (see ../doc/jumpblock.md)'
+
+with open(os.path.join(d, 'opc7sys_slots.s'), 'w') as f:
+    f.write('        # ' + head % 'opc7sys_slots.s' + '\n')
+    f.write('        # The jump block\'s slots: ljsr r13, <slot> calls the routine through its vector.\n')
+    for p, n, i, a in calls:
+        f.write('        EQU     %-18s 0x%04X\n' % (p + '_' + n + ',', a))
+    f.write('        EQU     %-18s 0x%04X    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)\n'
+            % ('JB_BCPL,', BCPL_ENTRY))
+    f.write('        EQU     %-18s %d          # the number of vectors\n' % ('JB_N,', len(calls)))
+
+with open(os.path.join(d, 'opc7sys_jump.s'), 'w') as f:
+    f.write('        # ' + head % 'opc7sys_jump.s' + '\n')
+    f.write('        # Each slot jumps through its vector (JV + k, in the system space); KL SET VECTOR changes one.\n')
+    f.write('\n        # the vectors at reset (jb_init copies them), where the ROM\'s routines end (no ORG)\njb_defaults:\n')
+    for p, n, i, a in calls:
+        f.write('        WORD    %s\n' % (p + '_' + n).lower())
+    k = 0
+    for pn, p, names in TABLE:
+        if not names:
+            continue
+        f.write('\n        ORG     0x%04X                 # %s\n' % (BASE + PACK * pn, p))
+        for n in names:
+            f.write('        lld     pc, JV + %-2d             # %s %s\n' % (k, p, n.replace('_', ' ')))
+            k += 1
+    f.write('\n        ORG     0x%04X\n        lmov    pc, jb_bcpl            # JB_BCPL\n' % BCPL_ENTRY)
+
+with open(os.path.join(d, '..', 'software', 'opc7sys_slots.h'), 'w') as f:
+    f.write('// ' + head % 'opc7sys_slots.h' + '\n')
+    f.write('// The jump block\'s slots, for sys(Sys_ext, slot, a) or callrom(slot, a, b, c, d, e) (opc7sys.h)\n')
+    f.write('MANIFEST {\n')
+    for p, n, i, a in calls:
+        f.write('  %s = #x%04X\n' % (p + '_' + n, a))
+    f.write('  JB_BCPL = #x%04X\n}\n' % BCPL_ENTRY)
+print('mkjump.py: %d calls' % len(calls))

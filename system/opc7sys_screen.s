@@ -1,38 +1,19 @@
-        # opc7sys_screen.s - text on the display, and I/O for BCPL, in the OPC7 system's boot ROM (24/11/2026),
-        # assembled into it after the loader and opc7sys_rom.s, with opc7sys_font.s (mkfont.py). Needs VIDEO 1 for the
-        # screen; without it the routines do nothing visible (the I/O isn't decoded: the cursor reads 0).
+        # opc7sys_screen.s - the jump block's TXT, GRA, SCR and IO calls (text and graphics on the display,
+        # I/O for BCPL) in the OPC7 system's boot ROM (24/11/2026; the jump block's 28/11/2026), assembled
+        # after opc7sys_rom.s, which it follows in the ROM, with the font (opc7sys_font.s, mkfont.py, at
+        # FONT). Without a display (VIDEO 0) the I/O isn't decoded: the calls do nothing visible and read 0.
+        # Each call: link r13, arguments in r1-r5, may change r1-r7 and the flags (see opc7sys_rom.s).
         #
-        # Programs call the entries below by address, as BCPL's sys(Sys_ext, entry, p1, p2, p3): p1 in r1,
-        # r2 pointing to the others, link r13, the result in r1. They use r1-r7 only, and the stack (r14).
-        # The table's addresses stay as they are; new entries go at its end.
-        #   0x0400 wrch(ch)          text output: 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; other
-        #                            codes below 32 nothing; the rest drawn, wrapping and scrolling
-        #   0x0401 clear()           clear the screen, the cursor to the top left
-        #   0x0402 draw(ch, col, row)  draw any character (0-255), the cursor left alone
-        #   0x0403 scroll()          up a text line, the bottom one cleared
-        #   0x0404 inw(port)         0x0405 outw(port, value)
-        #   0x0406 outblk(port, vec, n)   vec's n words to n ports from port on
-        #   0x0407 inblk(port, vec, n)    the same, ports to memory
-        #   0x0408 fill(port, value, n)   value to n ports
         # The text screen is 64 x 32. The cursor is in the display's register 0x41, col + 256 * row; a col of
         # 64 is a line just filled, whose new line comes with the next character (so a full line and then
-        # a new line are one new line).
-        EQU     VID_CUR, 0x41
+        # a new line are one new line). The frame is 512 x 256 pixels, by bytes at 0x4000 + 64 * y + x / 8
+        # (bit 7 the leftmost), or by words at 0x1000 + 16 * y + x / 32.
         EQU     FONT, 0x0600
 
-        ORG     0x0400
-        lmov    pc, scr_wrch
-        lmov    pc, scr_clear
-        lmov    pc, scr_draw
-        lmov    pc, scr_scroll
-        lmov    pc, io_inw
-        lmov    pc, io_outw
-        lmov    pc, io_outblk
-        lmov    pc, io_inblk
-        lmov    pc, io_fill
-
-        ORG     0x0420
-scr_wrch:
+        # ---------------------------------------------------------------- TXT: text
+        # TXT OUTPUT: r1 a character: 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; other codes
+        # below 32 nothing; the rest drawn, wrapping and scrolling. Uses r1-r6.
+txt_output:
         and     r1, r0, 0xFF
         in      r4, r0, VID_CUR
         cmp     r1, r0, 32
@@ -58,7 +39,7 @@ sw_ctl:
         cmp     r1, r0, 13
         z.mov   pc, r0, sw_cr
         cmp     r1, r0, 12
-        z.mov   pc, r0, scr_clear
+        z.mov   pc, r0, txt_clear
         cmp     r1, r0, 9
         z.mov   pc, r0, sw_tab
         cmp     r1, r0, 8
@@ -90,7 +71,7 @@ newline:
         mov     pc, r13
 nl_scroll:
         PUSH    (r13)
-        jsr     r13, r0, scr_scroll
+        jsr     r13, r0, txt_scroll
         POP     (r13)
         lmov    r4, 0x1F00
         out     r4, r0, VID_CUR
@@ -124,25 +105,23 @@ glyph:
         out     r6, r3, 0x41C0
         mov     pc, r13
 
-scr_draw:
-        ld      r4, r2, 1                       # row
-        bperm   r4, r4, 0x4404
-        ld      r3, r2                          # col
-        and     r3, r0, 0x3F
-        add     r4, r3
+txt_draw_char:                                  # r1 any character (0-255), r2 col, r3 row: the cursor left alone
+        bperm   r4, r3, 0x4404                  # row * 256
+        and     r2, r0, 0x3F
+        add     r4, r2
         and     r4, r0, 0x1F3F
         and     r1, r0, 0xFF
         mov     pc, r0, glyph                   # (returns to r13)
 
-scr_clear:
+txt_clear:                                      # the screen cleared, the cursor to the top left
         out     r0, r0, VID_CUR
         mov     r1, r0, 0x1000
         mov     r3, r0
         mov     r4, r0, 4096
         mov     pc, r0, fill_go
 
-        # 31 text lines are 3968 words, four at a time
-scr_scroll:
+        # TXT SCROLL: up a text line, the bottom one cleared. 31 text lines are 3968 words, four at a time
+txt_scroll:
         mov     r1, r0
 ss_l:   in      r2, r1, 0x1080
         in      r3, r1, 0x1081
@@ -160,42 +139,252 @@ ss_l:   in      r2, r1, 0x1080
         mov     r4, r0, 128
         mov     pc, r0, fill_go
 
-io_inw: in      r1, r1
+txt_set_cursor:                                 # r1 col (0-63), r2 row (0-31)
+        bperm   r2, r2, 0x4404
+        and     r2, r0, 0x1F00
+        and     r1, r0, 0x3F
+        or      r1, r2
+        out     r1, r0, VID_CUR
         mov     pc, r13
-io_outw:
-        ld      r3, r2
-        out     r3, r1
+txt_get_cursor:                                 # r1 col (64: the line just filled), r2 row
+        in      r2, r0, VID_CUR
+        mov     r1, r2
+        and     r1, r0, 0x7F
+        bperm   r2, r2, 0x4441
         mov     pc, r13
-io_outblk:
-        ld      r3, r2                          # vec
-        ld      r4, r2, 1                       # n
-        cmp     r4, r0
+txt_cur_on:                                     # the cursor shown (blinking)
+        in      r1, r0, VID_CTL
+        or      r1, r0, 2
+        out     r1, r0, VID_CTL
+        mov     pc, r13
+txt_cur_off:
+        in      r1, r0, VID_CTL
+        and     r1, r0, 0x7FFD
+        out     r1, r0, VID_CTL
+        mov     pc, r13
+
+        # TXT SET COLOURS: r1 foreground, r2 background, r3 border, each 0-7 (4 red, 2 green, 1 blue)
+txt_set_colours:
+        in      r4, r0, VID_CTL
+        and     r4, r0, 3                       # the display and cursor bits kept
+        and     r1, r0, 7
+        add     r1, r1
+        add     r1, r1
+        add     r1, r1
+        add     r1, r1
+        or      r4, r1
+        and     r2, r0, 7
+        bperm   r2, r2, 0x4404
+        or      r4, r2
+        and     r3, r0, 7
+        bperm   r3, r3, 0x4404
+        add     r3, r3
+        add     r3, r3
+        add     r3, r3
+        add     r3, r3
+        or      r4, r3
+        out     r4, r0, VID_CTL
+        mov     pc, r13
+txt_get_colours:                                # r1 foreground, r2 background, r3 border
+        in      r4, r0, VID_CTL
+        lsr     r1, r4
+        lsr     r1, r1
+        lsr     r1, r1
+        lsr     r1, r1
+        and     r1, r0, 7
+        bperm   r2, r4, 0x4441
+        lsr     r3, r2
+        lsr     r3, r3
+        lsr     r3, r3
+        lsr     r3, r3
+        and     r2, r0, 7
+        and     r3, r0, 7
+        mov     pc, r13
+
+        # ---------------------------------------------------------------- GRA: graphics
+        # GRA PLOT: r1 x (0-511), r2 y (0-255), r3 0 clear, 2 invert, else set (so BCPL's TRUE sets); a
+        # point off the frame is left out. Uses r1-r5.
+gra_plot:
+        mov     r5, r13
+        # plot_core (link r5): the same, using r1-r4
+plot_core:
+        cmp     r1, r0, 512                     # unsigned: negative ones too
+        c.mov   pc, r5
+        cmp     r2, r0, 256
+        c.mov   pc, r5
+        bperm   r4, r2, 0x4404                  # the byte: r4 := 64 * y + x / 8
+        lsr     r4, r4
+        lsr     r4, r4
+        mov     r2, r1
+        and     r2, r0, 7
+        lsr     r1, r1
+        lsr     r1, r1
+        lsr     r1, r1
+        add     r4, r1
+        mov     r1, r0, 0x80                    # its bit: 0x80 >> (x mod 8)
+pl_s:   sub     r2, r0, 1
+        mi.mov  pc, r0, pl_g
+        lsr     r1, r1
+        mov     pc, r0, pl_s
+pl_g:   in      r2, r4, 0x4000
+        cmp     r3, r0
+        z.mov   pc, r0, pl_clr
+        cmp     r3, r0, 2
+        z.mov   pc, r0, pl_inv
+        or      r2, r1
+        out     r2, r4, 0x4000
+        mov     pc, r5
+pl_inv: xor     r2, r1
+        out     r2, r4, 0x4000
+        mov     pc, r5
+pl_clr: not     r1, r1
+        and     r2, r1
+        out     r2, r4, 0x4000
+        mov     pc, r5
+
+gra_test:                                       # r1 x, r2 y: r1 := 1 if the pixel is set, else 0 (0 off the frame)
+        cmp     r1, r0, 512
+        c.mov   pc, r0, gt_no
+        cmp     r2, r0, 256
+        c.mov   pc, r0, gt_no
+        bperm   r4, r2, 0x4404                  # the byte: r4 := 64 * y + x / 8
+        lsr     r4, r4
+        lsr     r4, r4
+        mov     r2, r1
+        and     r2, r0, 7
+        lsr     r1, r1
+        lsr     r1, r1
+        lsr     r1, r1
+        add     r4, r1
+        mov     r1, r0, 0x80                    # its bit: 0x80 >> (x mod 8)
+gt_s:   sub     r2, r0, 1
+        mi.mov  pc, r0, gt_g
+        lsr     r1, r1
+        mov     pc, r0, gt_s
+gt_g:   in      r2, r4, 0x4000
+        and     r2, r1
+        nz.mov  r2, r0, 1
+        mov     r1, r2
+        mov     pc, r13
+gt_no:  mov     r1, r0
+        mov     pc, r13
+
+        # GRA LINE: r1 x0, r2 y0, r3 x1, r4 y1, r5 as GRA PLOT's r3: every point from x0, y0 to x1, y1
+        # (Bresenham's; the points off the frame left out). r8-r12 used, on the stack.
+gra_line:
+        PUSH    (r8)
+        PUSH    (r9)
+        PUSH    (r10)
+        PUSH    (r11)
+        PUSH    (r12)
+        PUSH    (r13)
+        PUSH    (r5)                            # the mode, at r14 + 1
+        mov     r6, r1                          # x
+        mov     r7, r2                          # y
+        mov     r10, r0, 1                      # sx
+        mov     r8, r3
+        sub     r8, r1                          # dx = |x1 - x0|
+        pl.mov  pc, r0, gl_a
+        not     r8, r8, -1
+        mov     r10, r0, -1
+gl_a:   mov     r11, r0, 1                      # sy
+        mov     r9, r4
+        sub     r9, r2                          # dy = |y1 - y0|
+        pl.mov  pc, r0, gl_b
+        not     r9, r9, -1
+        mov     r11, r0, -1
+gl_b:   mov     r13, r8                         # n = max(dx, dy): the points after the first
+        cmp     r8, r9
+        mi.mov  r13, r9
+        mov     r12, r8
+        sub     r12, r9                         # err = dx - dy
+gl_l:   mov     r1, r6
+        mov     r2, r7
+        ld      r3, r14, 1
+        jsr     r5, r0, plot_core
+        sub     r13, r0, 1
+        mi.mov  pc, r0, gl_done
+        mov     r4, r12
+        add     r4, r12                         # e2 = 2 * err
+        mov     r1, r4
+        add     r1, r9                          # e2 > -dy: a step in x
+        z.mov   pc, r0, gl_c
+        mi.mov  pc, r0, gl_c
+        sub     r12, r9
+        add     r6, r10
+gl_c:   mov     r1, r4
+        sub     r1, r8                          # e2 < dx: a step in y
+        pl.mov  pc, r0, gl_l
+        add     r12, r8
+        add     r7, r11
+        mov     pc, r0, gl_l
+gl_done:
+        POP     (r5)
+        POP     (r13)
+        POP     (r12)
+        POP     (r11)
+        POP     (r10)
+        POP     (r9)
+        POP     (r8)
+        mov     pc, r13
+
+        # ---------------------------------------------------------------- SCR: the display
+scr_present:                                    # r1 1 if there is a display, else 0; C the same
+        lld     r1, SCR_FLAG
+        cmp     r1, r0, 1                       # C set if r1 >= 1
+        mov     pc, r13
+scr_on:
+        in      r1, r0, VID_CTL
+        or      r1, r0, 1
+        out     r1, r0, VID_CTL
+        mov     pc, r13
+scr_off:
+        in      r1, r0, VID_CTL
+        and     r1, r0, 0x7FFE
+        out     r1, r0, VID_CTL
+        mov     pc, r13
+scr_wait_flyback:                               # until the vertical blanking starts (at once without a display)
+        lld     r1, SCR_FLAG
         z.mov   pc, r13
-ob_l:   ld      r5, r3
-        add     r3, r0, 1
-        out     r5, r1
-        add     r1, r0, 1
-        sub     r4, r0, 1
-        nz.mov  pc, r0, ob_l
+sf_in:  in      r1, r0, VID_CTL                 # bit 31: blanking now
+        mi.mov  pc, r0, sf_in
+sf_out: in      r1, r0, VID_CTL
+        pl.mov  pc, r0, sf_out
         mov     pc, r13
-io_inblk:
-        ld      r3, r2
-        ld      r4, r2, 1
-        cmp     r4, r0
+
+        # ---------------------------------------------------------------- IO: I/O for BCPL
+io_in:                                          # r1 port: r1 := its value
+        in      r1, r1
+        mov     pc, r13
+io_out:                                         # r1 port, r2 value
+        out     r2, r1
+        mov     pc, r13
+io_in_block:                                    # r1 port, r2 address, r3 n: n ports from port on to memory
+        cmp     r3, r0
         z.mov   pc, r13
 ib_l:   in      r5, r1
         add     r1, r0, 1
-        sto     r5, r3
-        add     r3, r0, 1
-        sub     r4, r0, 1
+        sto     r5, r2
+        add     r2, r0, 1
+        sub     r3, r0, 1
         nz.mov  pc, r0, ib_l
         mov     pc, r13
-io_fill:
-        ld      r3, r2                          # value
-        ld      r4, r2, 1                       # n
+io_out_block:                                   # r1 port, r2 address, r3 n: memory to n ports from port on
+        cmp     r3, r0
+        z.mov   pc, r13
+ob_l:   ld      r5, r2
+        add     r2, r0, 1
+        out     r5, r1
+        add     r1, r0, 1
+        sub     r3, r0, 1
+        nz.mov  pc, r0, ob_l
+        mov     pc, r13
+io_fill:                                        # r1 port, r2 value, r3 n: value to n ports from port on
+        mov     r4, r3
+        mov     r3, r2
         cmp     r4, r0
         z.mov   pc, r13
-fill_go:
+fill_go:                                        # r1 port, r3 value, r4 n (n > 0)
         out     r3, r1
         add     r1, r0, 1
         sub     r4, r0, 1

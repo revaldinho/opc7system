@@ -1,96 +1,231 @@
-        # opc7sys_rom.s - opc/bcpl/opc7_rom.s for the OPC7 system (opc7hsys.v): the same entry
-        # points, with READCHAR and WRITECHAR on the system UART (I/O 0x00 status, 0x01 data).
-        # Built with the program in phase 1: everything below 0x1000 becomes the boot ROM.
+        # opc7sys_rom.s - the OPC7 system's firmware: the jump block's KL, SIO and CON calls, reset's
+        # sys_init, the interrupt handler and the bridge for BCPL (28/11/2026; the jump block's design is
+        # ../doc/jumpblock.md). Assembled into the boot ROM after opc7sys_defs.s, opc7sys_slots.s and
+        # opc7sys_loader.s, then opc7sys_screen.s (TXT, GRA, SCR and IO) continues from here,
+        # opc7sys_jump.s (the slots) and opc7sys_font.s.
         #
-        # Memory (word addresses; the boot ROM is the first 4096 words, opc7sys_loader.s has the details):
-        #   0xFFF00-0xFFFFF  the system space: CON_ON at 0xFFF00, TICKS at 0xFFF01, the loader's stack down
-        #                    from 0xFFFFF
-        #   0xFFEFF down     a program's stack (r14 at the loader's g)
-        #   0x01000 up       the program and its data
-        #   0x00800-0x00FFF  free
-        #   0x00600-0x007FF  the font (opc7sys_font.s)
-        #   0x00400-0x005FF  the screen and I/O routines, their jump table at 0x0400 (opc7sys_screen.s)
-        #   0x00200-0x003FF  the boot loader (opc7sys_loader.s)
-        #   0x00100-0x001FF  READCHAR, WRITECHAR, OSNEWL's code, sys_init and the interrupt handler (here)
-        #   0x000C8-0x000F4  the MOS entry points, at their BBC offsets from &FFC8 (here)
-        #   0x00000          reset: to the loader; 0x0002 and 0x0004, the interrupt vectors, to int_handler
-        #
-        # READCHAR and WRITECHAR use the UART; OSWORD and OSBYTE only return.
-        #
+        # Calls (ljsr r13, <slot>): arguments in r1-r5, results in r1, r2, r3; the carry flag set for done
+        # or found, clear for not, where a call can fail or find nothing. A call may change r1-r7 and the
+        # flags and keeps the rest; the SIO and CON calls, KL TIME PLEASE and KL CYCLES change only r1, r2
+        # and the flags, so that the syslib's wrch and rdch can be them.
 
-        ORG 0x0100
-        # --------------------------------------------------------------
-        #
-        # READCHAR
-        #
-        # Read a single ascii character from the UART, waiting for one to arrive
-        #
-        # Entry:
-        #       none
-        # Exit:
-        #       r1 is character read in
-        #       r2 used as temporary
-        # ---------------------------------------------------------------
-READCHAR:
-        in      r1, r0, 0x00           # UART status
-        and     r1, r0, 0x02           # bit 1: a byte has arrived
-        z.mov   pc, r0, READCHAR
-        in      r1, r0, 0x01           # pop it
-        RTS     ()
-        # --------------------------------------------------------------
-        #
-        # WRITECHAR
-        #
-        # Output a single ascii character to the UART, waiting for room in its FIFO
-        #
-        # Entry:
-        #       r1 is the character to output
-        # Exit:
-        #       r2 used as temporary
-        # ---------------------------------------------------------------
-WRITECHAR:
-        in      r2, r0, 0x00           # UART status
-        and     r2, r0, 0x01           # bit 0: room in the TX FIFO
-        z.mov   pc, r0, WRITECHAR
-        out     r1, r0, 0x01           # push the character
-        RTS     ()
-osnewl_code:
+        ORG     0x0A00
+
+        # ---------------------------------------------------------------- KL: the kernel
+kl_version:                            # r1 the jump block's version, r2 the platform
+        lmov    r1, KL_VERSION_NO
+        lmov    r2, PLATFORM_ID
+        mov     pc, r13
+kl_time_please:                        # r1 milliseconds since reset
+        lld     r1, TICKS
+        mov     pc, r13
+kl_time_set:                           # r1 milliseconds
+        lsto    r1, TICKS
+        mov     pc, r13
+kl_delay:                              # wait r1 ms (interrupts must be on); uses r2, r3
+        lld     r2, TICKS
+kd_l:   lld     r3, TICKS
+        sub     r3, r2
+        cmp     r3, r1                 # unsigned: C set when r3 >= r1
+        nc.mov  pc, r0, kd_l
+        mov     pc, r13
+kl_cycles:                             # r1 cycles since reset
+        in      r1, r0, TIM_CYCLES
+        mov     pc, r13
+kl_clock:                              # r1 the clock in kHz
+        in      r1, r0, TIM_CLOCK
+        mov     pc, r13
+kl_flush_caches:                       # r1 bit 0 the instruction cache, bit 1 the data cache
+        out     r1, r0, CACHE_CTL
+        mov     pc, r13
+
+        # KL SET VECTOR: r1 a call's slot, r2 the new routine; r1 := the old one, C set. Not a slot: r1 0,
+        # C clear. A slot is `lld pc, JV + k`: its own word gives k.
+kl_set_vector:
+        mov     r3, r1
+        sub     r3, r0, 0x0800
+        cmp     r3, r0, 0x0200
+        c.mov   pc, r0, sv_no          # not in the jump block
+        ld      r3, r1                 # the slot's word
+        mov     r4, r0
+        movt    r4, r0, 0xFFF0
+        and     r4, r3                 # its top 12 bits: the always predicate, lld (31), pc
+        mov     r5, r0
+        movt    r5, r0, 0x1FF0
+        cmp     r4, r5
+        nz.mov  pc, r0, sv_no
+        mov     r4, r0, -1
+        movt    r4, r0, 0x000F
+        and     r3, r4                 # its 20 bits: JV + k
+        ld      r1, r3                 # the old routine
+        sto     r2, r3
+        SEC     ()
+        mov     pc, r13
+sv_no:  mov     r1, r0
+        CLC     ()
+        mov     pc, r13
+
+        # KL SET INTERRUPT: r1 a source (0-7, not 1: the tick's timer), r2 a program's handler for it (0:
+        # none); r1 := the old one, C set (C clear, r1 0, for a source it can't have). A source with a
+        # handler is enabled, one without masked off. The handler is called (link r13) with r1 the source
+        # and interrupts off; it must clear its event (or read the UART, for its sources) and may change
+        # r1-r4 and the flags only.
+kl_set_interrupt:
+        cmp     r1, r0, 8
+        c.mov   pc, r0, sv_no
+        cmp     r1, r0, 1
+        z.mov   pc, r0, sv_no
+        getpsr  r7, psr                # interrupts off while the table and the mask change
+        putpsr  psr, r0
+        lmov    r3, INT_H
+        add     r3, r1
+        ld      r1, r3
+        sto     r2, r3
         PUSH    (r13)
-        lmov    r1,0x0a
-        JSR     (OSWRCH)
-        lmov    r1,0x0d
-        JSR     (OSWRCH)
+        PUSH    (r1)
+        jsr     r13, r0, int_mask_of   # the mask for the handlers now
+        out     r1, r0, INT_MASK
+        POP     (r1)
         POP     (r13)
-        RTS     ()
+        putpsr  psr, r7
+        SEC     ()
+        mov     pc, r13
 
-        # --------------------------------------------------------------
-        #
-        # Interrupts (26/11/2026). The interrupt controller (I/O 0x50) is on the CPU's int_b[0], whose
-        # vector (0x0002, in opc7sys_loader.s) comes here; the timers are at I/O 0x60. sys_init, called
-        # by the loader at reset, starts timer 1 at 1 kHz, lets its interrupt (source 1) through and
-        # sets EI. The handler counts the ticks in TICKS; a source it has no code for is masked off.
-        # It uses r1 only, on the stack (the CPU saves the PC and the flags).
-        # ---------------------------------------------------------------
-        EQU     INT_PEND, 0x50
-        EQU     INT_MASK, 0x51
-        EQU     INT_WHICH, 0x52
-        EQU     TIM_CLOCK, 0x61
-        EQU     TIM1_PERIOD, 0x64
-        EQU     TIM1_CTL, 0x66
-        EQU     TICKS, 0xFFF01         # system variable: milliseconds since reset (wraps after 49 days)
+        # int_mask_of (link r13): r1 := source 1 (the tick) and every source with a handler; uses r2, r3
+int_mask_of:
+        mov     r1, r0
+        mov     r2, r0, 7
+im_l:   add     r1, r1
+        lmov    r3, INT_H
+        add     r3, r2
+        ld      r3, r3
+        nz.or   r1, r0, 1
+        sub     r2, r0, 1
+        pl.mov  pc, r0, im_l
+        or      r1, r0, 2
+        mov     pc, r13
 
-        # sys_init (link r13): uses r1
+        # ---------------------------------------------------------------- SIO: the UART
+sio_read_char:                         # r1 a byte, C set; none: r1 -1, C clear
+        in      r1, r0, UART_ST
+        and     r1, r0, 0x02
+        z.mov   pc, r0, sr_none
+        in      r1, r0, UART_DATA
+        SEC     ()
+        mov     pc, r13
+sr_none:
+        mov     r1, r0, -1
+        CLC     ()
+        mov     pc, r13
+sio_wait_char:                         # r1 the next byte, waiting for it
+        in      r1, r0, UART_ST
+        and     r1, r0, 0x02
+        z.mov   pc, r0, sio_wait_char
+        in      r1, r0, UART_DATA
+        mov     pc, r13
+sio_write_char:                        # r1 a byte, waiting for room; uses r2
+        in      r2, r0, UART_ST
+        and     r2, r0, 0x01
+        z.mov   pc, r0, sio_write_char
+        out     r1, r0, UART_DATA
+        mov     pc, r13
+sio_test:                              # r1 the status: bit 0 room to send, bit 1 a byte has come
+        in      r1, r0, UART_ST
+        mov     pc, r13
+sio_flush:                             # empty both FIFOs
+        out     r0, r0, UART_ST
+        mov     pc, r13
+
+        # ---------------------------------------------------------------- CON: the console
+        # CON WRCH: r1 to the outputs CON_OUT has (CON SET OUTPUT; the UART alone at reset and at each g),
+        # through their slots; uses r2
+con_wrch:
+        lld     r2, CON_OUT
+        cmp     r2, r0, 1
+        z.lmov  pc, SIO_WRITE_CHAR     # the usual case: the UART alone
+        and     r2, r0, 2
+        z.mov   pc, r0, cw_uart
+        PUSH    (r13)                  # the screen too: TXT OUTPUT may change r1-r7
+        PUSH    (r1)
+        PUSH    (r3)
+        PUSH    (r4)
+        PUSH    (r5)
+        PUSH    (r6)
+        PUSH    (r7)
+        ljsr    r13, TXT_OUTPUT
+        POP     (r7)
+        POP     (r6)
+        POP     (r5)
+        POP     (r4)
+        POP     (r3)
+        POP     (r1)
+        POP     (r13)
+cw_uart:
+        lld     r2, CON_OUT
+        and     r2, r0, 1
+        nz.lmov pc, SIO_WRITE_CHAR
+        mov     pc, r13
+con_rdch:                              # r1 the next character from the console's inputs, waiting for one
+        PUSH    (r13)
+cr_l:   ljsr    r13, CON_READ_CHAR
+        nc.mov  pc, r0, cr_l
+        POP     (r13)
+        mov     pc, r13
+con_read_char:                         # r1 a character, C set; none: r1 -1, C clear (the UART; the keyboard to come)
+        lmov    pc, SIO_READ_CHAR
+con_set_output:                        # r1 the outputs (bit 0 the UART, bit 1 the screen); r1 := the old ones
+        lld     r2, CON_OUT
+        lsto    r1, CON_OUT
+        mov     r1, r2
+        mov     pc, r13
+
+        # ---------------------------------------------------------------- reset and g
+        # sys_init (link r13), called by the loader at reset: the jump block (jb_init), whether there is a
+        # display, then the 1 kHz tick (timer 1, source 1) and interrupts on. Uses r1-r3.
 sys_init:
         lsto    r0, TICKS
+        PUSH    (r13)
+        jsr     r13, r0, jb_init
+        POP     (r13)
+        in      r1, r0, VID_CTL        # 0 without a display (0x0071 at reset with one)
+        and     r1, r0, 0x7FFF
+        nz.mov  r1, r0, 1
+        lsto    r1, SCR_FLAG
         in      r1, r0, TIM_CLOCK      # kHz: the cycles in 1 ms
         out     r1, r0, TIM1_PERIOD
         mov     r1, r0, 1              # run, periodic
         out     r1, r0, TIM1_CTL
-        mov     r1, r0, 2              # source 1 only
-        out     r1, r0, INT_MASK
         putpsr  psr, r0, EI_MASK       # interrupts on (the flags cleared)
-        RTS     ()
+        mov     pc, r13
 
+        # jb_init (link r13), at reset and at the loader's g: every vector to its routine, CON WRCH to the
+        # UART alone, no programs' interrupt handlers (only the tick enabled). Uses r1-r3.
+jb_init:
+        lmov    r2, JV
+        mov     r1, r0
+ji_v:   ld      r3, r1, jb_defaults
+        sto     r3, r2
+        add     r2, r0, 1
+        add     r1, r0, 1
+        cmp     r1, r0, JB_N
+        nz.mov  pc, r0, ji_v
+        mov     r1, r0, 1
+        lsto    r1, CON_OUT
+        mov     r1, r0, 2              # the tick alone, before the handlers go
+        out     r1, r0, INT_MASK
+        lmov    r2, INT_H
+        mov     r1, r0, 8
+ji_h:   sto     r0, r2
+        add     r2, r0, 1
+        sub     r1, r0, 1
+        nz.mov  pc, r0, ji_h
+        mov     pc, r13
+
+        # ---------------------------------------------------------------- interrupts
+        # The interrupt controller (I/O 0x50) is on the CPU's int_b[0], whose vector (0x0002, in
+        # opc7sys_loader.s) comes here. Source 1, timer 1, is the tick, counted in TICKS; a source with
+        # a program's handler (KL SET INTERRUPT) goes to it; any other is masked off. Uses r1 (and r2-r4,
+        # r13 for a handler), on the stack; the CPU saves the PC and the flags.
 int_handler:
         PUSH    (r1)
 ih_next:
@@ -106,60 +241,44 @@ ih_next:
         lsto    r1, TICKS
         mov     pc, r0, ih_next
 ih_other:
-        in      r1, r0, INT_MASK       # no code for it: only the tick stays enabled
-        and     r1, r0, 2
+        PUSH    (r2)
+        PUSH    (r3)
+        PUSH    (r4)
+        PUSH    (r13)
+        lmov    r2, INT_H
+        add     r2, r1
+        ld      r2, r2                 # its handler
+        z.mov   pc, r0, ih_none
+        jsr     r13, r2                # with r1 the source
+        mov     pc, r0, ih_back
+ih_none:
+        jsr     r13, r0, int_mask_of   # no handler: masked off
         out     r1, r0, INT_MASK
+ih_back:
+        POP     (r13)
+        POP     (r4)
+        POP     (r3)
+        POP     (r2)
         mov     pc, r0, ih_next
 ih_done:
         POP     (r1)
         rti     pc, pc
 
-
-        ## Dummy routines for all of the Tube ROM calls
-
-        EQU     MOS,    0x00C8
-        
-        ORG MOS
-NVRDCH: lmov    pc,osrdch
-
-        ORG MOS + (0xCB-0xC8)
-        
-NVWRCH:                      # &07CB
-        lmov    pc,oswrch
-
-        ORG MOS + (0xE0-0xC8)
-OSRDCH:                      # &07E0
-osrdch:
-        lmov    pc,READCHAR
-
-        ORG MOS + (0xE3-0xC8)
-        
-OSASCI:                      # &07E3
-        cmp     r1, r0, 0x0d
-        nz.lmov pc,OSWRCH
-
-        ORG MOS + (0xE7-0xC8)
-        
-OSNEWL:                      # &07E7
-        lmov    pc,osnewl_code
-
-        ORG MOS + (0xEC-0xC8)
-        
-OSWRCR:                      # &07EC
-        lmov    r1,0x0D
-
-        ORG MOS + (0xEE-0xC8)
-        
-oswrch:
-OSWRCH:                      # &07EE
-        lmov    pc,WRITECHAR
-
-ORG MOS + (0xF1-0xC8)
-
-OSWORD:                      # &FFF1
-        RTS     ()
-
-ORG MOS + (0xF4-0xC8)
-
-OSBYTE:                      # &FFF4
-        RTS     ()
+        # ---------------------------------------------------------------- BCPL
+        # jb_bcpl, at JB_BCPL: sys(Sys_ext, JB_BCPL, slot, a1, a2, a3, a4, a5) calls slot with a1-a5 in
+        # r1-r5 (the syslib's Sys_ext gives r1 the slot and r2 a pointer to the rest); its r1 is sys()'s
+        # result, and its r2 and r3 are left in JB_R2 and JB_R3. (A call with one argument, or none, can
+        # be sys(Sys_ext, slot, a1) directly.)
+jb_bcpl:
+        mov     r6, r1
+        ld      r5, r2, 4
+        ld      r4, r2, 3
+        ld      r3, r2, 2
+        ld      r1, r2
+        ld      r2, r2, 1
+        PUSH    (r13)
+        jsr     r13, r6
+        lsto    r2, JB_R2
+        lsto    r3, JB_R3
+        POP     (r13)
+        mov     pc, r13

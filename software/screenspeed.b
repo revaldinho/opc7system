@@ -2,7 +2,7 @@
 // repeated n times: 1 in simulation, some hundreds on the board), then sends a letter to the UART before
 // each test and one after the last, so that the time between two letters is a test's (+ a constant, small
 // against the test). Counts per repetition are below. The letters are the only output.
-//   A  wrch by the ROM entry, 640 characters (10 lines, return, no new line)
+//   A  wrch by the ROM call (TXT OUTPUT), 640 characters (10 lines, return, no new line)
 //   B  the same through the SCREEN: stream
 //   C  the same through the NIL: stream (the streams' own cost)
 //   D  10 full lines through SCREEN: at the bottom of the screen (640 characters, 10 scrolls)
@@ -30,8 +30,8 @@ AND start() = VALOF
   scrclear()
   mark('A')
   FOR r = 1 TO n FOR l = 1 TO 10 DO
-  { FOR i = 1 TO 64 DO sys(Sys_ext, rom_wrch, 'x')
-    sys(Sys_ext, rom_wrch, 13)
+  { FOR i = 1 TO 64 DO sys(Sys_ext, TXT_OUTPUT, 'x')
+    sys(Sys_ext, TXT_OUTPUT, 13)
   }
   mark('B')
   selectoutput(screen)

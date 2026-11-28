@@ -197,21 +197,21 @@ fl:     out     r2, r1, 0x1100
         nz.lmov pc, fail
         # all passed
         mov     r1, r0, 80                      # P
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         mov     r1, r0, 65
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         mov     r1, r0, 83
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         mov     r1, r0, 83
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         mov     r1, r0, 10
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         halt    r0, r0
 fail1:  mov     r5, r1
 fail:   mov     r1, r0, 70                      # F
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         mov     r1, r5
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         mov     r1, r0, 10
-        ljsr    r13, WRITECHAR
+        ljsr    r13, SIO_WRITE_CHAR
         halt    r0, r0

@@ -3,9 +3,10 @@
 # system and run it on sys_tb.v. VIDEO=1 includes the display (VMODE=0: its 800 x 600 mode).
 # prog is a name in ../software, opc7/claude-tests or opc7/bcpltests, searched in that order (its
 # .sial, with that directory's bcpllib.sial, or the claude-tests one if it has none). The
-# program is assembled with opc7sys_rom.s in place of opc7_rom.s, and its syslib is opc7_syslib.s with
-# this system's platform part, opc7sys_plat.s (not the Tube's). The boot ROM is the boot loader
-# (opc7sys_loader.s with opc7sys_rom.s, built here as loader.hex); sysimg.py puts the program's words
+# program is assembled with opc7sys_defs.s and opc7sys_slots.s (the system's ports and the jump block's
+# calls) in place of opc7_rom.s, and its syslib is opc7_syslib.s with this system's platform part,
+# opc7sys_plat.s (not the Tube's). The boot ROM is the boot loader with the firmware (opc7sys_loader.s,
+# opc7sys_rom.s, opc7sys_screen.s, the jump block opc7sys_jump.s and the font; built here as loader.hex); sysimg.py puts the program's words
 # from 0x1000 up in the RAM image (ram_aw: the RAM size the image is checked against, default 20), and
 # the run starts with the loader's g command, then the program's .stdin if it has one. With LOAD=1 the
 # RAM starts empty and the program is loaded through the loader instead: the commands sysload.py
@@ -29,9 +30,9 @@ w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${M
 if [ -e $src/$p.s ] && [ $src = $d/../software ]; then cp $src/$p.s $p.tmp.s; else
   python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
-cat $opc/include/opc7/macros.s $p.tmp.s $d/opc7sys_rom.s > $p.s && rm $p.tmp.s
+cat $opc/include/opc7/macros.s $p.tmp.s $d/opc7sys_defs.s $d/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
-cat $opc/include/opc7/macros.s $d/opc7sys_loader.s $d/opc7sys_rom.s $d/opc7sys_screen.s $d/opc7sys_font.s > loader.s
+cat $opc/include/opc7/macros.s $d/opc7sys_defs.s $d/opc7sys_slots.s $d/opc7sys_loader.s $d/opc7sys_rom.s $d/opc7sys_screen.s $d/opc7sys_jump.s $d/opc7sys_font.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
 if [ -n "$LOAD" ]; then

@@ -5,12 +5,14 @@
 // Streams are found by name, as in standard BCPL: findinput("UART:"), findoutput("UART:" "SCREEN:" "BOTH:"
 // or "NIL:"), then selectinput or selectoutput; input() and output() give the selected ones. A name not
 // known gives 0. Globals 240-269 are used here: a program's own start at ug2.
+// The ROM's calls are the jump block's (../doc/jumpblock.md; their slots in opc7sys_slots.h):
+// callrom(slot, a, b, c, d, e) with up to five arguments, or sys(Sys_ext, slot, a) with one or none;
+// the result is the call's r1, and callr2() and callr3() give its r2 and r3 (after callrom only).
+GET "opc7sys_slots"
 MANIFEST {
   ug2 = 270
   Sys_ext = 68
-  // the boot ROM's entries (../system/opc7sys_screen.s)
-  rom_wrch = #x400; rom_clear = #x401; rom_draw = #x402; rom_scroll = #x403; rom_inw = #x404
-  rom_outw = #x405; rom_outblk = #x406; rom_inblk = #x407; rom_fill = #x408
+  jb_r2 = #xFFF04; jb_r3 = #xFFF05            // callrom's copies of r2 and r3
   // I/O ports
   io_uartst = #x00; io_uartdata = #x01; io_gpioin = #x10; io_gpioout = #x11; io_gpiodir = #x12
   io_cache = #x30; io_vidctl = #x40; io_cursor = #x41
@@ -37,8 +39,12 @@ GLOBAL {
   scrdraw: 249        // (ch, col, row)        any of 256 characters, the cursor left alone
   scrscroll: 250      // ()                    up a text line
   scrcolours: 251     // (fg, bg, border)      each 0-7: 4 red, 2 green, 1 blue
-  plot: 252           // (x, y, on)            0-511, 0-255 (others ignored)
+  plot: 252           // (x, y, on)            0-511, 0-255 (others ignored); on 0 clear, 2 invert, else set
   drawline: 253       // (x0, y0, x1, y1, on)
   scrgoto: 254        // (col, row)            the text cursor
   scrcursor: 255      // (on)                  show it or not
+  point: 256          // (x, y)                1 if the pixel is set, else 0
+  callrom: 257        // (slot, a, b, c, d, e) a jump block call, its arguments in r1-r5
+  callr2: 258         // ()                    the last callrom's r2
+  callr3: 259         // ()                    and r3
 }
