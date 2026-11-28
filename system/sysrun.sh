@@ -19,14 +19,16 @@
 # SDRAM (sdram_ctrl.v, with the model sdram_model.v), in build/<prog>.sdram/; with RATIO=2 too, the CPU
 # runs at twice the SDRAM's clock (with UNCACHED=1 too, no caches: build/<prog>.sdram.nc...); (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
+# SIM=icarus simulates with Icarus instead of Verilator (see below).
 p=$1; aw=${2:-20}
+[ "$SIM" = verilator ] && SIM=     # the default
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
 for s in $d/../software $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
 [ -e $d/../software/$p.s ] && src=$d/../software        # an assembler program
 [ -n "$src" ] || { echo "no $p.sial in software, claude-tests or bcpltests"; exit 2; }
 mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial"   # ../software's streams
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
-w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
+w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $d/../software ]; then cp $src/$p.s $p.tmp.s; else
   python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
@@ -42,8 +44,24 @@ else
   printf 'g\r' > uart.in
 fi
 [ -e $src/$p.stdin ] && cat $src/$p.stdin >> uart.in
-iverilog -o sim ${SDRAM:+-P sys_tb.SDRAM=1} ${UNCACHED:+-P sys_tb.CACHE=0} ${RATIO:+-P sys_tb.RATIO=$RATIO} ${MHZ:+-P sys_tb.CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+-P sys_tb.CAP_T=$CAP_T} ${VIDEO:+-P sys_tb.VIDEO=1} ${VMODE:+-P sys_tb.VMODE=$VMODE} ${TICK_KHZ:+-P sys_tb.TICK_KHZ=$TICK_KHZ} $d/sys_tb.v $d/opc7hsys.v $d/opc7_uart.v $d/sdram_ctrl.v $d/sdram_model.v $d/opc7_cache.v $d/opc7_memsys.v $d/opc7_video.v $d/opc7_int.v $d/../cpu/opc7hpcpu.v || exit 1
-timeout ${TIMEOUT:-3600} vvp -n sim $SIMARGS > sim.log
+# the testbench's parameters, then the simulator: a binary compiled by Verilator (the default, 28/11/2026:
+# about 50 times faster than Icarus), built once for each set of parameters and sources, in
+# build/vl/<hash>/ (under a lock, so that sysall.sh's parallel runs share it); or with SIM=icarus,
+# Icarus (iverilog, vvp), whose runs have work files of their own (build/<prog>...icarus/). The two
+# run a program to the same cycle (sys_tb.v works on the falling edge for that).
+par="${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ}"
+hdl="$d/sys_tb.v $d/opc7hsys.v $d/opc7_uart.v $d/sdram_ctrl.v $d/sdram_model.v $d/opc7_cache.v $d/opc7_memsys.v $d/opc7_video.v $d/opc7_int.v $d/../cpu/opc7hpcpu.v"
+if [ "$SIM" != icarus ]; then
+  vd=$d/build/vl/$( (echo $par; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl
+  ( flock 9
+    [ -x $vd/Vsys ] || verilator --binary --timing -O3 -Wno-fatal -Wno-lint -Wno-style --top-module sys_tb \
+      $(for x in $par; do echo -G$x; done) -Mdir $vd -o Vsys $hdl > $vd.log 2>&1 || { tail $vd.log; exit 1; }
+  ) 9> $vd.lock || exit 1
+  timeout ${TIMEOUT:-3600} $vd/Vsys +verilator+quiet $SIMARGS > sim.log
+else
+  iverilog -o sim $(for x in $par; do echo -P sys_tb.$x; done) $hdl || exit 1
+  timeout ${TIMEOUT:-3600} vvp -n sim $SIMARGS > sim.log
+fi
 tail -1 sim.log
 # the program's output: uart.out after the loader's echo of the last g (so the last run, after any
 # +resets or +break_at); with LOAD, the loader must have accepted every command (no '?') before the

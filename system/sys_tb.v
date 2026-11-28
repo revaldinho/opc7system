@@ -13,6 +13,10 @@
 // VIDEO 1 (and VMODE) adds the display; its picture is not checked here (video_tb.v does that).
 // with RATIO 2 (-P sys_tb.RATIO=2) the SDRAM runs at half the system clock (CLK_KHZ: by default
 // 54000 x RATIO), capturing read data CAP_T system cycles after a READ (as the board build does).
+// Everything here (rst_n, rx, the TX decoder, the cycle count and the end) works on the clock's falling
+// edge, so that the design, on its rising edge, sees the inputs half a cycle after they change in any
+// simulator: Icarus and Verilator (sysrun.sh SIM=verilator), which orders processes at an edge
+// differently, then run a program to the same cycle.
 `timescale 1ns / 1ps
 module sys_tb;
   parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
@@ -43,21 +47,21 @@ module sys_tb;
     if (!$value$plusargs("resets=%d", resets)) resets = 0;
     out_f = $fopen("uart.out", "w");
     in_f = $fopen("uart.in", "r");
-    repeat (4) @(posedge clk);
-    rst_n = 1;
+    repeat (4) @(negedge clk);
+    rst_n <= 1;
   end
   // UART TX line decoder: sample each bit in its middle
   integer t, b;
   reg [7:0] byte_in;
   always begin
     @(negedge tx);
-    repeat (DIV / 2) @(posedge clk);
+    repeat (DIV / 2) @(negedge clk);
     if (tx == 1'b0) begin
       for (b = 0; b < 8; b = b + 1) begin
-        repeat (DIV) @(posedge clk);
+        repeat (DIV) @(negedge clk);
         byte_in[b] = tx;
       end
-      repeat (DIV) @(posedge clk);             // stop bit
+      repeat (DIV) @(negedge clk);             // stop bit
       if (tx !== 1'b1) $display("sys_tb: framing error at cycle %0d", cycles);
       nchars = nchars + 1;
       if (byte_in != 8'h0d) begin $fwrite(out_f, "%c", byte_in); $write("%c", byte_in); end
@@ -65,9 +69,9 @@ module sys_tb;
   end
   // UART RX line driver: one byte at a time from uart.in, when the RX FIFO is empty
   task send(input [7:0] v); begin
-    rx = 1'b0; repeat (DIV) @(posedge clk);
-    for (t = 0; t < 8; t = t + 1) begin rx = v[t]; repeat (DIV) @(posedge clk); end
-    rx = 1'b1; repeat (DIV) @(posedge clk);
+    rx <= 1'b0; repeat (DIV) @(negedge clk);
+    for (t = 0; t < 8; t = t + 1) begin rx <= v[t]; repeat (DIV) @(negedge clk); end
+    rx <= 1'b1; repeat (DIV) @(negedge clk);
   end endtask
   reg brk_now = 1'b0, sending = 1'b0;
   integer break_at = -1;
@@ -78,7 +82,7 @@ module sys_tb;
     while (ch >= 0 && rst_n && !brk_now) begin
       wait ((sys.uart.rx_empty && !halted) || brk_now);
       if (!brk_now) begin
-        repeat (2 * DIV) @(posedge clk);
+        repeat (2 * DIV) @(negedge clk);
         sending = 1'b1; send(ch[7:0]); sending = 1'b0;
         ch = $fgetc(in_f);
       end
@@ -90,19 +94,19 @@ module sys_tb;
     wait (cycles >= break_at);
     brk_now = 1'b1;
     wait (!sending);
-    rx = 1'b0; repeat (30 * DIV) @(posedge clk); rx = 1'b1;
-    repeat (4 * DIV) @(posedge clk);
+    rx <= 1'b0; repeat (30 * DIV) @(negedge clk); rx <= 1'b1;
+    repeat (4 * DIV) @(negedge clk);
     $display("sys_tb: break at cycle %0d", break_at);
     halt_cycle = -1;
     brk_now = 1'b0;
   end
   // the end
-  always @(posedge clk) begin
+  always @(negedge clk) begin
     cycles = cycles + 1;
     if (halted && halt_cycle < 0) halt_cycle = cycles;
     if (halted && sys.uart.tx_empty && sys.uart.tx_bits == 0 && cycles > halt_cycle + 30 * DIV && resets > 0) begin
       resets = resets - 1; halt_cycle = -1;
-      rst_n = 1'b0; repeat (4) @(posedge clk); rst_n = 1'b1;
+      rst_n <= 1'b0; repeat (4) @(negedge clk); rst_n <= 1'b1;
     end
     else if ((halted && sys.uart.tx_empty && sys.uart.tx_bits == 0 && cycles > halt_cycle + 30 * DIV) || cycles >= maxcycles) begin
       $fclose(out_f);

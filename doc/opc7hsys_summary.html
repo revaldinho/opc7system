@@ -171,7 +171,7 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
         <li><code>opc7sys_loader.s</code>: the boot loader. Hex records with checksums, and commands to run, read, zero and sum memory. Every character is echoed, so it works from a terminal too. With the display, its output goes to the screen as well.</li>
         <li><code>opc7sys_font.s</code>: the unscii-8 characters (public domain). <code>streams.b</code>, <code>devices.b</code>: standard BCPL streams over the UART and the screen, and the display and I/O from BCPL, through the jump block.</li>
         <li><code>sysload.py</code>: sends a program to the board (zero the RAM, records, check the sum, run) and shows or checks its output. <code>sysboard.sh</code> runs a list of programs that way.</li>
-        <li><code>sysrun.sh</code>, <code>sysall.sh</code>: build programs for the system and simulate them, through the loader (<code>LOAD=1</code>: loaded through its records).</li>
+        <li><code>sysrun.sh</code>, <code>sysall.sh</code>: build programs for the system and simulate them, through the loader (<code>LOAD=1</code>: loaded through its records). Since 28 Nov the simulator is Verilator, about 50 times faster than Icarus (<code>SIM=icarus</code>), which runs a program to the same cycle: the whole suite in minutes.</li>
         <li><code>build_sys.sh</code>: the Tang Nano bitstream, the loader alone or with a program in RAM.</li>
       </ul>
     </div>
