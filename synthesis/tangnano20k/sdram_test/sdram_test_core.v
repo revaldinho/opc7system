@@ -1,4 +1,4 @@
-// sdram_test_core.v - SDRAM bring-up test: sdram_ctrl.v (../../../system) and a tester that writes a
+// sdram_test_core.v - SDRAM bring-up test: sdram_ctrl.v (../../../system/hardware) and a tester that writes a
 // pattern to N_WORDS words, reads them all back and checks each one, then reports over the UART
 // (8N1, DIV clocks a bit) and starts again with the next pattern. The pattern holds the word's
 // address, {a[20:0], a[10:0]}, inverted on odd passes and with the pass number in its top byte, so

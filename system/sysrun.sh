@@ -30,11 +30,11 @@ mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
 w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $d/../software ]; then cp $src/$p.s $p.tmp.s; else
-  python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
-cat $opc/include/opc7/macros.s $p.tmp.s $d/opc7sys_defs.s $d/opc7sys_slots.s > $p.s && rm $p.tmp.s
+cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
-cat $opc/include/opc7/macros.s $d/opc7sys_defs.s $d/opc7sys_slots.s $d/opc7sys_loader.s $d/opc7sys_rom.s $d/opc7sys_screen.s $d/opc7sys_jump.s $d/opc7sys_font.s > loader.s
+cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_jump.s $d/firmware/opc7sys_font.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
 if [ -n "$LOAD" ]; then
@@ -50,7 +50,7 @@ fi
 # Icarus (iverilog, vvp), whose runs have work files of their own (build/<prog>...icarus/). The two
 # run a program to the same cycle (sys_tb.v works on the falling edge for that).
 par="${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ}"
-hdl="$d/sys_tb.v $d/opc7hsys.v $d/opc7_uart.v $d/sdram_ctrl.v $d/sdram_model.v $d/opc7_cache.v $d/opc7_memsys.v $d/opc7_video.v $d/opc7_int.v $d/../cpu/opc7hpcpu.v"
+hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/../cpu/opc7hpcpu.v"
 if [ "$SIM" != icarus ]; then
   vd=$d/build/vl/$( (echo $par; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl
   ( flock 9

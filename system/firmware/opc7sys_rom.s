@@ -1,6 +1,6 @@
         # opc7sys_rom.s - the OPC7 system's firmware: the jump block's KL, SIO and CON calls, reset's
         # sys_init, the interrupt handler and the bridge for BCPL (28/11/2026; the jump block's design is
-        # ../doc/jumpblock.md). Assembled into the boot ROM after opc7sys_defs.s, opc7sys_slots.s and
+        # ../../doc/jumpblock.md). Assembled into the boot ROM after opc7sys_defs.s, opc7sys_slots.s and
         # opc7sys_loader.s, then opc7sys_screen.s (TXT, GRA, SCR and IO) continues from here,
         # opc7sys_jump.s (the slots) and opc7sys_font.s.
         #

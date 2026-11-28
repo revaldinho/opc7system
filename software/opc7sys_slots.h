@@ -1,4 +1,4 @@
-// opc7sys_slots.h - made by mkjump.py from its table: do not edit (see ../doc/jumpblock.md)
+// opc7sys_slots.h - made by ../system/mkjump.py from its table: do not edit (see ../doc/jumpblock.md)
 // The jump block's slots, for sys(Sys_ext, slot, a) or callrom(slot, a, b, c, d, e) (opc7sys.h)
 MANIFEST {
   KL_VERSION = #x0800

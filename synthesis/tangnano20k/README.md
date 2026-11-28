@@ -17,7 +17,7 @@ checked on a board on 13/11/2026 (see Results below).
 
 ## The boot loader
 
-Since 22/11/2026 the boot ROM holds a loader (`../../system/opc7sys_loader.s`), so one bitstream runs
+Since 22/11/2026 the boot ROM holds a loader (`../../system/firmware/opc7sys_loader.s`), so one bitstream runs
 any program: build and load it once,
 
     ./build_sys.sh loader
@@ -49,18 +49,18 @@ much heap or stack fail there (see Results).
 
 The GW2AR-18 has a 64 Mbit SDRAM in the package, 2M x 32 bits (4 banks of 2048 rows of 256
 columns), on internal pins that yosys, nextpnr and apicula know by their port names (`O_sdram_*`,
-`IO_sdram_dq`): they need no constraints. `../../system/sdram_ctrl.v` drives it at 54 MHz, one word
+`IO_sdram_dq`): they need no constraints. `../../system/hardware/sdram_ctrl.v` drives it at 54 MHz, one word
 an access: closed page (ACTIVATE, then READ or WRITE with auto precharge), CAS latency 2, a refresh
 every 13 us. Its clock is the system clock inverted, from an ODDR in the clock pin's I/O cell
 (`GOWIN` defined), so the SDRAM samples each command half a cycle after it is set, and the phase
-doesn't depend on routing. The system (`../../system/opc7hsys.v` with `SDRAM` 1) puts all the RAM,
+doesn't depend on routing. The system (`../../system/hardware/opc7hsys.v` with `SDRAM` 1) puts all the RAM,
 0x01000-0xFFFFF, in it: an access holds the CPU port's wait input high for about 6 cycles, the two
 ports sharing the SDRAM. Without caches yet, programs run several times slower than from block RAM.
 
 `sdram_test/` is the bring-up test: a tester that writes a pattern to all 2M words (the address, in
 all 32 bits, inverted on odd passes), reads them back and reports a line a pass over the UART, with
 each word checked as captured 2, 2.5, 3, 3.5 and 4 cycles after its READ. `sdram_test/build.sh`
-builds it; `sdram_test_tb.v` simulates it with `../../system/sdram_model.v`, a model of the part
+builds it; `sdram_test_tb.v` simulates it with `../../system/hardware/sdram_model.v`, a model of the part
 that checks the command timing.
 
 Bring-up, 22/11/2026: with the clock as `~clk` through general routing, the data came back a cycle
@@ -74,9 +74,9 @@ is delayed 8 ns in the testbenches (`T_CLK`) to put its window in the same place
 ## Caches
 
 The default system (23/11/2026) has an instruction cache of 4K words (8K until 25/11/2026: see below) and a data cache of 4K words in
-front of the SDRAM (`../../system/opc7_cache.v`): direct mapped, 8 word lines, tags and data in block
+front of the SDRAM (`../../system/hardware/opc7_cache.v`): direct mapped, 8 word lines, tags and data in block
 RAM, a hit answering in one cycle. The data cache is write-through, without allocation on a store
-(a store hit updates its word), with a 4 word write buffer (`../../system/opc7_memsys.v`, which also
+(a store hit updates its word), with a 4 word write buffer (`../../system/hardware/opc7_memsys.v`, which also
 shares the SDRAM between the two caches' line fills and the buffer's writes: the buffer is emptied
 before a fill, so a fill reads every earlier store). A fill is one SDRAM burst: an ACTIVATE, then a
 READ in each of 8 SDRAM cycles, about 13 SDRAM cycles in all. The caches are invalidated by a system
@@ -142,7 +142,7 @@ Two more findings:
 ## Display
 
 `VIDEO=1 ./build_sys.sh loader` (24/11/2026; build directory `build/loader.vid`) adds the display
-(`../../system/opc7_video.v`): 512 x 256 monochrome, the frame in 8 block RAMs, reached by IN and OUT. A
+(`../../system/hardware/opc7_video.v`): 512 x 256 monochrome, the frame in 8 block RAMs, reached by IN and OUT. A
 Digilent Pmod VGA is driven by five header pins (`tn20k_video.cst`), each colour's four inputs tied
 together (its inputs are buffered):
 
@@ -165,7 +165,7 @@ With it: 42 of 46 block RAMs, both PLLs, 2922 LUT4; 15 of 16 seeds route, with t
 cache at 81 MHz (25/11/2026): 34 block RAMs, 2941 LUT4, the system clock at 89.3 MHz in the seed kept. With the
 64-entry UART FIFOs, the interrupt controller and the timers (26/11/2026): 34 block RAMs, 3663 LUT4, 92.7 MHz.
 
-Text (24/11/2026): the boot ROM has text routines and a character set (`../../system/opc7sys_screen.s`,
+Text (24/11/2026): the boot ROM has text routines and a character set (`../../system/firmware/opc7sys_screen.s`,
 `opc7sys_font.s`), used from BCPL through the streams in `../../software`. With them in the ROM the build
 has 2892 LUT4 and 79.2 MHz on the system clock; streamtest, viddemo, frametest and five other programs pass on
 the board, and the demo's picture is right on the monitor.

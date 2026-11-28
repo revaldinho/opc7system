@@ -12,7 +12,7 @@
 //   the new words.
 // - Both ports also read the boot ROM (below 0x1000, filled from a ROM here), the data port stores
 //   to it now and then (ignored), and both start before the SDRAM is ready.
-// Run: iverilog -o build/cache_sim cache_tb.v opc7_cache.v opc7_memsys.v sdram_ctrl.v sdram_model.v
+// Run (in system/): iverilog -o build/cache_sim hardware/cache_tb.v hardware/opc7_cache.v hardware/opc7_memsys.v hardware/sdram_ctrl.v hardware/sdram_model.v
 // then vvp -n build/cache_sim [+seed=S +drate=P]. +cycles=N (default 300000), +seed=S, +drate=P (the data port's request rate, percent: default 75;
 // 35% of requests are stores). Prints the counts and PASS, or the first errors and FAIL.
 `timescale 1ns / 1ps

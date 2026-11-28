@@ -2,7 +2,7 @@
 '''
 mkfont.py - make the display's character set (opc7sys_font.s, 256 characters of 8 x 8, 512 words)
 
-  mkfont.py unscii-8.hex > opc7sys_font.s       from UNSCII (http://viznut.fi/unscii/unscii-8.hex)
+  mkfont.py unscii-8.hex > firmware/opc7sys_font.s       from UNSCII (http://viznut.fi/unscii/unscii-8.hex)
   mkfont.py --bin file [offset] > ...           from 2048 bytes, 8 a character (e.g. a ROM image's set)
 
 A character is two words: its rows 0-3, then 4-7, the first row in the top byte and the leftmost pixel

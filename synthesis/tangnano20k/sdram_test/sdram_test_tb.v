@@ -1,4 +1,4 @@
-// sdram_test_tb.v - sdram_test_core.v with the SDRAM model (../../../system/sdram_model.v), N_WORDS
+// sdram_test_tb.v - sdram_test_core.v with the SDRAM model (../../../system/hardware/sdram_model.v), N_WORDS
 // words and a fast UART; prints what the UART sends, and the model's error count, after +passes reports
 `timescale 1ns / 1ps
 module sdram_test_tb;

@@ -2,7 +2,7 @@
 
 BCPL programs for the OPC7HP system (`../system`). For now they are compiled to SIAL and translated
 by `../opc/bcpl/sial2opc.py`, with the OPC7 syslib (`../opc/bcpl/opc7_syslib.s`) and this system's
-platform part of it (`../system/opc7sys_plat.s`: the UART, and `sys(Sys_cputime)` and `sys(Sys_delay, ms)`
+platform part of it (`../system/firmware/opc7sys_plat.s`: the UART, and `sys(Sys_cputime)` and `sys(Sys_delay, ms)`
 on the ROM's 1 kHz tick); `../system/sysrun.sh <prog>` builds `<prog>.sial` from here and runs it
 in simulation. Assembler programs (`<prog>.s`) run the same way: `frametest` (the display's frame and
 control register from the CPU) and `vidpat` (a test pattern that stays on the screen), both with

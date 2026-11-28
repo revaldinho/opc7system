@@ -10,7 +10,7 @@ documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the sc
 - **The jump block: 0x0800-0x09FF in the ROM**, room for 16 packs of 32 one-word slots, 8 of them
   used below. A pack's calls are numbered from its base; new calls go at the end of their pack, so
   a slot never moves.
-- **The routines: 0x0A00 up** (`system/opc7sys_rom.s`, then `system/opc7sys_screen.s`).
+- **The routines: 0x0A00 up** (`system/firmware/opc7sys_rom.s`, then `system/firmware/opc7sys_screen.s`).
 - **Each slot jumps through a vector in RAM:** `lld pc, JV+k`, one word. `jb_init` fills the
   vectors from a table in the ROM (`jb_defaults`) at reset and at the loader's `g`, so a program
   never inherits another's redirection. A program redirects a call by storing a new address in
@@ -19,8 +19,8 @@ documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the sc
   It costs one load per call (about 2 cycles from the data cache), against `lmov pc` direct.
 - **Only defined calls have vectors:** k numbers the calls in the order of the table, so the
   vector table grows with the calls, not with the 256 slots.
-- **One table makes it all:** `system/mkjump.py` writes the slots (`opc7sys_jump.s`), their
-  addresses for assembler (`opc7sys_slots.s`, assembled with the ROM and every program) and for
+- **One table makes it all:** `system/mkjump.py` writes the slots (`firmware/opc7sys_jump.s`), their
+  addresses for assembler (`firmware/opc7sys_slots.s`, assembled with the ROM and every program) and for
   BCPL (`software/opc7sys_slots.h`), so they can't disagree.
 
 ## The system space (0xFFF00-0xFFFFF)
@@ -37,7 +37,7 @@ documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the sc
 | 0xFFF40-0xFFF7F | the vectors (64: 40 calls now) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
 
-They are all in `system/opc7sys_defs.s`, with the I/O ports. If the space fills, it grows down to
+They are all in `system/firmware/opc7sys_defs.s`, with the I/O ports. If the space fills, it grows down to
 0xFFE00 and the program stack starts at 0xFFDFF.
 
 ## How a call is made
@@ -49,7 +49,7 @@ They are all in `system/opc7sys_defs.s`, with the I/O ports. If the space fills,
   refusal), so that BCPL, which can't see C, needn't.
 - A call may change r1-r7 and the flags; it keeps r8-r12 and r14 (the stack, which it may use),
   and returns with `mov pc, r13`. The SIO and CON calls, KL TIME PLEASE and KL CYCLES change only r1,
-  r2 and the flags, so that the syslib's platform file (`system/opc7sys_plat.s`) can be plain
+  r2 and the flags, so that the syslib's platform file (`system/firmware/opc7sys_plat.s`) can be plain
   jumps to CON WRCH, CON RDCH and KL TIME PLEASE.
 - Calls don't enable or disable interrupts, except those of the KL pack that say so.
 - From BCPL (`software/devices.b`, `opc7sys.h`): a call with one argument or none is

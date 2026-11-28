@@ -8,7 +8,7 @@
 //   checked: frame pixels (while the CPU leaves the frame alone), border, and black blanking.
 // Six frames are checked: a random picture; after random writes, two with other colours and the cursor on
 // (blinking every frame, so one with it and one without), two with the cursor at col 64; and display off.
-// Run: iverilog -o build/video_sim video_tb.v opc7_video.v && vvp -n build/video_sim [+seed=S]
+// Run (in system/): iverilog -o build/video_sim hardware/video_tb.v hardware/opc7_video.v && vvp -n build/video_sim [+seed=S]
 // +ppm writes the first frame to video.ppm.
 `timescale 1ns / 1ps
 module video_tb;

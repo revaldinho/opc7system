@@ -28,7 +28,7 @@ submodule).
 | Directory | Contents |
 |---|---|
 | `cpu/` | `opc7hpcpu.v`, the pipelined CPU; `opc7hcpu.v`, the reference Harvard OPC7 that runs one instruction at a time; the testbench and the checks (`make` there: traces against the emulator, STORE/OUT against opc7cpu.v, directed hazard tests, random interrupts, random memory waits) |
-| `system/` | the FPGA system: CPU, boot ROM with the UART boot loader, instruction and data caches (`opc7_cache.v`, with the write buffer and arbiter in `opc7_memsys.v`; random test `cache_tb.v`) in front of the SDRAM (`sdram_ctrl.v`, simulated with `sdram_model.v`), or block RAM, UART, GPIO, and a 512 x 256 monochrome VGA display (`opc7_video.v`, test `video_tb.v`) (`opc7hsys.v`); `sysrun.sh` builds a BCPL program for it and runs it in simulation; `sysload.py` sends one to the board and `sysboard.sh` runs a set there |
+| `system/` | the FPGA system (`hardware/`: the Verilog; `firmware/`: the boot ROM's assembler; the scripts at the top): CPU, boot ROM with the UART boot loader, instruction and data caches (`opc7_cache.v`, with the write buffer and arbiter in `opc7_memsys.v`; random test `cache_tb.v`) in front of the SDRAM (`sdram_ctrl.v`, simulated with `sdram_model.v`), or block RAM, UART, GPIO, and a 512 x 256 monochrome VGA display (`opc7_video.v`, test `video_tb.v`) (`opc7hsys.v`); `sysrun.sh` builds a BCPL program for it and runs it in simulation; `sysload.py` sends one to the board and `sysboard.sh` runs a set there |
 | `software/` | BCPL and assembler software for the system |
 | `synthesis/` | resource and Fmax figures for each board (`tangnano20k/`, `ulx3s/`) and the system bitstream build |
 | `doc/` | the system summary page |

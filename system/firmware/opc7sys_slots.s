@@ -1,4 +1,4 @@
-        # opc7sys_slots.s - made by mkjump.py from its table: do not edit (see ../doc/jumpblock.md)
+        # opc7sys_slots.s - made by ../mkjump.py from its table: do not edit (see ../../doc/jumpblock.md)
         # The jump block's slots: ljsr r13, <slot> calls the routine through its vector.
         EQU     KL_VERSION,        0x0800
         EQU     KL_TIME_PLEASE,    0x0801

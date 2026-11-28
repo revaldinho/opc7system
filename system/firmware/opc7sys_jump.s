@@ -1,4 +1,4 @@
-        # opc7sys_jump.s - made by mkjump.py from its table: do not edit (see ../doc/jumpblock.md)
+        # opc7sys_jump.s - made by ../mkjump.py from its table: do not edit (see ../../doc/jumpblock.md)
         # Each slot jumps through its vector (JV + k, in the system space); KL SET VECTOR changes one.
 
         # the vectors at reset (jb_init copies them), where the ROM's routines end (no ORG)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # build.sh - the SDRAM bring-up test's bitstream for the Tang Nano 20K: build/tn20k_sdram_test.fs here.
 # Load it with openFPGALoader -b tangnano20k build/tn20k_sdram_test.fs and watch the UART (/dev/ttyUSB1,
-# 115200 baud). Simulation: iverilog sdram_test_tb.v sdram_test_core.v ../../../system/sdram_{ctrl,model}.v
+# 115200 baud). Simulation: iverilog sdram_test_tb.v sdram_test_core.v ../../../system/hardware/sdram_{ctrl,model}.v
 # MHZ (default 54; 81, 94.5, 99, 108), RATIO (1 or 2: the SDRAM at MHZ / RATIO), CAP_T (the capture,
 # in system clock cycles after the READ: default the measured one, sdram_cap below) and SCLK_PH (the SDRAM clock's rising edge,
 # in half system clock cycles after a command is set: default RATIO) choose the build:
@@ -33,7 +33,7 @@ mhz=${MHZ:-54}; ratio=${RATIO:-1}; cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n 
 read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
 w=$d/build; [ "$mhz.$ratio.$cap.$ph" = 54.1.3.1 ] || w=$w/${mhz}m.r$ratio.c$cap.p$ph; [ -n "$BURST" ] && { [ $w = $d/build ] && w=$w/burst || w=$w.burst; }   # (the default here is still 54 MHz, ratio 1)
 mkdir -p $w; cd $w
-yosys -q -l synth.log -p "read_verilog -DGOWIN $d/tn20k_sdram_test.v $d/sdram_test_core.v $d/../tn20k_pll.v $sys/sdram_ctrl.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set SCLK_PH $ph -set BURST ${BURST:-0} -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv tn20k_sdram_test; synth_gowin -family gw2a -nowidelut -top tn20k_sdram_test -json test.json" > /dev/null || { tail synth.log; exit 1; }
+yosys -q -l synth.log -p "read_verilog -DGOWIN $d/tn20k_sdram_test.v $d/sdram_test_core.v $d/../tn20k_pll.v $sys/hardware/sdram_ctrl.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set SCLK_PH $ph -set BURST ${BURST:-0} -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv tn20k_sdram_test; synth_gowin -family gw2a -nowidelut -top tn20k_sdram_test -json test.json" > /dev/null || { tail synth.log; exit 1; }
 nextpnr-himbaechel --json test.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=$d/tn20k_sdram_test.cst \
   --freq $mhz --write pnr.json > pnr.log 2>&1 || { tail pnr.log; exit 1; }
 grep -E 'Info:\s+(LUT4|ALU|DFF|IOB|rPLL)\b' pnr.log | sed 's/Info://'
