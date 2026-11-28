@@ -19,6 +19,7 @@ MANIFEST {
   io_t1period = #x64; io_t1count = #x65; io_t1ctl = #x66; io_t2period = #x68; io_t2count = #x69; io_t2ctl = #x6A
   int_uartrx = 0; int_timer1 = 1; int_timer2 = 2; int_uarttx = 3   // its sources
   sys_ticks = #xFFF01                         // milliseconds since reset (the ROM's 1 kHz tick)
+  plat_opc7sys = #x700                        // sys(Sys_platform) on this system (opc7sys_plat.s)
   io_frame = #x1000; io_frameb = #x4000       // the frame: 4096 words, 16 a line; 16384 bytes, 64 a line
   vid_blank = #x80000000                      // in io_vidctl: vertical blanking
   scr_w = 512; scr_h = 256; txt_w = 64; txt_h = 32

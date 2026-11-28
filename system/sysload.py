@@ -28,6 +28,8 @@ Options:
   --no-reset      no break: the loader must already be at its prompt
   --stdin F       send F's bytes to the program once it is running (a few ms apart)
   --expect F      compare the output with F (CR dropped from both): PASS or FAIL, exit status 0 or 1
+  --vary F        with --expect: in the lines matching one of F's patterns, numbers aren't compared
+                  (sysexp.py)
   --out F         also write the output to F
   --idle S        seconds of quiet that end the run (default 3)
   --timeout S     longest run (default 600)
@@ -36,6 +38,7 @@ Options:
                   as sysrun.sh does to test the loader in simulation; the expected sum goes to stderr
 '''
 import sys, time
+import sysexp
 
 PROMPT = b'> '
 WORDS_PER_RECORD = 32
@@ -76,7 +79,7 @@ def main():
     args = sys.argv[1:]
     if not args or args[0].startswith('-'):
         sys.exit(__doc__)
-    opt = {'--port': '/dev/ttyUSB1', '--baud': '115200', '--ram-aw': '20', '--stdin': None, '--expect': None, '--out': None,
+    opt = {'--port': '/dev/ttyUSB1', '--baud': '115200', '--ram-aw': '20', '--stdin': None, '--expect': None, '--vary': None, '--out': None,
            '--idle': '3', '--timeout': '600'}
     flags = set()
     hexf, rest = args[0], args[1:]
@@ -200,7 +203,7 @@ def main():
         open(opt['--out'], 'wb').write(out)
     if opt['--expect']:
         exp = open(opt['--expect'], 'rb').read().replace(b'\r', b'')
-        if bytes(out) == exp:
+        if sysexp.same(bytes(out), exp, opt['--vary']):
             print('PASS %s: output identical to %s' % (hexf, opt['--expect']))
         else:
             print('FAIL %s: output differs from %s (%d bytes against %d)' % (hexf, opt['--expect'], len(out), len(exp)))

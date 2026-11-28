@@ -2,7 +2,8 @@
 // (26/11/2026). The loader starts the tick at reset: timer 1, source 1, counting sys_ticks. Here the
 // tick's rate is checked against the cycle counter, timer 2 is run one-shot by polling (masked), and
 // then periodic with its interrupt let through: the ROM has no handler for it, so it must mask it off.
-// Prints to the UART.
+// Then the syslib's calls on the tick (opc7sys_plat.s): sys(Sys_cputime), sys(Sys_delay, ms) and
+// sys(Sys_platform). Prints to the UART.
 GET "libhdr"
 GET "opc7sys"
 GLOBAL { bad: ug2 }
@@ -75,6 +76,19 @@ LET start() = VALOF
   waitfor(t2pending, 2 * period)              // just a wait: the tick still counts
   check("tick after", !sys_ticks ~= n0, TRUE)
   writes("unhandled ok*n")
+
+  // the syslib: cputime is the tick's count; a delay of 3 ms takes 3 ticks' cycles, within one tick
+  n0 := sys(Sys_cputime)
+  d := !sys_ticks - n0
+  UNLESS 0 <= d <= 1 DO writef("FAIL cputime %n, ticks %n*n", n0, !sys_ticks)
+  t0 := inw(io_cycles)
+  sys(Sys_delay, 3)
+  t1 := inw(io_cycles)
+  d := t1 - t0 - 3 * period
+  IF d < 0 DO d := -d
+  UNLESS d <= period + 500 DO writef("FAIL delay 3 took %n cycles, expected %n*n", t1 - t0, 3 * period)
+  check("platform", sys(Sys_platform), plat_opc7sys)
+  writes("syslib ok*n")
 
   TEST bad = 0 THEN writes("PASS*n") ELSE writef("%n failed*n", bad)
   RESULTIS 0

@@ -1,0 +1,2 @@
+# tstmuldiv's timings (sys(Sys_cputime)), which depend on the clock
+^time taken t[0-9] = 

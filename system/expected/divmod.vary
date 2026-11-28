@@ -1,0 +1,2 @@
+# divmod's timings (sys(Sys_cputime)), which depend on the clock
+^Method [0-9] - .* s$
