@@ -77,7 +77,7 @@ AND showtimestr( interval_ms ) = VALOF {
     // OPC7 timer actually accurate to 1ms so show three decimal places
     LET intp, fracp =  ?, ?
     intp := interval_ms / 1000
-    fracp:= (interval_ms MOD 1000)/10
+    fracp:= (interval_ms MOD 1000)
     writef("Runtime: %I4.%Z3 s", intp, fracp)
 }
 
