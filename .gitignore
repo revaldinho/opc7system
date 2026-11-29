@@ -6,3 +6,5 @@ __pycache__/
 # generated from tests/*.s by the cpu Makefile
 cpu/tests/*.hex
 cpu/tests/*.lst
+# made from software/*.b by software/Makefile (cintsys bcpl2sial; sysrun.sh runs it)
+software/*.sial

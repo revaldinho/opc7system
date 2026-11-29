@@ -1,8 +1,9 @@
 #!/bin/bash
 # sysrun.sh prog [ram_aw] - build a BCPL program (or an assembler one, ../software/<prog>.s) for the OPC7
 # system and run it on sys_tb.v. VIDEO=1 includes the display (VMODE=0: its 800 x 600 mode).
-# prog is a name in ../software, opc7/claude-tests or opc7/bcpltests, searched in that order (its
-# .sial, with that directory's bcpllib.sial, or the claude-tests one if it has none). The
+# prog is a name in ../software, opc7/claude-tests or opc7/bcpltests, ../software first (its
+# .sial, with that directory's bcpllib.sial, or the claude-tests one if it has none). ../software's
+# .sial files are made from their .b by its Makefile (cintsys), here, when they are out of date. The
 # program is assembled with opc7sys_defs.s and opc7sys_slots.s (the system's ports and the jump block's
 # calls) in place of opc7_rom.s, and its syslib is opc7_syslib.s with this system's platform part,
 # opc7sys_plat.s (not the Tube's). The boot ROM is the boot loader with the firmware (opc7sys_loader.s,
@@ -23,13 +24,19 @@
 p=$1; aw=${2:-20}
 [ "$SIM" = verilator ] && SIM=     # the default
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
-for s in $d/../software $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
-[ -e $d/../software/$p.s ] && src=$d/../software        # an assembler program
-[ -n "$src" ] || { echo "no $p.sial in software, claude-tests or bcpltests"; exit 2; }
+sw=$(cd $d/../software && pwd)
+for s in $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
+[ -e $sw/$p.b ] && src=$sw                              # ../software's BCPL: its .sial is made here
+[ -e $sw/$p.s ] && src=$sw                              # an assembler program
+[ -n "$src" ] || { echo "no $p.b or $p.s in software, nor $p.sial in claude-tests or bcpltests"; exit 2; }
 mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial"   # ../software's streams
+if [ $src = $sw ] && [ -e $sw/$p.b ]; then             # ../software's .sial files aren't kept in git: make them
+  ( flock 9; make -s -C $sw $p.sial ${mods:+streams.sial devices.sial} > $d/build/make.log 2>&1 ) 9> $d/build/make.lock \
+    || { cat $d/build/make.log; exit 1; }
+fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
 w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
-if [ -e $src/$p.s ] && [ $src = $d/../software ]; then cp $src/$p.s $p.tmp.s; else
+if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s; else
   python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
@@ -52,7 +59,7 @@ fi
 par="${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ}"
 hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/../cpu/opc7hpcpu.v"
 if [ "$SIM" != icarus ]; then
-  vd=$d/build/vl/$( (echo $par; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl
+  vd=$d/build/vl/$( (echo $par $hdl; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl
   ( flock 9
     [ -x $vd/Vsys ] || verilator --binary --timing -O3 -Wno-fatal -Wno-lint -Wno-style --top-module sys_tb \
       $(for x in $par; do echo -G$x; done) -Mdir $vd -o Vsys $hdl > $vd.log 2>&1 || { tail $vd.log; exit 1; }

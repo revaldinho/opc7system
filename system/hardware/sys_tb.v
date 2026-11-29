@@ -10,7 +10,8 @@
 // which resets the system into the boot loader; then uart.in is sent again from its start.
 // With SDRAM 1 (iverilog -P sys_tb.SDRAM=1) the RAM is the SDRAM, through sdram_ctrl.v, with the model
 // sdram_model.v (its clock delayed 4 ns, as on the Tang Nano 20K), loaded from ram.hex at the start;
-// VIDEO 1 (and VMODE) adds the display; its picture is not checked here (video_tb.v does that).
+// VIDEO 1 (and VMODE) adds the display; its picture is not checked here (video_tb.v does that), but
+// +frame writes the frame at the end to frame.hex.
 // with RATIO 2 (-P sys_tb.RATIO=2) the SDRAM runs at half the system clock (CLK_KHZ: by default
 // 54000 x RATIO), capturing read data CAP_T system cycles after a READ (as the board build does).
 // Everything here (rst_n, rx, the TX decoder, the cycle count and the end) works on the clock's falling
@@ -100,6 +101,19 @@ module sys_tb;
     halt_cycle = -1;
     brk_now = 1'b0;
   end
+  // +frame: the display's frame at the end, to frame.hex (4096 words, 16 a line, bit 31 the leftmost
+  // pixel; ../frame2png.py makes a picture of it). Only with VIDEO: without it the frame isn't there.
+  event dump_frame;
+  generate if (VIDEO) begin : frame
+    integer f, k;
+    always @(dump_frame) begin
+      f = $fopen("frame.hex", "w");
+      for (k = 0; k < 4096; k = k + 1)
+        $fwrite(f, "%h%h%h%h\n", sys.video.vid.fr[3].ram[k], sys.video.vid.fr[2].ram[k], sys.video.vid.fr[1].ram[k],
+                sys.video.vid.fr[0].ram[k]);
+      $fclose(f);
+    end
+  end endgenerate
   // the end
   always @(negedge clk) begin
     cycles = cycles + 1;
@@ -110,6 +124,7 @@ module sys_tb;
     end
     else if ((halted && sys.uart.tx_empty && sys.uart.tx_bits == 0 && cycles > halt_cycle + 30 * DIV) || cycles >= maxcycles) begin
       $fclose(out_f);
+      if (VIDEO && $test$plusargs("frame")) begin -> dump_frame; #1; end
       $display("");
       $display("sys_tb: %0s at cycle %0d, %0d characters sent, PC 0x%05x", halted ? "halted" : "stopped (maxcycles)", halt_cycle, nchars, sys.cpu.PC_q);
       $finish;
