@@ -20,5 +20,11 @@ BCPL programs with `GET "opc7sys"` (`opc7sys.h`) are linked with two modules by 
 (a letter on the UART before each test; its input is the number of repetitions); all need `VIDEO=1`.
 `jbtest` tests the jump block's calls (with or without the display) and `jbint` (assembler) a program's own interrupt
 handler. `inttest` tests the interrupt controller, the timers and the ROM's 1 kHz tick (`sys_ticks`, milliseconds), with or without
-the display; `TICK_KHZ=500 ../system/sysrun.sh` runs a program with a tick every 500 cycles. The
-`.sial` files are made by `cintsys -c bcpl2sial <prog>.b to <prog>.sial` in this directory.
+the display; `TICK_KHZ=500 ../system/sysrun.sh` runs a program with a tick every 500 cycles. `sphere7` draws
+the BBC Sphere demo with `drawline` and prints its time (`SIMARGS=+maxcycles=2000000000`: it runs 15M cycles).
+
+The `.sial` files aren't kept in git: they are made from the `.b` files by the `Makefile` here (`cintsys -c
+bcpl2sial`), which `../system/sysrun.sh` runs for a program and the streams modules it needs, when they are out
+of date (a program's `.b`, or `opc7sys.h` or `opc7sys_slots.h`, newer). `make all` makes them all; `make clean`
+removes them. A display program's frame can be seen as a picture: `VIDEO=1 SIMARGS=+frame ../system/sysrun.sh
+<prog>` writes it to `frame.hex` in the program's work directory, and `../system/frame2png.py` makes a PNG of it.
