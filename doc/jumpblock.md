@@ -29,7 +29,7 @@ documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the sc
 |---|---|
 | 0xFFF00 | CON_ON: the loader's own output to the screen too |
 | 0xFFF01 | TICKS: milliseconds since reset (the 1 kHz tick) |
-| 0xFFF02 | SCR_FLAG: 1 if there is a display (found at reset) |
+| 0xFFF02 | SCR_FLAG: 1 if there is a display (found at reset and at each g) |
 | 0xFFF03 | CON_OUT: CON WRCH's outputs (bit 0 the UART, bit 1 the screen) |
 | 0xFFF04-05 | JB_R2, JB_R3: the last BCPL call's r2 and r3 |
 | 0xFFF08-0F | INT_H: a program's handler for each interrupt source (0: none) |
@@ -111,7 +111,7 @@ without a handler is masked off.
 
 | n | Name | In | Out | Notes |
 |---|---|---|---|---|
-| 0 | SCR PRESENT | | r1 1 if there is a display; C the same | found at reset (the control register reads 0 without one) |
+| 0 | SCR PRESENT | | r1 1 if there is a display; C the same | found at reset and at each g (the control register reads 0 without one) |
 | 1 | SCR ON | | | |
 | 2 | SCR OFF | | | |
 | 3 | SCR WAIT FLYBACK | | | the CPC's MC WAIT FLYBACK: until vertical blanking starts (at once without a display) |
@@ -156,7 +156,10 @@ joins them. BCPL's wrch and rdch use these (the syslib's platform file).
 | 2 | CON READ CHAR | | r1 char, C set; none: r1 -1, C clear | the UART now; the keyboard too, to come |
 | 3 | CON SET OUTPUT | r1 bits: 1 UART, 2 screen | r1 the old ones | the UART alone at reset and at each g |
 
-The loader keeps its own output to the screen (CON_ON), apart from CON_OUT.
+The loader keeps its own output to the screen (CON_ON), apart from CON_OUT, and calls the screen's
+routine directly rather than through TXT OUTPUT's slot: the loader must work whatever RAM holds, the
+vectors included (30/11/2026). jb_init sets everything in the system space a program relies on at
+reset and at each g.
 
 ### 0x08E0 IO: I/O for BCPL (pack 7, our own)
 

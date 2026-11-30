@@ -1,19 +1,21 @@
 #!/bin/bash
 # sysboard.sh [prog...] - run programs on the board through the boot loader (sysload.py), one at a
 # time, and check each one's output as sysrun.sh does (expected/<prog>.expected, <prog>.expected or
-# <prog>.emu.stdout, with expected/<prog>.vary), and with its .stdin sent to it. The images are the ones sysrun.sh (or sysall.sh)
-# built in build/<prog>/; with no arguments, every one there. A program whose image doesn't fit the
+# <prog>.emu.stdout, with expected/<prog>.vary), and with its .stdin sent to it. The images, build/<prog>/<prog>.hex,
+# are brought up to date first by the Makefile here (make images: sysrun.sh IMAGE=1 for any older than its
+# sources); with no arguments, every program the Makefile knows (make list). A program whose image doesn't fit the
 # board's RAM is skipped. PORT (default /dev/ttyUSB1), RAM_AW (default 20, the Tang Nano 20K's SDRAM
 # system; 14 for its block RAM one) and IDLE (seconds of quiet that end a run, default 30: from the
 # uncached SDRAM, heapqsort's sorts run silently for longer than 15 s) are passed on. The board must
 # have the loader bitstream (../synthesis/tangnano20k/build_sys.sh loader). Results: build/board.txt.
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd); cd $d
 progs="$*"
-[ -n "$progs" ] || progs=$(for f in build/*/*.hex; do p=$(basename $(dirname $f)); [ "$f" = "build/$p/$p.hex" ] && echo $p; done)
+[ -n "$progs" ] || progs=$(make -s -C $d list)
+make -s -C $d $(for p in $progs; do echo build/$p/$p.hex; done) || exit 1      # the images up to date
 : > build/board.txt
 for p in $progs; do
-  src=; for s in $d/../software $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
-  [ -e $d/../software/$p.s ] && src=$d/../software        # an assembler program
+  src=; for s in $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
+  [ -e $d/../software/$p.b ] || [ -e $d/../software/$p.s ] && src=$(cd $d/../software && pwd)   # as sysrun.sh
   exp=$d/expected/$p.expected; [ -e $exp ] || exp=$src/$p.expected; [ -e $exp ] || exp=$src/$p.emu.stdout
   vary=; [ -e $d/expected/$p.vary ] && vary="--vary $d/expected/$p.vary"
   [ -n "$src" ] && [ -e $exp ] && [ -e build/$p/$p.hex ] || { echo "SKIP $p: no image or expected output" | tee -a build/board.txt; continue; }

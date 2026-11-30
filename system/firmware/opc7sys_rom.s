@@ -180,17 +180,13 @@ con_set_output:                        # r1 the outputs (bit 0 the UART, bit 1 t
         mov     pc, r13
 
         # ---------------------------------------------------------------- reset and g
-        # sys_init (link r13), called by the loader at reset: the jump block (jb_init), whether there is a
-        # display, then the 1 kHz tick (timer 1, source 1) and interrupts on. Uses r1-r3.
+        # sys_init (link r13), called by the loader at reset: the jump block (jb_init), then the 1 kHz tick
+        # (timer 1, source 1) and interrupts on. Uses r1-r3.
 sys_init:
         lsto    r0, TICKS
         PUSH    (r13)
         jsr     r13, r0, jb_init
         POP     (r13)
-        in      r1, r0, VID_CTL        # 0 without a display (0x0071 at reset with one)
-        and     r1, r0, 0x7FFF
-        nz.mov  r1, r0, 1
-        lsto    r1, SCR_FLAG
         in      r1, r0, TIM_CLOCK      # kHz: the cycles in 1 ms
         out     r1, r0, TIM1_PERIOD
         mov     r1, r0, 1              # run, periodic
@@ -199,8 +195,14 @@ sys_init:
         mov     pc, r13
 
         # jb_init (link r13), at reset and at the loader's g: every vector to its routine, CON WRCH to the
-        # UART alone, no programs' interrupt handlers (only the tick enabled). Uses r1-r3.
+        # UART alone, no programs' interrupt handlers (only the tick enabled), and whether there is a
+        # display (SCR_FLAG): all of the system space a program relies on, so that it is right however
+        # RAM was left (30/11/2026: a z of all RAM had cleared SCR_FLAG). Uses r1-r3.
 jb_init:
+        in      r1, r0, VID_CTL        # 0 without a display (0x0071 at reset with one, and the loader's
+        and     r1, r0, 0x7FFF         # 0x0073 at g)
+        nz.mov  r1, r0, 1
+        lsto    r1, SCR_FLAG
         lmov    r2, JV
         mov     r1, r0
 ji_v:   ld      r3, r1, jb_defaults

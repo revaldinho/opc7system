@@ -6,7 +6,7 @@
 # The environment goes to sysrun.sh (SDRAM, UNCACHED, RATIO, MHZ, CAP_T, SIM, ...): each mode has its own
 # result files, build/all<mode>.txt and build/<prog><mode>.run.
 d=$(cd "$(dirname "$0")" && pwd); cd $d; mkdir -p build
-m=${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${TICK_KHZ:+.t$TICK_KHZ}${SIM:+.$SIM}
+m=${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SIM:+.$SIM}
 [ "$SIM" = verilator ] && m=${m%.verilator}   # the default
 SKIP=" bcpllib sial-check flt jge0m_mlab_nop heapqsort heapsort nqsort pesort "
 T=$(for f in ../opc/opc7/claude-tests/*.sial ../opc/opc7/bcpltests/*.sial; do b=$(basename $f .sial); [[ "$SKIP" == *" $b "* ]] || echo $b; done | sort -u)

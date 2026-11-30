@@ -43,7 +43,7 @@ loader:
         z.mov   pc, r0, no_screen
         mov     r1, r0, 0x0073         # the display on, the cursor too, white on black
         out     r1, r0, VID_CTL
-        ljsr    r13, TXT_CLEAR         # clear it
+        ljsr    r13, txt_clear         # clear it (directly: see putc)
 no_screen:
         mov     r3, r0, s_banner
         jsr     r11, r0, puts
@@ -262,7 +262,9 @@ con_on:
         lsto    r2, CON_ON
         mov     pc, r13
 
-        # putc (link r13): send r1, and show it on the screen if CON_ON; uses r2
+        # putc (link r13): send r1, and show it on the screen if CON_ON; uses r2. The screen routine is
+        # called by its label, not its jump block slot: the slot goes through a vector in RAM, which a
+        # program or a z command can overwrite (30/11/2026), and the loader must work whatever RAM holds
 putc:
         in      r2, r0, UART_ST
         and     r2, r0, 0x01
@@ -278,7 +280,7 @@ putc:
         PUSH    (r5)
         PUSH    (r6)
         PUSH    (r7)
-        ljsr    r13, TXT_OUTPUT
+        ljsr    r13, txt_output        # directly, not through TXT OUTPUT's vector: RAM can't break the loader
         POP     (r7)
         POP     (r6)
         POP     (r5)

@@ -20,7 +20,7 @@
 # SDRAM (sdram_ctrl.v, with the model sdram_model.v), in build/<prog>.sdram/; with RATIO=2 too, the CPU
 # runs at twice the SDRAM's clock (with UNCACHED=1 too, no caches: build/<prog>.sdram.nc...); (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
-# SIM=icarus simulates with Icarus instead of Verilator (see below).
+# SIM=icarus simulates with Icarus instead of Verilator (see below). IMAGE=1 builds the image and stops.
 p=$1; aw=${2:-20}
 [ "$SIM" = verilator ] && SIM=     # the default
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
@@ -44,6 +44,7 @@ python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst;
 cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_jump.s $d/firmware/opc7sys_font.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
+[ -n "$IMAGE" ] && exit 0                  # IMAGE=1: the image only (the Makefile's images, for the board)
 if [ -n "$LOAD" ]; then
   python3 $d/sysload.py $p.hex --text --ram-aw $aw > uart.in 2> load.sum || exit 1
   printf '@01000\n00000000\n' > ram.hex                  # nothing loaded yet
