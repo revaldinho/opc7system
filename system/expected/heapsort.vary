@@ -1,0 +1,2 @@
+# heapsort's timings (sys(Sys_cputime)), which depend on the clock
+^Sorting complete in [0-9]+ msecs$

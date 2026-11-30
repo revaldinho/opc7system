@@ -11,8 +11,10 @@ from 0x01000 up are sent; the ROM part is the loader's. The steps:
      The Tang Nano 20K's USB bridge (a BL616) doesn't pass on a real break, so the break is made by
      sending a zero byte at 9600 baud: the line is low for about 0.94 ms, over 100 bit times at
      115200, then the port goes back to its speed and a CR brings up a fresh prompt
-  2. z: zero the RAM from 0x01000 to its end (--ram-aw), as the emulator's memory starts at zero:
-     the image leaves out blocks of zeros, and programs may read memory they never set
+  2. z: zero the RAM from 0x01000 to below its top 256 words (--ram-aw), as the emulator's memory
+     starts at zero: the image leaves out blocks of zeros, and programs may read memory they never
+     set. The top 256 words are the system space (the jump block's vectors, the loader's stack): not
+     zeroed, since the loader's screen output goes through the vectors
   3. the image as records, each checked by the loader (sent again once if it fails)
   4. c: the sum of the range, compared with the image's
   5. g: run, then show the program's output (CR dropped) until it has been quiet for --idle
@@ -61,7 +63,9 @@ def commands(words, ram_aw):
     if not words:
         sys.exit('sysload.py: no words from 0x01000 up in the image')
     lo, hi = 0x1000, max(words) + 1
-    lines = ['z %05x %x' % (lo, (1 << ram_aw) - lo)]      # all the RAM above the ROM
+    # all the RAM above the ROM but its top 256 words, the system space (0xFFF00 up, where a smaller RAM
+    # repeats): the jump block's vectors, through which the loader writes to the screen, are there
+    lines = ['z %05x %x' % (lo, (1 << ram_aw) - 0x100 - lo)]
     adrs = sorted(words)
     i = 0
     while i < len(adrs):                           # records of up to 32 consecutive non-zero words
