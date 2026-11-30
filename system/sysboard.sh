@@ -19,6 +19,7 @@ for p in $progs; do
   exp=$d/expected/$p.expected; [ -e $exp ] || exp=$src/$p.expected; [ -e $exp ] || exp=$src/$p.emu.stdout
   vary=; [ -e $d/expected/$p.vary ] && vary="--vary $d/expected/$p.vary"
   [ -n "$src" ] && [ -e $exp ] && [ -e build/$p/$p.hex ] || { echo "SKIP $p: no image or expected output" | tee -a build/board.txt; continue; }
+  [ -e $src/$p.ps2 ] && { echo "SKIP $p: its input is typed on the PS/2 keyboard ($p.ps2 in simulation)" | tee -a build/board.txt; continue; }
   st=; [ -e $src/$p.stdin ] && st="--stdin $src/$p.stdin"
   r=$(python3 $d/sysload.py build/$p/$p.hex --port ${PORT:-/dev/ttyUSB1} --ram-aw ${RAM_AW:-20} --idle ${IDLE:-30} \
       --expect $exp $vary --out build/$p/board.out $st 2>&1)

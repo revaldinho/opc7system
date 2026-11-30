@@ -13,7 +13,7 @@
         nz.mov  pc, r0, fail
         mov     r9, r0, 3
         in      r1, r0, INT_MASK
-        cmp     r1, r0, 6                       # the tick and source 2
+        cmp     r1, r0, 0x16                    # the tick, the keyboard and source 2
         nz.mov  pc, r0, fail
         mov     r1, r0, 2000
         out     r1, r0, TIM2_PERIOD
@@ -43,7 +43,7 @@ got:    out     r0, r0, TIM2_CTL                # timer 2 stopped
         nz.mov  pc, r0, fail
         mov     r9, r0, 7
         in      r1, r0, INT_MASK
-        cmp     r1, r0, 2
+        cmp     r1, r0, 0x12                    # the tick and the keyboard
         nz.mov  pc, r0, fail
         mov     r9, r0, 8
         mov     r1, r0, 1

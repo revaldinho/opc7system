@@ -22,7 +22,7 @@ AND waitfor(f, n) = VALOF
 }
 
 AND t2pending() = inw(io_intpend) & (1 << int_timer2)
-AND remasked() = inw(io_intmask) = (1 << int_timer1)
+AND remasked() = inw(io_intmask) = ((1 << int_timer1) | (1 << int_ps2))   // (= binds tighter than |)
 
 LET start() = VALOF
 { LET khz, period, t0, t1, n0, n, d = 0, 0, 0, 0, 0, 0, 0
@@ -34,7 +34,7 @@ LET start() = VALOF
   writes("timer present*n")
 
   // the tick: five of them, timed by the cycle counter, within 5% and the polling's own time
-  check("mask at start", inw(io_intmask), 1 << int_timer1)
+  check("mask at start", inw(io_intmask), (1 << int_timer1) | (1 << int_ps2))
   check("timer 1 control", inw(io_t1ctl), 1)
   check("timer 1 period", inw(io_t1period), period)
   n0, t0 := !sys_ticks, inw(io_cycles)
@@ -66,9 +66,9 @@ LET start() = VALOF
   // timer 2 periodic, its interrupt let through: the handler masks it off and leaves the tick
   outw(io_t2period, 2000)
   outw(io_t2ctl, 1)
-  outw(io_intmask, (1 << int_timer1) | (1 << int_timer2))
+  outw(io_intmask, (1 << int_timer1) | (1 << int_timer2) | (1 << int_ps2))
   waitfor(remasked, 10000)
-  check("unhandled source masked", inw(io_intmask), 1 << int_timer1)
+  check("unhandled source masked", inw(io_intmask), (1 << int_timer1) | (1 << int_ps2))
   outw(io_t2ctl, 0)
   inw(io_cycles)                              // a moment for an event already on its way
   outw(io_intpend, 1 << int_timer2)

@@ -11,7 +11,7 @@
 // With SDRAM 1 (iverilog -P sys_tb.SDRAM=1) the RAM is the SDRAM, through sdram_ctrl.v, with the model
 // sdram_model.v (its clock delayed 4 ns, as on the Tang Nano 20K), loaded from ram.hex at the start;
 // VIDEO 1 (and VMODE) adds the display; its picture is not checked here (video_tb.v does that), but
-// +frame writes the frame at the end to frame.hex.
+// +frame writes the frame at the end to frame.hex. A PS/2 keyboard sends ps2.in's bytes, if there is one.
 // with RATIO 2 (-P sys_tb.RATIO=2) the SDRAM runs at half the system clock (CLK_KHZ: by default
 // 54000 x RATIO), capturing read data CAP_T system cycles after a READ (as the board build does).
 // Everything here (rst_n, rx, the TX decoder, the cycle count and the end) works on the clock's falling
@@ -30,12 +30,15 @@ module sys_tb;
   always @(posedge clk) half <= !half;
   wire pclk = VMODE ? pclk1 : clk, pce = VMODE ? 1'b1 : half;
   wire [31:0] gpio_out, gpio_oe;
+  reg  kclk = 1'b1, kdat = 1'b1;                 // the PS/2 keyboard's lines (below)
+  wire k_clk_oe, k_dat_oe;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
              .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
+    .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
     .sdram_clk(sclk), .sdram_cke(scke), .sdram_cs_n(scs_n), .sdram_ras_n(sras_n), .sdram_cas_n(scas_n),
     .sdram_we_n(swe_n), .sdram_addr(saddr), .sdram_ba(sba), .sdram_dqm(sdqm), .sdram_dq(sdq));
   sdram_model #(.T_CLK(4.0)) sdram(.clk(sclk), .cke(scke), .cs_n(scs_n), .ras_n(sras_n), .cas_n(scas_n), .we_n(swe_n),
@@ -74,7 +77,7 @@ module sys_tb;
     for (t = 0; t < 8; t = t + 1) begin rx <= v[t]; repeat (DIV) @(negedge clk); end
     rx <= 1'b1; repeat (DIV) @(negedge clk);
   end endtask
-  reg brk_now = 1'b0, sending = 1'b0;
+  reg brk_now = 1'b0, sending = 1'b0, in_done = 1'b0;
   integer break_at = -1;
   initial if (in_f != 0) forever begin
     wait (rst_n && !brk_now);
@@ -88,6 +91,7 @@ module sys_tb;
         ch = $fgetc(in_f);
       end
     end
+    if (ch < 0) in_done = 1'b1;
     wait (!rst_n || brk_now);
     wait (rst_n && !brk_now);
   end
@@ -114,6 +118,34 @@ module sys_tb;
       $fclose(f);
     end
   end endgenerate
+  // the PS/2 keyboard: ps2.in's bytes (hex, apart by white space) as a keyboard sends them, once
+  // uart.in has all gone (the loader's g and any input) and PS2_START cycles more: each bit 80 us (half
+  // of it the clock low, the data set just after the clock rises), 200 us between bytes
+  parameter PS2_START = 20000;
+  localparam KQ = CLK_KHZ * 20 / 1000;           // 20 us in cycles
+  integer kf, kb, ki;
+  task kbit(input v); begin
+    kdat <= v; repeat (KQ) @(negedge clk);
+    kclk <= 1'b0; repeat (2 * KQ) @(negedge clk);
+    kclk <= 1'b1; repeat (KQ) @(negedge clk);
+  end endtask
+  initial begin
+    kf = $fopen("ps2.in", "r");
+    if (kf != 0) begin
+      repeat (2) @(negedge clk);                 // after uart.in's $fopen
+      if (in_f == 0) in_done = 1'b1;
+      wait (in_done);
+      repeat (PS2_START) @(negedge clk);
+      while ($fscanf(kf, "%h", kb) == 1) begin
+        kbit(1'b0);
+        for (ki = 0; ki < 8; ki = ki + 1) kbit(kb[ki]);
+        kbit(~^kb[7:0]);
+        kbit(1'b1);
+        repeat (10 * KQ) @(negedge clk);
+      end
+      $fclose(kf);
+    end
+  end
   // the end
   always @(negedge clk) begin
     cycles = cycles + 1;

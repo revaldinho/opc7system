@@ -25,6 +25,8 @@
         EQU     TIM2_PERIOD, 0x68
         EQU     TIM2_COUNT, 0x69
         EQU     TIM2_CTL, 0x6A
+        EQU     PS2_ST, 0x70           # the PS/2 receiver (opc7_ps2.v): bit 0 a byte waiting, 1 a bad frame, 2 a byte lost
+        EQU     PS2_DATA, 0x71         # read: pop a byte
 
         # the system space
         EQU     CON_ON, 0xFFF00        # 1 if the loader's own output goes to the screen too
@@ -34,6 +36,12 @@
         EQU     JB_R2, 0xFFF04         # JB_BCPL's copies of a call's r2 and r3, for BCPL
         EQU     JB_R3, 0xFFF05
         EQU     INT_H, 0xFFF08         # 8 words: a program's handler for each interrupt source (0: none)
+        EQU     KM_BUF, 0xFFF10        # 16 words: the keyboard's characters, a ring (opc7sys_km.s)
+        EQU     KM_HEAD, 0xFFF20       # where km_irq puts the next
+        EQU     KM_TAIL, 0xFFF21       # where KM READ CHAR takes the next (= KM_HEAD: empty)
+        EQU     KM_STATE, 0xFFF22      # the decoder's prefixes
+        EQU     KM_MODS, 0xFFF23       # Shift, Ctrl, Alt (left, right) and Caps Lock (KMOD_ in opc7sys_km.s)
+        EQU     KM_ESC, 0xFFF24        # 1 if Esc was pressed (KM TEST ESCAPE clears it)
         EQU     JV, 0xFFF40            # the jump block's vectors (64)
         EQU     PROG_START, 0x01000
         EQU     SYS_STACK, 0xFFFFF

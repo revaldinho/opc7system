@@ -65,7 +65,7 @@ sv_no:  mov     r1, r0
         CLC     ()
         mov     pc, r13
 
-        # KL SET INTERRUPT: r1 a source (0-7, not 1: the tick's timer), r2 a program's handler for it (0:
+        # KL SET INTERRUPT: r1 a source (0-7, not 1, the tick's timer, nor 4, the keyboard), r2 a program's handler for it (0:
         # none); r1 := the old one, C set (C clear, r1 0, for a source it can't have). A source with a
         # handler is enabled, one without masked off. The handler is called (link r13) with r1 the source
         # and interrupts off; it must clear its event (or read the UART, for its sources) and may change
@@ -74,6 +74,8 @@ kl_set_interrupt:
         cmp     r1, r0, 8
         c.mov   pc, r0, sv_no
         cmp     r1, r0, 1
+        z.mov   pc, r0, sv_no
+        cmp     r1, r0, 4              # the keyboard's (opc7sys_km.s)
         z.mov   pc, r0, sv_no
         getpsr  r7, psr                # interrupts off while the table and the mask change
         putpsr  psr, r0
@@ -91,7 +93,8 @@ kl_set_interrupt:
         SEC     ()
         mov     pc, r13
 
-        # int_mask_of (link r13): r1 := source 1 (the tick) and every source with a handler; uses r2, r3
+        # int_mask_of (link r13): r1 := sources 1 (the tick) and 4 (the keyboard), and every source with a
+        # handler; uses r2, r3
 int_mask_of:
         mov     r1, r0
         mov     r2, r0, 7
@@ -102,7 +105,7 @@ im_l:   add     r1, r1
         nz.or   r1, r0, 1
         sub     r2, r0, 1
         pl.mov  pc, r0, im_l
-        or      r1, r0, 2
+        or      r1, r0, 0x12
         mov     pc, r13
 
         # ---------------------------------------------------------------- SIO: the UART
@@ -171,7 +174,11 @@ cr_l:   ljsr    r13, CON_READ_CHAR
         nc.mov  pc, r0, cr_l
         POP     (r13)
         mov     pc, r13
-con_read_char:                         # r1 a character, C set; none: r1 -1, C clear (the UART; the keyboard to come)
+con_read_char:                         # r1 a character, C set; none: r1 -1, C clear: the keyboard's, else the UART's
+        PUSH    (r13)
+        ljsr    r13, KM_READ_CHAR
+        POP     (r13)                  # (keeps C)
+        c.mov   pc, r13
         lmov    pc, SIO_READ_CHAR
 con_set_output:                        # r1 the outputs (bit 0 the UART, bit 1 the screen); r1 := the old ones
         lld     r2, CON_OUT
@@ -195,7 +202,8 @@ sys_init:
         mov     pc, r13
 
         # jb_init (link r13), at reset and at the loader's g: every vector to its routine, CON WRCH to the
-        # UART alone, no programs' interrupt handlers (only the tick enabled), and whether there is a
+        # UART alone, no programs' interrupt handlers (only the tick and the keyboard enabled), the
+        # keyboard's buffer empty, and whether there is a
         # display (SCR_FLAG): all of the system space a program relies on, so that it is right however
         # RAM was left (30/11/2026: a z of all RAM had cleared SCR_FLAG). Uses r1-r3.
 jb_init:
@@ -213,8 +221,11 @@ ji_v:   ld      r3, r1, jb_defaults
         nz.mov  pc, r0, ji_v
         mov     r1, r0, 1
         lsto    r1, CON_OUT
-        mov     r1, r0, 2              # the tick alone, before the handlers go
+        mov     r1, r0, 0x12           # the tick and the keyboard alone, before the handlers go
         out     r1, r0, INT_MASK
+        PUSH    (r13)
+        jsr     r13, r0, km_init       # the keyboard's buffer and decoder empty (opc7sys_km.s)
+        POP     (r13)
         lmov    r2, INT_H
         mov     r1, r0, 8
 ji_h:   sto     r0, r2
@@ -225,7 +236,8 @@ ji_h:   sto     r0, r2
 
         # ---------------------------------------------------------------- interrupts
         # The interrupt controller (I/O 0x50) is on the CPU's int_b[0], whose vector (0x0002, in
-        # opc7sys_loader.s) comes here. Source 1, timer 1, is the tick, counted in TICKS; a source with
+        # opc7sys_loader.s) comes here. Source 1, timer 1, is the tick, counted in TICKS; source 4 the
+        # keyboard, decoded by km_irq (opc7sys_km.s); a source with
         # a program's handler (KL SET INTERRUPT) goes to it; any other is masked off. Uses r1 (and r2-r4,
         # r13 for a handler), on the stack; the CPU saves the PC and the flags.
 int_handler:
@@ -247,6 +259,11 @@ ih_other:
         PUSH    (r3)
         PUSH    (r4)
         PUSH    (r13)
+        cmp     r1, r0, 4              # the keyboard
+        nz.mov  pc, r0, ih_prog
+        jsr     r13, r0, km_irq        # (r1-r4)
+        mov     pc, r0, ih_back
+ih_prog:
         lmov    r2, INT_H
         add     r2, r1
         ld      r2, r2                 # its handler

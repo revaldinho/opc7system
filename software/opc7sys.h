@@ -19,7 +19,8 @@ MANIFEST {
   io_intpend = #x50; io_intmask = #x51; io_intwhich = #x52   // the interrupt controller
   io_cycles = #x60; io_clock = #x61                           // cycles since reset; the clock in kHz
   io_t1period = #x64; io_t1count = #x65; io_t1ctl = #x66; io_t2period = #x68; io_t2count = #x69; io_t2ctl = #x6A
-  int_uartrx = 0; int_timer1 = 1; int_timer2 = 2; int_uarttx = 3   // its sources
+  int_uartrx = 0; int_timer1 = 1; int_timer2 = 2; int_uarttx = 3; int_ps2 = 4   // its sources
+  io_ps2st = #x70; io_ps2data = #x71          // the PS/2 receiver (the ROM's: read keys by KM or CON)
   sys_ticks = #xFFF01                         // milliseconds since reset (the ROM's 1 kHz tick)
   plat_opc7sys = #x700                        // sys(Sys_platform) on this system (opc7sys_plat.s)
   io_frame = #x1000; io_frameb = #x4000       // the frame: 4096 words, 16 a line; 16384 bytes, 64 a line

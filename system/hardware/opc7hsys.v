@@ -15,9 +15,12 @@
 //   0x30       cache control: write bit 0 to invalidate the instruction cache, bit 1 the data cache;
 //              reads bit 0 set if there is an instruction cache, bit 1 a data cache (0 without)
 //   0x50-0x52  the interrupt controller (opc7_int.v, 26/11/2026): pending, mask, which; on the CPU's
-//              int_b[0] (vector 0x0002). Sources: 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room.
+//              int_b[0] (vector 0x0002). Sources: 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room,
+//              4 the PS/2 receiver.
 //              int_b[1] (vector 0x0004) is unused, held high
 //   0x60-0x6A  the cycle counter, the clock in kHz (TIMER_KHZ) and two timers (opc7_int.v)
+//   0x70-0x71  the PS/2 keyboard receiver (opc7_ps2.v, 30/11/2026): status, data; interrupt source 4
+//              (a byte waiting). ps2_clk and ps2_dat are the lines; the _oe outputs would pull them low
 //   with VIDEO 1 (24/11/2026), opc7_video.v's display: 0x40 its control, 0x41 the cursor, 0x1000-0x1FFF the 512 x 256
 //              frame by words, 0x4000-0x7FFF by bytes. An IN of these takes a cycle more than others.
 //              pclk is the pixel clock and pce its enable (VMODE 1: 64.8 MHz and 1; VMODE 0: clk and
@@ -51,6 +54,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   input [31:0] gpio_in, output [31:0] gpio_out, output [31:0] gpio_oe,
   output halted,
   input pclk, input pce, output vid_r, output vid_g, output vid_b, output vid_hs, output vid_vs,
+  input ps2_clk, input ps2_dat, output ps2_clk_oe, output ps2_dat_oe,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
   output sdram_we_n, output [10:0] sdram_addr, output [1:0] sdram_ba, output [3:0] sdram_dqm,
   inout [31:0] sdram_dq);
@@ -204,14 +208,17 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   wire        io    = io_v && io_a[15:8] == 8'h0;
   wire        io_rd = io && !io_we, io_wr = io && io_we;
   wire [3:0]  dev   = io_a[7:4];
-  wire [31:0] uart_rdata, intc_rdata, tim_rdata;
-  wire        uart_rxr, uart_txr, irq;
+  wire [31:0] uart_rdata, intc_rdata, tim_rdata, ps2_rdata;
+  wire        uart_rxr, uart_txr, ps2_rxr, irq;
   wire [1:0]  tim_ev;
   opc7_uart #(.DIV(UART_DIV)) uart(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h0), .wr(io_wr && dev == 4'h0),
                                    .a(io_a[0]), .wdata(io_wd[7:0]), .rdata(uart_rdata), .rx(uart_rx), .tx(uart_tx),
                                    .rx_ready(uart_rxr), .tx_room(uart_txr));
-  opc7_intc #(.N(4), .EDGE(4'b0110)) intc(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h5), .a(io_a[3:0]),
-    .wdata(io_wd), .rdata(intc_rdata), .src({uart_txr, tim_ev, uart_rxr}), .irq(irq));
+  opc7_ps2 #(.CLK_KHZ(CLK_KHZ)) ps2(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h7), .wr(io_wr && dev == 4'h7),
+                                   .a(io_a[0]), .wdata(io_wd[7:0]), .rdata(ps2_rdata), .ps2_clk(ps2_clk), .ps2_dat(ps2_dat),
+                                   .clk_oe(ps2_clk_oe), .dat_oe(ps2_dat_oe), .rx_ready(ps2_rxr));
+  opc7_intc #(.N(5), .EDGE(5'b00110)) intc(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h5), .a(io_a[3:0]),
+    .wdata(io_wd), .rdata(intc_rdata), .src({ps2_rxr, uart_txr, tim_ev, uart_rxr}), .irq(irq));
   // TIMER_KHZ: the clock the timers report, CLK_KHZ but for sys_tb's runs with a faster tick
   opc7_timer #(.CLK_KHZ(TIMER_KHZ)) tim(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h6), .a(io_a[3:0]),
     .wdata(io_wd), .rdata(tim_rdata), .ev(tim_ev));
@@ -230,7 +237,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
   wire [31:0] cc_rdata = io_a[3:0] == 4'h0 && SDRAM && CACHE ? 32'h3 : 32'h0;
   wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata :
-                           dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : 32'h0;
+                           dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : dev == 4'h7 ? ps2_rdata : 32'h0;
   // the display
   wire [31:0] vid_rdata;
   generate if (VIDEO) begin : video

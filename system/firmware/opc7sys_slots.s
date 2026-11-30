@@ -26,6 +26,11 @@
         EQU     SCR_ON,            0x0861
         EQU     SCR_OFF,           0x0862
         EQU     SCR_WAIT_FLYBACK,  0x0863
+        EQU     KM_READ_CHAR,      0x0880
+        EQU     KM_WAIT_CHAR,      0x0881
+        EQU     KM_TEST_ESCAPE,    0x0882
+        EQU     KM_GET_SHIFT,      0x0883
+        EQU     KM_FLUSH,          0x0884
         EQU     SIO_READ_CHAR,     0x08A0
         EQU     SIO_WAIT_CHAR,     0x08A1
         EQU     SIO_WRITE_CHAR,    0x08A2
@@ -41,4 +46,4 @@
         EQU     IO_OUT_BLOCK,      0x08E3
         EQU     IO_FILL,           0x08E4
         EQU     JB_BCPL,           0x09E0    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)
-        EQU     JB_N,              40          # the number of vectors
+        EQU     JB_N,              45          # the number of vectors

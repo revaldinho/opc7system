@@ -8,7 +8,7 @@
   ../software/opc7sys_slots.h  the same addresses for BCPL (GET by opc7sys.h)
 
 Run it after changing the table: python3 mkjump.py. A call's routine is the label pack_name in lower
-case (txt_output for TXT OUTPUT), in firmware/opc7sys_rom.s or opc7sys_screen.s. New calls go at the end of their
+case (txt_output for TXT OUTPUT), in firmware/opc7sys_rom.s, opc7sys_screen.s or opc7sys_km.s. New calls go at the end of their
 pack, so that no slot moves; k, a vector's number, is the call's place in the whole table (the vectors
 are reset to these at reset and at each g, by jb_init).
 '''
@@ -22,7 +22,7 @@ TABLE = [   # (pack number, pack, [calls])
                 'SET_COLOURS', 'GET_COLOURS']),
     (2, 'GRA', ['PLOT', 'TEST', 'LINE']),
     (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK']),
-    (4, 'KM',  []),                                         # the keyboard: to come
+    (4, 'KM',  ['READ_CHAR', 'WAIT_CHAR', 'TEST_ESCAPE', 'GET_SHIFT', 'FLUSH']),   # the keyboard (30/11/2026)
     (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
     (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),
     (7, 'IO',  ['IN', 'OUT', 'IN_BLOCK', 'OUT_BLOCK', 'FILL']),

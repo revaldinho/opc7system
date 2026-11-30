@@ -29,6 +29,11 @@ jb_defaults:
         WORD    scr_on
         WORD    scr_off
         WORD    scr_wait_flyback
+        WORD    km_read_char
+        WORD    km_wait_char
+        WORD    km_test_escape
+        WORD    km_get_shift
+        WORD    km_flush
         WORD    sio_read_char
         WORD    sio_wait_char
         WORD    sio_write_char
@@ -78,25 +83,32 @@ jb_defaults:
         lld     pc, JV + 24             # SCR OFF
         lld     pc, JV + 25             # SCR WAIT FLYBACK
 
+        ORG     0x0880                 # KM
+        lld     pc, JV + 26             # KM READ CHAR
+        lld     pc, JV + 27             # KM WAIT CHAR
+        lld     pc, JV + 28             # KM TEST ESCAPE
+        lld     pc, JV + 29             # KM GET SHIFT
+        lld     pc, JV + 30             # KM FLUSH
+
         ORG     0x08A0                 # SIO
-        lld     pc, JV + 26             # SIO READ CHAR
-        lld     pc, JV + 27             # SIO WAIT CHAR
-        lld     pc, JV + 28             # SIO WRITE CHAR
-        lld     pc, JV + 29             # SIO TEST
-        lld     pc, JV + 30             # SIO FLUSH
+        lld     pc, JV + 31             # SIO READ CHAR
+        lld     pc, JV + 32             # SIO WAIT CHAR
+        lld     pc, JV + 33             # SIO WRITE CHAR
+        lld     pc, JV + 34             # SIO TEST
+        lld     pc, JV + 35             # SIO FLUSH
 
         ORG     0x08C0                 # CON
-        lld     pc, JV + 31             # CON WRCH
-        lld     pc, JV + 32             # CON RDCH
-        lld     pc, JV + 33             # CON READ CHAR
-        lld     pc, JV + 34             # CON SET OUTPUT
+        lld     pc, JV + 36             # CON WRCH
+        lld     pc, JV + 37             # CON RDCH
+        lld     pc, JV + 38             # CON READ CHAR
+        lld     pc, JV + 39             # CON SET OUTPUT
 
         ORG     0x08E0                 # IO
-        lld     pc, JV + 35             # IO IN
-        lld     pc, JV + 36             # IO OUT
-        lld     pc, JV + 37             # IO IN BLOCK
-        lld     pc, JV + 38             # IO OUT BLOCK
-        lld     pc, JV + 39             # IO FILL
+        lld     pc, JV + 40             # IO IN
+        lld     pc, JV + 41             # IO OUT
+        lld     pc, JV + 42             # IO IN BLOCK
+        lld     pc, JV + 43             # IO OUT BLOCK
+        lld     pc, JV + 44             # IO FILL
 
         ORG     0x09E0
         lmov    pc, jb_bcpl            # JB_BCPL

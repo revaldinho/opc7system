@@ -117,22 +117,28 @@ without a handler is masked off.
 | 3 | SCR WAIT FLYBACK | | | the CPC's MC WAIT FLYBACK: until vertical blanking starts (at once without a display) |
 | 4 | SCR SET MODE | r1 mode | | *later*: if a build has more than one |
 
-### 0x0880 KM: keyboard (pack 4), to come
+### 0x0880 KM: keyboard (pack 4)
 
-Empty for now: the slots are reserved for the keyboards. A parallel ASCII keyboard and a PS/2 one
-would each have their own receiver and interrupt source, both filling one key buffer that these
-calls read, so programs don't see which it is.
+The PS/2 keyboard (30/11/2026): `opc7_ps2.v` receives its bytes (I/O 0x70, interrupt source 4), and
+the ROM's km_irq (`system/firmware/opc7sys_km.s`) decodes scan code set 2 into characters in a 16
+entry buffer in the system space, which these calls read. The parallel ASCII keyboard, later, will
+have its own receiver and source and fill the same buffer, so programs don't see which it is. CON
+READ CHAR takes the keyboard's characters before the UART's.
 
 | n | Name | In | Out | Notes |
 |---|---|---|---|---|
-| 0 | KM READ CHAR | | r1 char; C set if there was one | doesn't wait |
+| 0 | KM READ CHAR | | r1 char, C set; none: r1 -1, C clear | doesn't wait; changes r1, r2 only |
 | 1 | KM WAIT CHAR | | r1 char | |
-| 2 | KM TEST ESCAPE | | C set if Escape was pressed since the last call | clears it |
-| 3 | KM GET SHIFT | | r1 bits: shift, ctrl, alt, caps lock | PS/2 only |
+| 2 | KM TEST ESCAPE | | r1 1, C set if Escape was pressed since the last call, else 0 | clears it |
+| 3 | KM GET SHIFT | | r1 bits: 1 Shift, 2 Ctrl, 4 Alt, 8 Caps Lock | PS/2 only |
 | 4 | KM FLUSH | | | empties the buffer |
 | 5 | KM SET LEDS | r1 bits | | *later*: needs the PS/2 transmitter |
 
-Codes 0x80 up for the cursor, function and editing keys: a table to agree with the keyboard work.
+The characters: ASCII, shifted by Shift (letters by Shift or Caps Lock, not both); Ctrl makes
+0x40-0x7F into 0x00-0x1F (Ctrl+C is 3). Backspace 8, Tab 9, Enter 13, Esc 27, Delete 127, and for
+the keys without ASCII: 0x80 up, 0x81 down, 0x82 left, 0x83 right, 0x84 Home, 0x85 End, 0x86 Page
+Up, 0x87 Page Down, 0x88 Insert, 0x91-0x9C F1-F12. The keypad gives its digits and symbols. The
+layout (US for now) is a table, `system/mkkeys.py`.
 
 ### 0x08A0 SIO: the UART (pack 5, our own)
 
@@ -153,7 +159,7 @@ joins them. BCPL's wrch and rdch use these (the syslib's platform file).
 |---|---|---|---|---|
 | 0 | CON WRCH | r1 char | | to the outputs in CON_OUT, through their slots |
 | 1 | CON RDCH | | r1 char | waits on CON READ CHAR |
-| 2 | CON READ CHAR | | r1 char, C set; none: r1 -1, C clear | the UART now; the keyboard too, to come |
+| 2 | CON READ CHAR | | r1 char, C set; none: r1 -1, C clear | the keyboard's (KM READ CHAR), else the UART's |
 | 3 | CON SET OUTPUT | r1 bits: 1 UART, 2 screen | r1 the old ones | the UART alone at reset and at each g |
 
 The loader keeps its own output to the screen (CON_ON), apart from CON_OUT, and calls the screen's
@@ -203,6 +209,6 @@ if a program wants it).
 6. The SIO and CON calls, KL TIME PLEASE and KL CYCLES keep r3-r7, for the syslib.
 7. JB_BCPL, the bridge for BCPL's calls with more than one argument.
 8. CON_OUT apart from the loader's CON_ON; the vectors, CON_OUT and the handlers reset at each g.
-9. GRA PLOT's mode: 0 clear, 2 invert, else set. The KM pack empty until the keyboards.
+9. GRA PLOT's mode: 0 clear, 2 invert, else set. The KM pack empty until the keyboards (PS/2: 30/11/2026).
 10. Tests: `software/jbtest.b` (with or without the display) and `software/jbint.s` (a
     program's interrupt handler).

@@ -13,3 +13,9 @@ IO_LOC "led[2]" 17;
 IO_LOC "led[3]" 18;
 IO_LOC "led[4]" 19;
 IO_LOC "led[5]" 20;
+// the PS/2 keyboard (30/11/2026): clock and data, open collector, pulled up here (the keyboard and
+// socket at 3.3 V; 4.7k to 3.3 V outside is safer than the internal pull-ups alone)
+IO_LOC "ps2_clk" 30;
+IO_LOC "ps2_dat" 31;
+IO_PORT "ps2_clk" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_PORT "ps2_dat" IO_TYPE=LVCMOS33 PULL_MODE=UP;
