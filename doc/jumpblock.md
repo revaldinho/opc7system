@@ -138,7 +138,8 @@ The characters: ASCII, shifted by Shift (letters by Shift or Caps Lock, not both
 0x40-0x7F into 0x00-0x1F (Ctrl+C is 3). Backspace 8, Tab 9, Enter 13, Esc 27, Delete 127, and for
 the keys without ASCII: 0x80 up, 0x81 down, 0x82 left, 0x83 right, 0x84 Home, 0x85 End, 0x86 Page
 Up, 0x87 Page Down, 0x88 Insert, 0x91-0x9C F1-F12. The keypad gives its digits and symbols. The
-layout (US for now) is a table, `system/mkkeys.py`.
+layout (UK; US as an option) is a table, `system/mkkeys.py`; the pound and not signs are
+Latin-1 0xA3 and 0xAC, as the font has them.
 
 ### 0x08A0 SIO: the UART (pack 5, our own)
 

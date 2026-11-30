@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 '''mkkeys.py - the PS/2 keyboard's tables for the boot ROM (firmware/opc7sys_keys.s), from the layout
 below: scan code set 2, as keyboards send it (30/11/2026). Run it after changing the layout:
-python3 mkkeys.py.
+python3 mkkeys.py [uk|us] (default uk: the user's keyboard).
 
   km_table   128 words, one for each code 0x00-0x7F without a prefix: the key's character in bits
              7-0 and its shifted character in bits 15-8 (0: no character; the modifier keys are
@@ -12,9 +12,11 @@ Keys without an ASCII code (../doc/jumpblock.md, KM): 0x80 up, 0x81 down, 0x82 l
 0x84 Home, 0x85 End, 0x86 Page Up, 0x87 Page Down, 0x88 Insert, 0x91-0x9C F1-F12. Delete is DEL
 (0x7F), Backspace BS (8), Tab 9, Enter CR (13), Esc 27. The keypad gives its digits and symbols
 whatever Num Lock says. F7's code is 0x83, beyond the table: opc7sys_km.s turns it into 0x97 itself.
-The layout is US; a UK keyboard differs in a few shifted symbols (2 " , 3 pound, ' @, # ~ and \\ |).
+UK (the default) differs from US in a few keys: Shift+2 ", Shift+3 a pound sign (Latin-1 0xA3, as the
+font has it), the ' key's shifted @, # and ~ by Enter (US \\ and |), \\ and | on the extra key by the
+left Shift (0x61, none on US keyboards), and the ` key's shifted not sign (Latin-1 0xAC).
 '''
-import os
+import os, sys
 
 UP, DOWN, LEFT, RIGHT, HOME, END, PGUP, PGDN, INS = range(0x80, 0x89)
 F = {n: 0x90 + n for n in range(1, 13)}          # F1-F12: 0x91-0x9C
@@ -46,6 +48,15 @@ LAYOUT = [
 EXT = [(0x75, UP), (0x72, DOWN), (0x6B, LEFT), (0x74, RIGHT), (0x6C, HOME), (0x69, END), (0x7D, PGUP),
        (0x7A, PGDN), (0x70, INS), (0x71, 0x7F), (0x4A, ord('/')), (0x5A, 13)]
 
+# UK: the US layout with these keys changed or added
+UK = [(0x0E, '`', 0xAC), (0x1E, '2', '"'), (0x26, '3', 0xA3), (0x52, "'", '@'), (0x5D, '#', '~'),
+      (0x61, '\\', '|')]
+
+layout = sys.argv[1] if len(sys.argv) > 1 else 'uk'
+assert layout in ('uk', 'us'), 'mkkeys.py [uk|us]'
+if layout == 'uk':
+    LAYOUT = [k for k in LAYOUT if k[0] not in [u[0] for u in UK]] + UK
+
 def code(c):
     return ord(c) if isinstance(c, str) else c
 
@@ -56,11 +67,11 @@ for sc, c, s in LAYOUT:
 
 d = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(d, 'firmware', 'opc7sys_keys.s'), 'w') as f:
-    f.write('        # opc7sys_keys.s - made by ../mkkeys.py: do not edit (the PS/2 keyboard\'s tables, US layout)\n')
+    f.write('        # opc7sys_keys.s - made by ../mkkeys.py: do not edit (the PS/2 keyboard\'s tables, %s layout)\n' % layout.upper())
     f.write('        # km_table: for scan codes 0x00-0x7F, the character | the shifted character << 8\n')
     f.write('km_table:\n')
     for i in range(0, 128, 8):
         f.write('        WORD    %s    # 0x%02X\n' % (', '.join('0x%04X' % w for w in table[i:i + 8]), i))
     f.write('        # km_ext: the E0 keys, code << 8 | character, ending with 0\nkm_ext:\n')
     f.write('        WORD    %s, 0\n' % ', '.join('0x%04X' % (sc << 8 | c) for sc, c in EXT))
-print('mkkeys.py: %d keys, %d E0 keys' % (len(LAYOUT), len(EXT)))
+print('mkkeys.py: %s layout, %d keys, %d E0 keys' % (layout.upper(), len(LAYOUT), len(EXT)))
