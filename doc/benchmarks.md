@@ -27,3 +27,21 @@ before, not yet on mulstep/divstep). Simulation and board agree to the milliseco
 | sphere7 | 14,937,322 | 0.184 s | 0.184 s | 82e4ad689a6b..., 9,741 |
 
 (dragoncurves before the tidy, 68c4c98: 134,952,993 cycles, 1.665 s, the same curve.)
+
+## muldiv on mulstep and divstep (01/12/2026)
+
+OPC submodule 3e3e6c8: Sys_muldiv in one routine (it was three, each saving registers), the
+product from 16-bit halves with mulstep, the division with divstep, and `sys()` dispatching it
+second. The drawings are unchanged.
+
+| Program | Cycles (simulation) | Runtime, simulation | Runtime, board | Lines 0-239: MD5, pixels | Against the baseline |
+|---|---|---|---|---|---|
+| dragoncurves | 49,668,701 | 0.612 s | 0.612 s | e933c2e2b003..., 10,582 | 1.53 times faster |
+| sphere7 | 10,135,050 | 0.124 s | 0.124 s | 82e4ad689a6b..., 9,741 | 1.48 times faster |
+
+On the way (dragoncurves): the multiply and divide alone saved 10%, the smaller multiplier and the
+earlier dispatch 2.6% more, and merging the routines most of the rest; skipping leading zero bytes
+of the quotient made it slower (most quotients here are large), so it isn't in. A profile
+(sampling the PC every 64 cycles) now shows muldiv's own work at 47% of dragoncurves' time, BCPL's
+muldiv wrapper and the sys() call around it at 19%, BCPL's * (`__mul`) at 13.5% and the program and
+the line drawing about 20%.
