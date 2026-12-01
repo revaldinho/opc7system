@@ -55,25 +55,18 @@ LET start() = VALOF {
 }
 
 AND dragon( size, split, d ) BE {
-  LET xnew = -muldiv(cosine(g_angle),size,FIXPOINTSCALE)
-  LET ynew = muldiv(sine(g_angle),size, FIXPOINTSCALE)
-  // writef ( "Dragon size: %n split: %n d: %n*n", size, split, d)
-  // IF split% = 0 THEN PLOT 1, -COS(angle)*size, SIN(angle)*size
   IF split = 0 THEN {
-     // Convert xnew, ynew from fixpoint system to coordinates relative to current x,y
-     drawline(g_x, g_y, g_x + xnew/FIXPOINTSCALE, g_y + ynew/FIXPOINTSCALE, 1)
-     g_x, g_y := g_x + xnew/FIXPOINTSCALE, g_y + ynew/FIXPOINTSCALE
+    // Convert xnew, ynew from fixpoint system to coordinates relative to current x,y  
+    LET xnew = -muldiv(cosine(g_angle),size,FIXPOINTSCALE) / FIXPOINTSCALE
+    LET ynew = muldiv(sine(g_angle),size, FIXPOINTSCALE) / FIXPOINTSCALE
+    drawline(g_x, g_y, g_x + xnew, g_y + ynew, 1)
+    g_x, g_y := g_x + xnew, g_y + ynew
   }
   IF split ~=0 THEN {
-    // IF split% <> 0 THEN angle = angle + d*PI/4
     g_angle := g_angle + muldiv(d,PIDIV4,FIXPOINTSCALE)
-    // IF split% <> 0 THEN PROCdragon(size/SQR(2), split%-1, 1)
     dragon( muldiv(size,FIXPOINTSCALE,SQR2), split-1, FIXPOINTSCALE)
-    // IF split% <> 0 THEN angle = angle - d*PI/2
     g_angle := g_angle - muldiv(d,PIDIV2,FIXPOINTSCALE)
-    // IF split% <> 0 THEN PROCdragon(size/SQR(2), split%-1, -1)
     dragon( muldiv(size,FIXPOINTSCALE,SQR2), split-1, -FIXPOINTSCALE)
-    // IF split% <> 0 THEN angle = angle + d*PI/4
     g_angle := g_angle + muldiv(d,PIDIV4,FIXPOINTSCALE)
   }
 }
