@@ -6,7 +6,7 @@ The OPC7 system (`../../system`) on the Sipeed Tang Nano 20K (Gowin GW2AR-LV18QN
 |---|---|
 | `tn20k_sys.v`, `tn20k_sys.cst` | system top level and its pins: 54 MHz from the PLL, the RAM in the in-package SDRAM (1M words; or 16K words of block RAM with `BRAM_ONLY`), UART on the USB serial bridge at 115200 baud, button S1 as reset, LED5 lit when the CPU halts |
 | `tn20k_pll.v` | the 27 to 54 MHz PLL |
-| `build_sys.sh loader` | the bitstream to keep on the board: the boot loader in ROM, the RAM in SDRAM (`build/loader/tn20k_sys.fs`) |
+| `build_sys.sh loader` | the bitstream to keep on the board: the boot loader in ROM, the RAM in SDRAM, the display (`build/loader/tn20k_sys.fs`; `VIDEO=0` without the display) |
 | `BRAM=1 build_sys.sh loader\|prog` | the block RAM system (16K words) as before, empty or with a program already in RAM: `build/<prog>.bram/tn20k_sys.fs` (run `../../system/sysrun.sh prog` first) |
 | `sdram_test/` | the SDRAM bring-up test (see SDRAM below) |
 | `tangnano20k.cst` | pins for the CPU-only test tops in `../tops` (the `../Makefile` figures) |
@@ -141,7 +141,8 @@ Two more findings:
 
 ## Display
 
-`VIDEO=1 ./build_sys.sh loader` (24/11/2026; build directory `build/loader.vid`) adds the display
+`./build_sys.sh loader` includes the display since 01/12/2026 (build directory `build/loader`; it was
+`VIDEO=1`, in `build/loader.vid`, from 24/11/2026; `VIDEO=0` now leaves it out, in `build/loader.novid`): the display
 (`../../system/hardware/opc7_video.v`): 512 x 256 monochrome, the frame in 8 block RAMs, reached by IN and OUT. A
 Digilent Pmod VGA is driven by five header pins (`tn20k_video.cst`), each colour's four inputs tied
 together (its inputs are buffered):
