@@ -51,6 +51,12 @@ same syslib (OPC 3e3e6c8):
 | 13/11/2026 (register variables, label merging...) | -31.1% | -19.4% | -25.9% |
 | + the scheduler | -33.4% | -20.7% | -25.9% |
 | + leaf functions | -37.2% | -21.3% | -28.5% |
+| + muldiv straight from its `sys()` (OPC c0053f3) | -37.0% | -21.2% | -29.2% |
+
+The last step speeds up the `muldiv`-bound programs (tstmuldiv -14.5%, sphere -12.7%, divmod
+-11.7%); the totals move little because those programs are small. On the system itself the
+fixed-point demos are now faster than on the SIAL route: dragoncurves 0.566 s against 0.610 s,
+sphere7 0.115 s against 0.125 s, on the board as in simulation (`../doc/benchmarks.md`).
 
 Profiles showed where the rest goes: in the compiler's code, a value and its store with nothing
 to put between them (`x := y + k`), and taken branches; the arithmetic-bound programs are limited
@@ -63,9 +69,6 @@ board (4 skipped: no expected output, or typed input).
 
 ## To do
 
-- A fast path for `muldiv` in `__sys_regargs` (the OPC syslib): this convention's `sys()` saves
-  r5-r8 and rebuilds the frame before `__sys`, which makes `muldiv`-heavy programs about 7%
-  slower than on the SIAL route (tstmuldiv). Before comparing the fixed-point demos by route.
 - `__div4` and `__mod4` (the OPC syslib): their PUSH and POP of r13 stall 2 cycles each (the
   store or load uses r14 just after the mov that changes it); ordering their entry and exit to
   hide that is worth about 1% on this route (PUSH/POP are 1.7% of its cycles, 1.4 points of it in

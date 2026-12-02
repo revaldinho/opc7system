@@ -45,3 +45,21 @@ of the quotient made it slower (most quotients here are large), so it isn't in. 
 (sampling the PC every 64 cycles) now shows muldiv's own work at 47% of dragoncurves' time, BCPL's
 muldiv wrapper and the sys() call around it at 19%, BCPL's * (`__mul`) at 13.5% and the program and
 the line drawing about 20%.
+
+## The compiler (02/12/2026)
+
+OPC submodule c0053f3 (the compiler's `sys()` reaching muldiv directly), opc7system 6b05bbe: the
+same programs built both ways, the SIAL route (as above) and the system's own compiler (`CG=1`,
+`../compiler`). The drawings are unchanged both ways.
+
+| Program | Route | Cycles (simulation) | Runtime, simulation | Runtime, board |
+|---|---|---|---|---|
+| dragoncurves | SIAL | 49,481,015 | 0.610 s | 0.610 s |
+| dragoncurves | compiler | 45,883,983 | 0.566 s | 0.566 s |
+| sphere7 | SIAL | 10,238,770 | 0.126 s | 0.125 s |
+| sphere7 | compiler | 9,379,119 | 0.115 s | 0.115 s |
+
+The compiler is 7-8% faster on these (on the OPC tests overall, -37% of the pipeline's cycles:
+`../compiler/README.md`). Before c0053f3 its `sys()` went through `__sys_regargs` and `__sys`,
+saving r5-r8 on the stack, and the demos were 10-19% slower than on the SIAL route. The SIAL route
+moved within 1% (muldiv's work is now a routine both entries call).
