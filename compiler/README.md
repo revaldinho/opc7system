@@ -56,12 +56,18 @@ Profiles showed where the rest goes: in the compiler's code, a value and its sto
 to put between them (`x := y + k`), and taken branches; the arithmetic-bound programs are limited
 by the syslib's helpers, which both routes share.
 
-Not yet used by the system's own build (`../system/sysrun.sh`), nor tested on the board.
+On the system itself (02/12/2026), `CG=1` builds with it (`../system/sysrun.sh`, `sysall.sh`,
+`sysboard.sh`, and `make images-cg` for the board): 59/59 in simulation plain, at 81 MHz with the
+SDRAM, and loaded through the loader with the display; the 10 display programs; 72 of 76 on the
+board (4 skipped: no expected output, or typed input).
 
 ## To do
 
 - A fast path for `muldiv` in `__sys_regargs` (the OPC syslib): this convention's `sys()` saves
   r5-r8 and rebuilds the frame before `__sys`, which makes `muldiv`-heavy programs about 7%
   slower than on the SIAL route (tstmuldiv). Before comparing the fixed-point demos by route.
-- The system's build: `CG=1` in `../system/sysrun.sh` and `sysall.sh`, then the suites, the
-  display programs and the board, and the demos against `../doc/benchmarks.md`.
+- `__div4` and `__mod4` (the OPC syslib): their PUSH and POP of r13 stall 2 cycles each (the
+  store or load uses r14 just after the mov that changes it); ordering their entry and exit to
+  hide that is worth about 1% on this route (PUSH/POP are 1.7% of its cycles, 1.4 points of it in
+  these two; 0.2% on the SIAL route). PUSH2/PUSH3... macros would only help the routines that
+  save several registers, about 0.25%.

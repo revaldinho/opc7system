@@ -5,6 +5,8 @@
 #   make images          every program's image (claude-tests, bcpltests and ../software)
 #   make image-<prog>    one
 #   make list            the programs, one a line
+#   make images-cg       the same compiled by ../compiler (CG=1: build/<prog>.cg/<prog>.hex), and
+#   make image-cg-<prog>   one of them
 #
 # A program is a .sial in ../opc/opc7/claude-tests or ../opc/opc7/bcpltests (made there by the OPC
 # makefiles), or a .b or .s in ../software (its .sial made by ../software/Makefile, through sysrun.sh).
@@ -34,7 +36,22 @@ image-$(1): build/$(1)/$(1).hex
 endef
 $(foreach p,$(PROGS),$(eval $(call image,$(p))))
 
+# CG=1: compiled by ../compiler from the .b (an assembler program as before)
+CGCOMMON = ../compiler/bcplcgopc7.b ../compiler/opc7sched.py ../compiler/Makefile $(OPC)/bcpl/bcpllib.b
+cgsrc = $(or $(wildcard $(SW)/$(1).s),$(if $(wildcard $(SW)/$(1).b),$(SW)/$(1).b $(SW)/streams.b $(SW)/devices.b \
+          $(SW)/opc7sys.h $(SW)/opc7sys_slots.h),$(patsubst %.sial,%.b,$(call src,$(1))) \
+          $(wildcard $(OPC)/opc7/bcpltests/beeblib.b))
+
+define cgimage
+build/$(1).cg/$(1).hex: $(call cgsrc,$(1)) $(COMMON) $(CGCOMMON)
+	@CG=1 IMAGE=1 ./sysrun.sh $(1) > /dev/null || { echo "make: no compiled image for $(1)"; exit 1; }
+	@echo "image (compiled): $(1)"
+image-cg-$(1): build/$(1).cg/$(1).hex
+endef
+$(foreach p,$(PROGS),$(eval $(call cgimage,$(p))))
+
 images: $(foreach p,$(PROGS),build/$(p)/$(p).hex)
+images-cg: $(foreach p,$(PROGS),build/$(p).cg/$(p).hex)
 list:
 	@echo $(PROGS) | tr ' ' '\n'
-.PHONY: images list $(foreach p,$(PROGS),image-$(p))
+.PHONY: images images-cg list $(foreach p,$(PROGS),image-$(p) image-cg-$(p))

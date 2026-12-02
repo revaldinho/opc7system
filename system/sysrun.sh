@@ -21,22 +21,46 @@
 # runs at twice the SDRAM's clock (with UNCACHED=1 too, no caches: build/<prog>.sdram.nc...); (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
 # SIM=icarus simulates with Icarus instead of Verilator (see below). IMAGE=1 builds the image and stops.
+# CG=1 compiles BCPL with the system's own compiler (../compiler: bcplcgopc7.b, the scheduler and its
+# bcpllib) instead of the SIAL route, from the .b sources (../software's streams.b and devices.b too);
+# its work files are in build/<prog>.cg... .
 p=$1; aw=${2:-20}
 [ "$SIM" = verilator ] && SIM=     # the default
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
 sw=$(cd $d/../software && pwd)
+# the program's directory: the one with its .sial; with CG, where there is none, the first with its
+# .b (claude-tests has copies of some bcpltests programs it doesn't build, with other expected output)
 for s in $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src=$s && break; done
+[ -n "$CG" ] && [ -z "$src" ] && for s in $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.b ] && src=$s && break; done
 [ -e $sw/$p.b ] && src=$sw                              # ../software's BCPL: its .sial is made here
 [ -e $sw/$p.s ] && src=$sw                              # an assembler program
 [ -n "$src" ] || { echo "no $p.b or $p.s in software, nor $p.sial in claude-tests or bcpltests"; exit 2; }
 mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial"   # ../software's streams
-if [ $src = $sw ] && [ -e $sw/$p.b ]; then             # ../software's .sial files aren't kept in git: make them
+if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .sial files aren't kept in git: make them
   ( flock 9; make -s -C $sw $p.sial ${mods:+streams.sial devices.sial} > $d/build/make.log 2>&1 ) 9> $d/build/make.lock \
     || { cat $d/build/make.log; exit 1; }
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
-w=$d/build/$p${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
-if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s; else
+w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
+if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s
+elif [ -n "$CG" ]; then                                 # the compiler (../compiler): each module from its
+  cg=$(cd $d/../compiler && pwd)                        # .b, then scheduled; linked with its bcpllib
+  ( flock 9; make -s -C $cg > $d/build/cgmake.log 2>&1 ) 9> $d/build/cgmake.lock || { cat $d/build/cgmake.log; exit 1; }
+  # cintsys limits its command line, so it compiles here with short names: the compiler and each
+  # module linked in, with the files they GET from the source's directory (libhdr is BCPLHDRS's)
+  ln -sf $cg/build/bcplopc7 bcplopc7
+  getlinks() { local f g; for g in $(sed -n 's/^ *GET *"\([^"]*\)".*/\1/p' $1); do
+      for f in $g $g.b $g.h; do [ -f $src/$f ] && [ ! -e $f ] && { ln -s $src/$f $f; getlinks $src/$f; }; done; done; }
+  asm=
+  for m in $p ${mods:+streams devices}; do
+    ln -sf $src/$m.b $m.b; getlinks $src/$m.b
+    cintsys -c bcplopc7 $m.b to $m.cg.s noselst > $m.cg.log 2>&1
+    [ $? = 0 ] && ! grep -qi error $m.cg.log || { cat $m.cg.log; rm -f $m.cg.s; exit 1; }
+    python3 $cg/opc7sched.py $m.cg.s $m.sched.s || exit 1
+    asm="$asm -a $m.sched.s"
+  done
+  python3 $opc/bcpl/sial2opc.py --opc7 $asm -a $cg/build/bcpllib.sched.s -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
+else
   python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
