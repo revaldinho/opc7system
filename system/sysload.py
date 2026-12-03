@@ -27,6 +27,8 @@ Options:
                   for its block RAM system, built with BRAM=1): an image that
                   doesn't fit between 0x01000 and the RAM's end is refused, as the RAM repeats
                   through the address space
+  --go ADDR       start the program at ADDR (hex; default 0x01000, the loader's g alone), for a
+                  program built for another address (sial2opc.py --codestart)
   --no-reset      no break: the loader must already be at its prompt
   --stdin F       send F's bytes to the program once it is running (a few ms apart)
   --expect F      compare the output with F (CR dropped from both): PASS or FAIL, exit status 0 or 1
@@ -84,7 +86,7 @@ def main():
     if not args or args[0].startswith('-'):
         sys.exit(__doc__)
     opt = {'--port': '/dev/ttyUSB1', '--baud': '115200', '--ram-aw': '20', '--stdin': None, '--expect': None, '--vary': None, '--out': None,
-           '--idle': '3', '--timeout': '600'}
+           '--idle': '3', '--timeout': '600', '--go': None}
     flags = set()
     hexf, rest = args[0], args[1:]
     while rest:
@@ -96,11 +98,12 @@ def main():
         else:
             sys.exit('sysload.py: unknown option %s' % a)
     lines, (lo, n, total) = commands(read_image(hexf), int(opt['--ram-aw']))
+    go = 'g %X\r' % int(opt['--go'], 16) if opt['--go'] else 'g\r'     # the loader's g: 0x01000 by default
     if lo + n > 1 << int(opt['--ram-aw']):
         sys.exit('sysload.py: the image ends at 0x%05x, beyond a %d word RAM' % (lo + n - 1, 1 << int(opt['--ram-aw'])))
 
     if '--text' in flags:
-        sys.stdout.write(''.join(l + '\r' for l in lines) + 'g\r')
+        sys.stdout.write(''.join(l + '\r' for l in lines) + go)
         sys.stderr.write('%08X\n' % total)
         return
 
@@ -167,7 +170,7 @@ def main():
     sys.stderr.write('%ssysload.py: %d words in 0x%05x-0x%05x loaded and checked in %.1f s\n' %
                      ('\n' if sys.stderr.isatty() else '', len(read_image(hexf)), lo, lo + n - 1, time.time() - t0))
 
-    s.write(b'g\r')
+    s.write(go.encode())
     read_until(b'\n', 2)                           # the echo of g
     if '--terminal' in flags:
         from serial.tools import miniterm

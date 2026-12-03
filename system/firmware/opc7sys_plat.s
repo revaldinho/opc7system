@@ -13,3 +13,13 @@ __plat_cputime:
 __plat_id:
         lmov    r1, PLATFORM_ID        # 0x0700 (opc7sys_defs.s)
         RTS     ()
+
+        # __plat_exit: a program's end (03/12/2026). Run by a CLI, which sets CLI_RUN before it calls
+        # the program, it returns, and sial2opc.py's start-up returns to the CLI with the result in r1;
+        # run by the loader's g (jb_init clears CLI_RUN), or in simulation, it halts, as before.
+__plat_exit:
+        lld     r2, CLI_RUN
+        cmp     r2, r0
+        nz.mov  pc, r13
+        halt    r0, r0, 0x0999
+        mov     pc, r13

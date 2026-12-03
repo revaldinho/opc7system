@@ -103,15 +103,27 @@ address), resets the jump block's vectors and interrupt handlers as the loader's
 stack, and calls its entry; the application returns to the CLI when it ends. If it crashes, the
 reset button brings the CLI back from the card.
 
-What this needs in the start-up code that `sial2opc.py` gives every program (the OPC repository;
-the compiler's programs get the same):
-- It already saves every register, calls `start` and returns, as for running under a monitor; but
-  it halts first (`halt r0,r0,0x0999`), which stops the CPU here. Under the CLI the halt must be
-  skipped (an option, or a test the system can make).
-- It loads the global vector's address with a 16-bit `mov`, so code can't start above 0x7FFF (as
-  `--codestart` notes): it needs `lmov` for 0x20000.
-- Every program's heap starts at 0xFEFFF; the CLI's must be inside its own region (an option for
-  the heap's top, or taken from a register at entry).
+The start-up code that `sial2opc.py` gives every program (the OPC repository; the compiler's
+programs get the same) does what this needs (03/12/2026):
+- It saves every register, calls `start`, restores them and returns, as for running under a
+  monitor. Its stack is the caller's `r14`.
+- Its end goes through the platform's `__plat_exit` (`opc7_syslib.s`) instead of a fixed `halt`.
+  The Tube's (`opc7_plat_tube.s`) halts, as before. This system's (`opc7sys_plat.s`) halts unless
+  `CLI_RUN` (0xFFF06, in the system space) is set, and returns if it is. The CLI sets it before it
+  calls a program; `jb_init` clears it, at reset and at the loader's `g`. So the same program file
+  halts when run from the loader or in simulation, and returns when run from the CLI.
+- On OPC7 its addresses are loaded with `lmov`, and the compiler's jumps and calls are `lmov pc`
+  and `ljsr` (switch tables are found relative to the PC), so a program can be built for any
+  address: `sial2opc.py --codestart 0x20000`.
+- `--heapstart` sets the heap's top (default 0xFEFFF). The CLI's must be in its own region, below
+  its stack: the ROM starts the CLI with its stack at the top of the region (0x1FFFF down), and
+  the CLI's heap starts below that, e.g. `--heapstart 0x1EFFF`.
+
+For tests, `CODESTART=0x20000 ./sysrun.sh prog` builds and runs a program at that address (the
+loader's `g 20000`; `sysload.py --go 20000` on the board), and an assembler program's
+`# sysrun-with: prog addr` lines put such programs in its image: `software/clirun.s` runs `hello`
+at 0x20000 twice as the CLI will, with `CLI_RUN` set, and checks that it comes back each time with
+the registers and the stack as they were.
 
 **The CLI itself.** A simple text CLI first: `dir`, `type`, `cd`, a program's name to run it, and
 the serial loader's commands for receiving a program over the UART. Later ideas: a BASIC in its

@@ -852,7 +852,7 @@ AND cgshift(sop) BE
     movetor(arg2, r1)
     emit("cmp r4,r0,8")
     helperlink(TRUE)
-    emit("c.jsr r13,r0,%s", sop=s_lshift -> "__lsh_bytes", "__rsh_bytes")
+    emit("c.ljsr r13,%s", sop=s_lshift -> "__lsh_bytes", "__rsh_bytes")
     helperlink(FALSE)
     emit("not r4,r4,-1")
     writes("        add pc,r4,"); wrlab(l); writes(" - PC*n")
@@ -878,7 +878,7 @@ AND cghelper(name, ra, rb, clob) BE
   movetor(arg2, ra)
   movetor(arg1, rb)
   helperlink(TRUE)
-  emit("jsr r13,r0,%s", name)
+  emit("ljsr r13,%s", name)
   helperlink(FALSE)
   forgetset(clob)
   lose1(k_reg, r1)
@@ -1032,7 +1032,7 @@ AND genbranch(f, l) BE IF incode DO
 { mergejump(l)
   writes("        ")
   wrpred(f)
-  writes("mov pc,r0,")
+  writes("lmov pc,")
   wrlab(l)
   newline()
   ninstr := ninstr+1
@@ -1355,7 +1355,7 @@ AND cgbyteap(sop) BE
          movetor(arg2, r2)
          movetor(arg1, r1)
          helperlink(TRUE)
-         emit("jsr r13,r0,__gbyt4")
+         emit("ljsr r13,__gbyt4")
          helperlink(FALSE)
          forgetset(m_gbyt)
          lose1(k_reg, r1)
@@ -1368,7 +1368,7 @@ AND cgbyteap(sop) BE
          movetor(arg2, r2)
          movetor(arg1, r1)
          helperlink(TRUE)
-         emit("jsr r13,r0,__pbyt4")
+         emit("ljsr r13,__pbyt4")
          helperlink(FALSE)
          forgetset(m_pbyt)
          forgetallvars()          // memory has changed
@@ -1738,7 +1738,7 @@ AND cgapply(sop, k) BE
   emit("sto r11,r11,%n", fslot(k))
   emit("add r11,r0,%n", fslot(k))
   TEST h1!arg1=k_fnlab
-  THEN { writes("        jsr r13,r0,"); wrlab(h2!arg1); newline()
+  THEN { writes("        ljsr r13,"); wrlab(h2!arg1); newline()
          ninstr := ninstr+1
        }
   ELSE emit("jsr r13,r4")
@@ -1817,7 +1817,8 @@ AND swtable(ck, cl, a, b, dlab) BE
   UNLESS lo=0 DO emit("sub r1,r0,%n", lo)
   emit("cmp r1,r0,%n", range)
   genbranch(b_CS, dlab)
-  writes("        ld pc,r1,"); wrlab(tl); newline()
+  writes("        add r1,pc,"); wrlab(tl); writes(" - PC*n")   // the table, wherever the code is
+  emit("ld pc,r1")
   ninstr := ninstr+1
   incode := FALSE
   setlab(tl)

@@ -203,7 +203,7 @@ sys_init:
 
         # jb_init (link r13), at reset and at the loader's g: every vector to its routine, CON WRCH to the
         # UART alone, no programs' interrupt handlers (only the tick and the keyboard enabled), the
-        # keyboard's buffer empty, and whether there is a
+        # keyboard's buffer empty, CLI_RUN clear (a program halts at its end), and whether there is a
         # display (SCR_FLAG): all of the system space a program relies on, so that it is right however
         # RAM was left (30/11/2026: a z of all RAM had cleared SCR_FLAG). Uses r1-r3.
 jb_init:
@@ -221,6 +221,7 @@ ji_v:   ld      r3, r1, jb_defaults
         nz.mov  pc, r0, ji_v
         mov     r1, r0, 1
         lsto    r1, CON_OUT
+        lsto    r0, CLI_RUN            # no CLI: a program's end halts
         mov     r1, r0, 0x12           # the tick and the keyboard alone, before the handlers go
         out     r1, r0, INT_MASK
         PUSH    (r13)

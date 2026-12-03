@@ -23,7 +23,8 @@
 # SIM=icarus simulates with Icarus instead of Verilator (see below). IMAGE=1 builds the image and stops.
 # CG=1 compiles BCPL with the system's own compiler (../compiler: bcplcgopc7.b, the scheduler and its
 # bcpllib) instead of the SIAL route, from the .b sources (../software's streams.b and devices.b too);
-# its work files are in build/<prog>.cg... .
+# its work files are in build/<prog>.cg... . CODESTART (hex, e.g. 0x20000) builds the program for that
+# address (sial2opc.py --codestart; the loader's g then starts it there): build/<prog>.at<addr>... .
 p=$1; aw=${2:-20}
 [ "$SIM" = verilator ] && SIM=     # the default
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
@@ -41,7 +42,7 @@ if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .si
     || { cat $d/build/make.log; exit 1; }
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
-w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
+w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}${CODESTART:+.at$CODESTART}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s
 elif [ -n "$CG" ]; then                                 # the compiler (../compiler): each module from its
   cg=$(cd $d/../compiler && pwd)                        # .b, then scheduled; linked with its bcpllib
@@ -59,21 +60,29 @@ elif [ -n "$CG" ]; then                                 # the compiler (../compi
     python3 $cg/opc7sched.py $m.cg.s $m.sched.s || exit 1
     asm="$asm -a $m.sched.s"
   done
-  python3 $opc/bcpl/sial2opc.py --opc7 $asm -a $cg/build/bcpllib.sched.s -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} $asm -a $cg/build/bcpllib.sched.s -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
 else
-  python3 $opc/bcpl/sial2opc.py --opc7 -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
+# an assembler program's "# sysrun-with: prog addr" lines: those BCPL programs, built for those
+# addresses (CODESTART), go in the image too (a CLI's test: software/clirun.s)
+if [ -e $src/$p.s ] && [ $src = $sw ]; then
+  sed -n 's/^ *# *sysrun-with: *//p' $src/$p.s | while read wp wa; do
+    ( cd $d && CODESTART=$wa IMAGE=1 LOAD= ./sysrun.sh $wp ) || exit 1
+    cat $d/build/$wp${CG:+.cg}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$wa${SIM:+.$SIM}/$wp.hex >> $p.hex
+  done || exit 1
+fi
 cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_jump.s $d/firmware/opc7sys_font.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
 [ -n "$IMAGE" ] && exit 0                  # IMAGE=1: the image only (the Makefile's images, for the board)
 if [ -n "$LOAD" ]; then
-  python3 $d/sysload.py $p.hex --text --ram-aw $aw > uart.in 2> load.sum || exit 1
+  python3 $d/sysload.py $p.hex --text --ram-aw $aw ${CODESTART:+--go $CODESTART} > uart.in 2> load.sum || exit 1
   printf '@01000\n00000000\n' > ram.hex                  # nothing loaded yet
 else
-  printf 'g\r' > uart.in
+  printf "g${CODESTART:+ ${CODESTART#0x}}\r" > uart.in
 fi
 [ -e $src/$p.stdin ] && cat $src/$p.stdin >> uart.in
 rm -f ps2.in; [ -e $src/$p.ps2 ] && cp $src/$p.ps2 ps2.in        # keys for sys_tb.v's PS/2 keyboard
@@ -107,10 +116,12 @@ tail -1 sim.log
 python3 - $LOAD <<'PY' || exit 1
 import sys
 out = open('uart.out', errors='replace').read()      # a break can cut a character short
-i, j = out.find('> g\n'), out.rfind('> g\n')
-if i < 0:
+import re
+gs = list(re.finditer(r'> g( [0-9A-Fa-f]+)?\n', out))     # the echoes of g (or g addr)
+if not gs:
     sys.exit('FAIL: no g in uart.out')
-open('prog.out', 'w').write(out[j + 4:])
+i = gs[0].start()
+open('prog.out', 'w').write(out[gs[-1].end():])
 if len(sys.argv) > 1:
     loader = out[:i].split('\n')
     if '?' in loader:
