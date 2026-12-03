@@ -19,3 +19,15 @@ IO_LOC "ps2_clk" 30;
 IO_LOC "ps2_dat" 31;
 IO_PORT "ps2_clk" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 IO_PORT "ps2_dat" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+// the TF (microSD) slot in SPI mode (03/12/2026, Sipeed's schematic v1.3): CLK pin 83 (through 22R),
+// CMD 82 as MOSI, DAT0 84 as MISO, DAT3 81 as chip select; all with 10k pull-ups to 3.3 V on the board.
+// DAT1 (85) and DAT2 (80) are unused in SPI mode and must stay high: they are also on headers J6 and
+// J5 (pin 4 of each), which should be left unconnected while a card is used. No card-detect switch.
+IO_LOC "sd_sck" 83;
+IO_LOC "sd_mosi" 82;
+IO_LOC "sd_miso" 84;
+IO_LOC "sd_cs_n" 81;
+IO_PORT "sd_sck" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_PORT "sd_mosi" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_PORT "sd_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_PORT "sd_cs_n" IO_TYPE=LVCMOS33 DRIVE=8;

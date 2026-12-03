@@ -27,6 +27,8 @@
         EQU     TIM2_CTL, 0x6A
         EQU     PS2_ST, 0x70           # the PS/2 receiver (opc7_ps2.v): bit 0 a byte waiting, 1 a bad frame, 2 a byte lost
         EQU     PS2_DATA, 0x71         # read: pop a byte
+        EQU     SPI_DATA, 0x80         # the SD card's SPI master (opc7_spi.v): a byte out and in
+        EQU     SPI_CTL, 0x81          # bit 0 busy, bit 1 chip select, bits 15-8 the clock divider
 
         # the system space
         EQU     CON_ON, 0xFFF00        # 1 if the loader's own output goes to the screen too

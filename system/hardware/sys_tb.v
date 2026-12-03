@@ -12,6 +12,7 @@
 // sdram_model.v (its clock delayed 4 ns, as on the Tang Nano 20K), loaded from ram.hex at the start;
 // VIDEO 1 (and VMODE) adds the display; its picture is not checked here (video_tb.v does that), but
 // +frame writes the frame at the end to frame.hex. A PS/2 keyboard sends ps2.in's bytes, if there is one.
+// An SD card (sdcard_model.v) holds the image sd.hex (SD_MB megabytes).
 // with RATIO 2 (-P sys_tb.RATIO=2) the SDRAM runs at half the system clock (CLK_KHZ: by default
 // 54000 x RATIO), capturing read data CAP_T system cycles after a READ (as the board build does).
 // Everything here (rst_n, rx, the TX decoder, the cycle count and the end) works on the clock's falling
@@ -22,6 +23,7 @@
 module sys_tb;
   parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
   parameter TICK_KHZ = CLK_KHZ;                  // the clock the timers report: lower for a faster tick
+  parameter SD_MB = 8;                           // the SD card image's size (sd.hex)
   reg clk = 0, rst_n = 0;
   wire tx, halted;
   reg  rx = 1'b1;
@@ -31,6 +33,8 @@ module sys_tb;
   wire pclk = VMODE ? pclk1 : clk, pce = VMODE ? 1'b1 : half;
   wire [31:0] gpio_out, gpio_oe;
   reg  kclk = 1'b1, kdat = 1'b1;                 // the PS/2 keyboard's lines (below)
+  wire sd_sck, sd_mosi, sd_miso, sd_cs_n;        // the SD card (sdcard_model.v, its image sd.hex: sysrun.sh)
+  sdcard_model #(.IMAGE("sd.hex"), .SIZE(SD_MB * 1048576)) sdcard(.sck(sd_sck), .mosi(sd_mosi), .cs_n(sd_cs_n), .miso(sd_miso));
   wire k_clk_oe, k_dat_oe;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
@@ -39,6 +43,7 @@ module sys_tb;
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
+    .sd_sck(sd_sck), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs_n(sd_cs_n),
     .sdram_clk(sclk), .sdram_cke(scke), .sdram_cs_n(scs_n), .sdram_ras_n(sras_n), .sdram_cas_n(scas_n),
     .sdram_we_n(swe_n), .sdram_addr(saddr), .sdram_ba(sba), .sdram_dqm(sdqm), .sdram_dq(sdq));
   sdram_model #(.T_CLK(4.0)) sdram(.clk(sclk), .cke(scke), .cs_n(scs_n), .ras_n(sras_n), .cas_n(scas_n), .we_n(swe_n),

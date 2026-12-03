@@ -1,0 +1,5 @@
+sdtest
+card ready, SDHC
+MBR: type 06 from block 00000800
+boot sector: mkfs.fat FAT16    label OPC7SYS    
+PASS

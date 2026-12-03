@@ -24,6 +24,7 @@ for p in $progs; do
   vary=; [ -e $d/expected/$p.vary ] && vary="--vary $d/expected/$p.vary"
   [ -n "$src" ] && [ -e $exp ] && [ -e build/$p$c/$p.hex ] || { echo "SKIP $p: no image or expected output" | tee -a $bt; continue; }
   [ -e $src/$p.ps2 ] && { echo "SKIP $p: its input is typed on the PS/2 keyboard ($p.ps2 in simulation)" | tee -a $bt; continue; }
+  [ -e $d/expected/$p.noboard ] && { echo "SKIP $p: $(head -1 $d/expected/$p.noboard)" | tee -a $bt; continue; }
   st=; [ -e $src/$p.stdin ] && st="--stdin $src/$p.stdin"
   r=$(python3 $d/sysload.py build/$p$c/$p.hex --port ${PORT:-/dev/ttyUSB1} --ram-aw ${RAM_AW:-20} --idle ${IDLE:-30} \
       --expect $exp $vary --out build/$p$c/board.out $st 2>&1)

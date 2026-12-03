@@ -21,6 +21,8 @@
 //   0x60-0x6A  the cycle counter, the clock in kHz (TIMER_KHZ) and two timers (opc7_int.v)
 //   0x70-0x71  the PS/2 keyboard receiver (opc7_ps2.v, 30/11/2026): status, data; interrupt source 4
 //              (a byte waiting). ps2_clk and ps2_dat are the lines; the _oe outputs would pull them low
+//   0x80-0x81  the SPI master for the SD card (opc7_spi.v, 03/12/2026): data, control (busy, chip
+//              select, the clock divider)
 //   with VIDEO 1 (24/11/2026), opc7_video.v's display: 0x40 its control, 0x41 the cursor, 0x1000-0x1FFF the 512 x 256
 //              frame by words, 0x4000-0x7FFF by bytes. An IN of these takes a cycle more than others.
 //              pclk is the pixel clock and pce its enable (VMODE 1: 64.8 MHz and 1; VMODE 0: clk and
@@ -55,6 +57,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   output halted,
   input pclk, input pce, output vid_r, output vid_g, output vid_b, output vid_hs, output vid_vs,
   input ps2_clk, input ps2_dat, output ps2_clk_oe, output ps2_dat_oe,
+  output sd_sck, output sd_mosi, input sd_miso, output sd_cs_n,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
   output sdram_we_n, output [10:0] sdram_addr, output [1:0] sdram_ba, output [3:0] sdram_dqm,
   inout [31:0] sdram_dq);
@@ -208,7 +211,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   wire        io    = io_v && io_a[15:8] == 8'h0;
   wire        io_rd = io && !io_we, io_wr = io && io_we;
   wire [3:0]  dev   = io_a[7:4];
-  wire [31:0] uart_rdata, intc_rdata, tim_rdata, ps2_rdata;
+  wire [31:0] uart_rdata, intc_rdata, tim_rdata, ps2_rdata, spi_rdata;
   wire        uart_rxr, uart_txr, ps2_rxr, irq;
   wire [1:0]  tim_ev;
   opc7_uart #(.DIV(UART_DIV)) uart(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h0), .wr(io_wr && dev == 4'h0),
@@ -217,6 +220,8 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   opc7_ps2 #(.CLK_KHZ(CLK_KHZ)) ps2(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h7), .wr(io_wr && dev == 4'h7),
                                    .a(io_a[0]), .wdata(io_wd[7:0]), .rdata(ps2_rdata), .ps2_clk(ps2_clk), .ps2_dat(ps2_dat),
                                    .clk_oe(ps2_clk_oe), .dat_oe(ps2_dat_oe), .rx_ready(ps2_rxr));
+  opc7_spi spi(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h8), .wr(io_wr && dev == 4'h8), .a(io_a[0]),
+               .wdata(io_wd[15:0]), .rdata(spi_rdata), .sck(sd_sck), .mosi(sd_mosi), .miso(sd_miso), .cs_n(sd_cs_n));
   opc7_intc #(.N(5), .EDGE(5'b00110)) intc(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h5), .a(io_a[3:0]),
     .wdata(io_wd), .rdata(intc_rdata), .src({ps2_rxr, uart_txr, tim_ev, uart_rxr}), .irq(irq));
   // TIMER_KHZ: the clock the timers report, CLK_KHZ but for sys_tb's runs with a faster tick
@@ -237,7 +242,8 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
   wire [31:0] cc_rdata = io_a[3:0] == 4'h0 && SDRAM && CACHE ? 32'h3 : 32'h0;
   wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata :
-                           dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : dev == 4'h7 ? ps2_rdata : 32'h0;
+                           dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : dev == 4'h7 ? ps2_rdata :
+                           dev == 4'h8 ? spi_rdata : 32'h0;
   // the display
   wire [31:0] vid_rdata;
   generate if (VIDEO) begin : video

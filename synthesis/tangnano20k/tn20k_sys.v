@@ -17,6 +17,7 @@ module tn20k_sys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, PLL_
   output vga_r, output vga_g, output vga_b, output vga_hs, output vga_vs,
 `endif
   inout ps2_clk, inout ps2_dat,
+  output sd_sck, output sd_mosi, input sd_miso, output sd_cs_n,     // the TF slot in SPI mode (tn20k_sys.cst)
   output O_sdram_clk, output O_sdram_cke, output O_sdram_cs_n, output O_sdram_cas_n, output O_sdram_ras_n,
   output O_sdram_wen_n, output [3:0] O_sdram_dqm, output [10:0] O_sdram_addr, output [1:0] O_sdram_ba,
   inout [31:0] IO_sdram_dq);
@@ -64,6 +65,7 @@ module tn20k_sys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, PLL_
     .gpio_in(32'h0), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(v_r), .vid_g(v_g), .vid_b(v_b), .vid_hs(v_hs), .vid_vs(v_vs),
     .ps2_clk(ps2_clk), .ps2_dat(ps2_dat), .ps2_clk_oe(ps2_clk_oe), .ps2_dat_oe(ps2_dat_oe),
+    .sd_sck(sd_sck), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs_n(sd_cs_n),
     .sdram_clk(O_sdram_clk), .sdram_cke(O_sdram_cke), .sdram_cs_n(O_sdram_cs_n), .sdram_ras_n(O_sdram_ras_n),
     .sdram_cas_n(O_sdram_cas_n), .sdram_we_n(O_sdram_wen_n), .sdram_addr(O_sdram_addr), .sdram_ba(O_sdram_ba),
     .sdram_dqm(O_sdram_dqm), .sdram_dq(IO_sdram_dq));
