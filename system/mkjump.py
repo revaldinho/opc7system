@@ -8,7 +8,7 @@
   ../software/opc7sys_slots.h  the same addresses for BCPL (GET by opc7sys.h)
 
 Run it after changing the table: python3 mkjump.py. A call's routine is the label pack_name in lower
-case (txt_output for TXT OUTPUT), in firmware/opc7sys_rom.s, opc7sys_screen.s or opc7sys_km.s. New calls go at the end of their
+case (txt_output for TXT OUTPUT), in firmware/opc7sys_rom.s, opc7sys_screen.s, opc7sys_km.s or opc7sys_sd.s. New calls go at the end of their
 pack, so that no slot moves; k, a vector's number, is the call's place in the whole table (the vectors
 are reset to these at reset and at each g, by jb_init).
 '''
@@ -26,6 +26,7 @@ TABLE = [   # (pack number, pack, [calls])
     (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
     (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),
     (7, 'IO',  ['IN', 'OUT', 'IN_BLOCK', 'OUT_BLOCK', 'FILL']),
+    (8, 'SD',  ['INIT', 'READ_BLOCK', 'STATUS']),            # the SD card (03/12/2026, opc7sys_sd.s)
 ]
 BCPL_ENTRY = BASE + 15 * PACK     # 0x09E0: sys(Sys_ext, JB_BCPL, slot, a1...a5), not a call of its own
 

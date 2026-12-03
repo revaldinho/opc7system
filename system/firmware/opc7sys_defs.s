@@ -37,6 +37,7 @@
         EQU     CON_OUT, 0xFFF03       # CON WRCH's outputs: bit 0 the UART, bit 1 the screen
         EQU     JB_R2, 0xFFF04         # JB_BCPL's copies of a call's r2 and r3, for BCPL
         EQU     JB_R3, 0xFFF05
+        EQU     SD_STATE, 0xFFF07      # the SD card: 0 not ready, else bit 0 ready, 1 SDHC, 2 version 2 (opc7sys_sd.s)
         EQU     CLI_RUN, 0xFFF06       # not 0 while a CLI runs a program: its end returns (__plat_exit) instead of halting
         EQU     INT_H, 0xFFF08         # 8 words: a program's handler for each interrupt source (0: none)
         EQU     KM_BUF, 0xFFF10        # 16 words: the keyboard's characters, a ring (opc7sys_km.s)

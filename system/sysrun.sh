@@ -42,7 +42,7 @@ if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .si
     || { cat $d/build/make.log; exit 1; }
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
-w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}${CODESTART:+.at$CODESTART}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
+w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}${SDTYPE:+.sdt$SDTYPE}${CODESTART:+.at$CODESTART}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s
 elif [ -n "$CG" ]; then                                 # the compiler (../compiler): each module from its
   cg=$(cd $d/../compiler && pwd)                        # .b, then scheduled; linked with its bcpllib
@@ -74,7 +74,7 @@ if [ -e $src/$p.s ] && [ $src = $sw ]; then
     cat $d/build/$wp${CG:+.cg}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$wa${SIM:+.$SIM}/$wp.hex >> $p.hex
   done || exit 1
 fi
-cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_jump.s $d/firmware/opc7sys_font.s > loader.s
+cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_sd.s $d/firmware/opc7sys_jump.s $d/firmware/opc7sys_font.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
 [ -n "$IMAGE" ] && exit 0                  # IMAGE=1: the image only (the Makefile's images, for the board)
@@ -87,7 +87,8 @@ fi
 [ -e $src/$p.stdin ] && cat $src/$p.stdin >> uart.in
 rm -f ps2.in; [ -e $src/$p.ps2 ] && cp $src/$p.ps2 ps2.in        # keys for sys_tb.v's PS/2 keyboard
 # the SD card's image (sys_tb.v's sdcard_model.v): build/sd16.hex, FAT16 (or SDIMG=fat32: build/sd32.hex),
-# made by mksdimg.py the first time
+# made by mksdimg.py the first time; SDTYPE=1 makes the card an SDSC one, SDTYPE=2 an SDSC version 1
+# (sdcard_model.v's TYPE)
 img=sd16; mb=8; [ "$SDIMG" = fat32 ] && { img=sd32; mb=40; }
 ( flock 9; [ -e $d/build/$img.hex ] || python3 $d/mksdimg.py $d/build/$img.img --fat ${img#sd} > /dev/null ) 9> $d/build/sdimg.lock || exit 1
 ln -sf $d/build/$img.hex sd.hex
@@ -96,7 +97,7 @@ ln -sf $d/build/$img.hex sd.hex
 # build/vl/<hash>/ (under a lock, so that sysall.sh's parallel runs share it); or with SIM=icarus,
 # Icarus (iverilog, vvp), whose runs have work files of their own (build/<prog>...icarus/). The two
 # run a program to the same cycle (sys_tb.v works on the falling edge for that).
-par="SD_MB=$mb ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ}"
+par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ}"
 hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/sdcard_model.v $d/../cpu/opc7hpcpu.v"
 if [ "$SIM" != icarus ]; then
   vd=$d/build/vl/$( (echo $par $hdl; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl

@@ -1,0 +1,2 @@
+# the speed of the reads, which depends on the clock
+^in [0-9]+ ms, [0-9]+ KB/s$

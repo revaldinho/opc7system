@@ -191,6 +191,7 @@ con_set_output:                        # r1 the outputs (bit 0 the UART, bit 1 t
         # (timer 1, source 1) and interrupts on. Uses r1-r3.
 sys_init:
         lsto    r0, TICKS
+        lsto    r0, SD_STATE           # the card not started (kept at g: a program needn't start it again)
         PUSH    (r13)
         jsr     r13, r0, jb_init
         POP     (r13)

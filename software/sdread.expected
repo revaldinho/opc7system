@@ -1,0 +1,6 @@
+sdread
+card ready, SDHC, version 2
+partition 1: type 06, blocks 14336 from 2048
+label OPC7SYS    
+256 blocks: sum 5D4A4F8D
+in 148 ms, 864 KB/s

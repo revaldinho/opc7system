@@ -24,6 +24,7 @@ module sys_tb;
   parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
   parameter TICK_KHZ = CLK_KHZ;                  // the clock the timers report: lower for a faster tick
   parameter SD_MB = 8;                           // the SD card image's size (sd.hex)
+  parameter SD_TYPE = 0;                         // the card: 0 SDHC, 1 SDSC, 2 SDSC version 1 (sdcard_model.v)
   reg clk = 0, rst_n = 0;
   wire tx, halted;
   reg  rx = 1'b1;
@@ -34,7 +35,7 @@ module sys_tb;
   wire [31:0] gpio_out, gpio_oe;
   reg  kclk = 1'b1, kdat = 1'b1;                 // the PS/2 keyboard's lines (below)
   wire sd_sck, sd_mosi, sd_miso, sd_cs_n;        // the SD card (sdcard_model.v, its image sd.hex: sysrun.sh)
-  sdcard_model #(.IMAGE("sd.hex"), .SIZE(SD_MB * 1048576)) sdcard(.sck(sd_sck), .mosi(sd_mosi), .cs_n(sd_cs_n), .miso(sd_miso));
+  sdcard_model #(.IMAGE("sd.hex"), .SIZE(SD_MB * 1048576), .TYPE(SD_TYPE)) sdcard(.sck(sd_sck), .mosi(sd_mosi), .cs_n(sd_cs_n), .miso(sd_miso));
   wire k_clk_oe, k_dat_oe;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;

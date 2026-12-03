@@ -13,6 +13,8 @@
 //   - CMD17: R1 0x00, NAC bytes of 0xFF, the token 0xFE, the 512 bytes of the block (arg is a block
 //     number), two CRC bytes (0xFF, unchecked by hosts in SPI mode)
 //   - CMD16: R1 (accepted); others: R1 0x04 (illegal command)
+//   - TYPE: 0 SDHC (the default), 1 SDSC version 2 (CCS clear: CMD17's argument a byte address, a
+//     multiple of 512), 2 SDSC version 1 (as 1, and CMD8 is an illegal command, R1 0x05)
 // Bytes are taken on SCK's rising edge, MSB first; MISO changes T_ODLY ns after the falling edge (and as
 // chip select falls), high when there is nothing to send or chip select is off. T_ODLY is the round
 // trip as the system sees it on the Tang Nano 20K (03/12/2026): the card's output delay (up to 14 ns
@@ -20,7 +22,8 @@
 // 37-38 ns (sampling at the rising edge failed there from 13.5 MHz, a 37 ns half period, up). Each response comes NCR (1) bytes after the command.
 // It counts commands by kind for the testbench (n_cmd17...) and reports what it does with +sdtrace.
 `timescale 1ns / 1ps
-module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NAC = 4, T_ODLY = 38.0) (
+module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NAC = 4, T_ODLY = 38.0,
+                      TYPE = 0) (
   input sck, input mosi, input cs_n, output miso);
 
   reg [7:0] mem [0:SIZE-1];
@@ -64,7 +67,8 @@ module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NA
         app = 1'b0;
       end else if (c == 6'd8) begin
         n_cmd8 = n_cmd8 + 1;
-        if (cmd[5] != 8'h87 && arg == 32'h000001AA) put(8'h09);
+        if (TYPE == 2) put(8'h05);                        // a version 1 card: an illegal command
+        else if (cmd[5] != 8'h87 && arg == 32'h000001AA) put(8'h09);
         else begin put(8'h01); put(8'h00); put(8'h00); put(arg[15:8]); put(arg[7:0]); end
         app = 1'b0;
       end else if (c == 6'd55) begin
@@ -79,13 +83,17 @@ module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NA
       end else if (c == 6'd58) begin
         n_cmd58 = n_cmd58 + 1;
         put(idle ? 8'h01 : 8'h00);
-        put(idle ? 8'h00 : 8'hC0); put(8'hFF); put(8'h80); put(8'h00);   // OCR: busy bit 31, CCS bit 30
+        put(idle ? 8'h00 : TYPE == 0 ? 8'hC0 : 8'h80); put(8'hFF); put(8'h80); put(8'h00);   // OCR: busy bit 31, CCS bit 30
         app = 1'b0;
       end else if (c == 6'd16) begin
         put(idle ? 8'h01 : 8'h00);
         app = 1'b0;
+      end else if (c == 6'd17 && !idle && TYPE != 0 && arg[8:0] != 0) begin
+        put(8'h20);                                       // SDSC: a byte address not on a block: address error
+        app = 1'b0;
       end else if (c == 6'd17 && !idle) begin
         n_cmd17 = n_cmd17 + 1;
+        if (TYPE != 0) arg = arg >> 9;                    // SDSC: byte addresses
         put(8'h00);
         for (k = 0; k < NAC; k = k + 1) put(8'hFF);
         put(8'hFE);

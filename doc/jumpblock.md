@@ -32,9 +32,11 @@ documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the sc
 | 0xFFF02 | SCR_FLAG: 1 if there is a display (found at reset and at each g) |
 | 0xFFF03 | CON_OUT: CON WRCH's outputs (bit 0 the UART, bit 1 the screen) |
 | 0xFFF04-05 | JB_R2, JB_R3: the last BCPL call's r2 and r3 |
+| 0xFFF06 | CLI_RUN: not 0 while a CLI runs a program (its end returns instead of halting) |
+| 0xFFF07 | SD_STATE: the SD card's state (the SD pack) |
 | 0xFFF08-0F | INT_H: a program's handler for each interrupt source (0: none) |
 | 0xFFF10-3F | free, for more variables (the keyboard buffer's pointers, Escape...) |
-| 0xFFF40-0xFFF7F | the vectors (64: 40 calls now) |
+| 0xFFF40-0xFFF7F | the vectors (64: 48 calls now) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
 
 They are all in `system/firmware/opc7sys_defs.s`, with the I/O ports. If the space fills, it grows down to
@@ -180,8 +182,22 @@ BCPL has no IN or OUT, so these are calls.
 | 3 | IO OUT BLOCK | r1 port, r2 address, r3 n | |
 | 4 | IO FILL | r1 port, r2 value, r3 n | |
 
-That uses 8 packs. The next devices (CPC-CPLINK, an SD card) would want packs of their own, in
-0x0900-0x09DF; 0x09E0 is JB_BCPL.
+### 0x0900 SD: the SD card (pack 8, our own; 03/12/2026)
+
+The TF slot's card in SPI mode (`system/firmware/opc7sys_sd.s`; `doc/storage.md`). The state is
+SD_STATE: cleared at reset, kept at each g, so a program needn't start the card again.
+
+| n | Name | In | Out | Notes |
+|---|---|---|---|---|
+| 0 | SD INIT | | r1 the state, C set; failed: r1 0, C clear, r2 step * 256 + the byte that was wrong | steps: 1 CMD0, 2 CMD8, 3 ACMD41, 4 CMD58, 5 CMD16; up to about 2 s |
+| 1 | SD READ BLOCK | r1 block number, r2 address | r1 1, C set; failed: r1 0, C clear, r2 the error | 128 words, BCPL's byte order (buf%i is byte i); errors: 0 not started, 0x1nn R1, 0x2nn error token, 0x300 timeout |
+| 2 | SD STATUS | | r1 the state | 0 not started, else bit 0 ready, bit 1 SDHC, bit 2 version 2 |
+
+SD WRITE BLOCK will be added at the pack's end (storage.md, section 6). SDSC cards (byte
+addresses, version 1 or 2) are handled: SD READ BLOCK takes a block number for every card.
+
+That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, in 0x0920-0x09DF;
+0x09E0 is JB_BCPL.
 
 ## Fixed addresses
 
@@ -189,11 +205,11 @@ That uses 8 packs. The next devices (CPC-CPLINK, an SD card) would want packs of
 |---|---|
 | 0x0000 | reset: to the loader |
 | 0x0002, 0x0004 | interrupt vectors: to int_handler |
-| 0x0800-0x09FF | the jump block (16 packs reserved, 8 used; JB_BCPL at 0x09E0) |
+| 0x0800-0x09FF | the jump block (16 packs reserved, 9 used; JB_BCPL at 0x09E0) |
 | 0xFFF00-0xFFFFF | the system space, as above |
 
 Everything else may move: the loader at 0x0200, the font at 0x0600 and the routines from 0x0A00
-(to 0x0C6D now; 0x0006-0x01FF and 0x0400-0x05FF are free too). sysimg.py fails a ROM in which
+(to 0x0EB8 now, 03/12/2026; 0x0006-0x01FF and 0x0400-0x05FF are free too). sysimg.py fails a ROM in which
 two parts were assembled over each other. The font's address can be had from a call (TXT GET FONT,
 if a program wants it).
 

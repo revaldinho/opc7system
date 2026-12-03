@@ -37,20 +37,29 @@ image is a real FAT filesystem made on the host (`mkfs.fat`, `mtools`), so the w
 FAT and streams, runs in simulation with Verilator before a card is used; then a real card on the
 board, filled on the Mac.
 
-## 2. The card's commands: an SD pack in the jump block
+## 2. The card's commands: an SD pack in the jump block (done 03/12/2026)
 
-In the ROM (assembler), because the boot (section 5) needs them before any program is loaded:
+In the ROM (assembler, `system/firmware/opc7sys_sd.s`), because the boot (section 5) needs them
+before any program is loaded. Pack 8, 0x0900; the calls in detail are in `doc/jumpblock.md`:
 
 | Call | In | Out |
 |---|---|---|
-| SD INIT | | C set if a card answered; r1 its type (SDSC byte addresses, SDHC block addresses) |
-| SD READ BLOCK | r1 block number, r2 address | the 512 bytes as 128 words; C set if read |
-| SD WRITE BLOCK | r1 block number, r2 address | C set if written (later: section 6) |
-| SD STATUS | | r1 status bits (card present, initialised, type) |
+| SD INIT | | r1 the state, C set; failed: r1 0, C clear, r2 where it failed |
+| SD READ BLOCK | r1 block number, r2 address | the 512 bytes as 128 words (buf%i byte i); r1 1, C set; failed: r1 0, C clear, r2 the error |
+| SD STATUS | | r1 the state: 0 not started, else bit 0 ready, bit 1 SDHC, bit 2 version 2 |
+| SD WRITE BLOCK | r1 block number, r2 address | later (section 6), at the pack's end |
 
-The start-up sequence (CMD0, CMD8, ACMD41 until ready, CMD58) at 400 kHz, then the fast clock;
-timeouts on every wait. About 300-400 words. The ROM has about 1,600 free (0x0DC6-0x0FFF,
-0x0006-0x01FF, 0x0400-0x05FF).
+The start-up (80 clocks, CMD0 until 0x01, CMD8, ACMD41 until ready, CMD58; CMD16 for SDSC) at
+400 kHz, then reads at 20 MHz; timeouts on every wait. SDHC and SDSC cards, version 1 or 2: the
+card model (`sdcard_model.v`) plays all three (`SDTYPE=1` or `2` for `sysrun.sh`). About 240
+words: the ROM's routines now end at 0x0EB8, leaving about 330 words to 0x0FFF (and 0x0006-0x01FF,
+0x0400-0x05FF) for the boot's FAT reading.
+
+Tests: `software/sdtest.s` (assembler) and `software/sdread.b` (BCPL: `sys(Sys_ext, SD_INIT)`,
+`callrom(SD_READ_BLOCK, block, buf)`; the partition's first 256 blocks summed and timed). On the
+board with a 16 GB card: 320 KB/s, the card's access time (about 1.1 ms a block before its data)
+the most of it; simulation, without that wait, 1.3 MB/s at 81 MHz. CMD18 (several blocks a
+command) would save most of the wait, if loading programs needs it.
 
 ## 3. FAT: a BCPL module, read-only first
 

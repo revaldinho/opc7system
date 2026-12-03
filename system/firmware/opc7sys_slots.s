@@ -45,5 +45,8 @@
         EQU     IO_IN_BLOCK,       0x08E2
         EQU     IO_OUT_BLOCK,      0x08E3
         EQU     IO_FILL,           0x08E4
+        EQU     SD_INIT,           0x0900
+        EQU     SD_READ_BLOCK,     0x0901
+        EQU     SD_STATUS,         0x0902
         EQU     JB_BCPL,           0x09E0    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)
-        EQU     JB_N,              45          # the number of vectors
+        EQU     JB_N,              48          # the number of vectors

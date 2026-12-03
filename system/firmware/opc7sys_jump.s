@@ -48,6 +48,9 @@ jb_defaults:
         WORD    io_in_block
         WORD    io_out_block
         WORD    io_fill
+        WORD    sd_init
+        WORD    sd_read_block
+        WORD    sd_status
 
         ORG     0x0800                 # KL
         lld     pc, JV + 0              # KL VERSION
@@ -109,6 +112,11 @@ jb_defaults:
         lld     pc, JV + 42             # IO IN BLOCK
         lld     pc, JV + 43             # IO OUT BLOCK
         lld     pc, JV + 44             # IO FILL
+
+        ORG     0x0900                 # SD
+        lld     pc, JV + 45             # SD INIT
+        lld     pc, JV + 46             # SD READ BLOCK
+        lld     pc, JV + 47             # SD STATUS
 
         ORG     0x09E0
         lmov    pc, jb_bcpl            # JB_BCPL
