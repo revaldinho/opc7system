@@ -21,7 +21,8 @@
 //                       directory, #x01 read-only, #x02 hidden, #x04 system, #x20 archive
 //   fatinfo()           12, 16 or 32 when mounted (FAT12 is refused), else 0
 //   fatresult2          why the last call failed: fe_nocard, fe_nofs, fe_notfound, fe_read, fe_full,
-//                       fe_badname (not 8.3), fe_denied (a directory, or read-only), fe_write
+//                       fe_badname (not 8.3), fe_denied (a directory, or read-only), fe_write,
+//                       fe_nomem (getvec gave 0)
 // Writing: the FAT is changed through one cached block, written to every copy when another block is
 // needed and at fatclose; clusters are taken from a hint onwards; FAT32's FSInfo free count is set to
 // unknown (0xFFFFFFFF) at the first change, as the specification allows. Files are written in order
@@ -63,8 +64,7 @@ STATIC {
   fatdirty = FALSE                        // fatbuf changed
   nextfree = 2                            // where to look for a free cluster
   scanidx = 0; scanlfn = 0                // scandir: the entry given to fn, and its long name's first
-  freeh = 0                               // closed handles, for the next opens (the syslib's freevec
-}                                         // gives nothing back: a CLI opens files for ever)
+}
 
 LET rdblock(b, v) = callrom(SD_READ_BLOCK, b, v) = 1
 AND wrblock(b, v) = callrom(SD_WRITE_BLOCK, b, v) = 1
@@ -120,6 +120,7 @@ AND fatmount() = VALOF
   rootclus := 0
   IF nclus >= 65525 DO rootclus := get32(v, 44)
   UNLESS fatbuf DO fatbuf := getvec(127)
+  UNLESS fatbuf RESULTIS fail(fe_nomem)
   nfats, fatsz, volstart := nf, fsz, vol
   fsinfo := rootclus -> vol + get16(v, 48), 0
   fsinval, nextfree := FALSE, 2
@@ -246,8 +247,8 @@ AND hblock(h, k) = VALOF
 }
 
 AND newh(first, size, isdir) = VALOF
-{ LET h = freeh
-  TEST h THEN freeh := h!0 ELSE h := getvec(h_upb)
+{ LET h = getvec(h_upb)
+  UNLESS h RESULTIS fail(fe_nomem)
   IF isdir & first = 0 & mounted = 32 DO first := rootclus      // ".." of a top directory
   h!h_first, h!h_clus, h!h_cidx := first, first, 0
   h!h_size := isdir -> maxint, size
@@ -288,7 +289,7 @@ AND fatclose(h) = VALOF
   UNLESS h RESULTIS TRUE
   IF h!h_write DO
     ok := wflush(h) & fatflush() & setent(h!h_eblk, h!h_eoff, 0, h!h_first, h!h_size)
-  h!0 := freeh; freeh := h
+  freevec(h)
   RESULTIS ok
 }
 
@@ -380,6 +381,7 @@ AND fatopen(path) = VALOF
   LET h, i = 0, 1
   UNLESS mountfirst() RESULTIS 0
   h := newh((mounted = 32 -> rootclus, 0), 0, TRUE)    // the root (a conditional argument needs brackets)
+  UNLESS h RESULTIS 0
   { LET n = 0
     WHILE i <= path%0 & (path%i = '/' | path%i = '\') DO i := i + 1
     IF i > path%0 RESULTIS h
@@ -396,6 +398,7 @@ AND fatopen(path) = VALOF
     }
     fatclose(h)
     h := newh(arg!1, arg!2, (arg!3 & #x10) ~= 0)
+    UNLESS h RESULTIS 0
   } REPEAT
 }
 
@@ -534,6 +537,7 @@ AND fatcreate(path) = VALOF
        }
   fatclose(d)
   h := newh(0, 0, FALSE)
+  UNLESS h RESULTIS 0
   h!h_write, h!h_eblk, h!h_eoff := TRUE, b, (e & 15) << 5
   RESULTIS h
 }

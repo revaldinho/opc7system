@@ -43,8 +43,9 @@ for s in $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src
 [ -e $sw/$p.s ] && src=$sw                              # an assembler program
 [ -n "$src" ] || { echo "no $p.b or $p.s in software, nor $p.sial in claude-tests or bcpltests"; exit 2; }
 mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial -f $src/fat.sial"   # ../software's streams
+heap=; [ -n "$mods" ] && heap="-f $src/heap.sial"      # and its getvec and freevec (heap.b), after the library's
 if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .sial files aren't kept in git: make them
-  ( flock 9; make -s -C $sw $p.sial ${mods:+streams.sial devices.sial fat.sial} > $d/build/make.log 2>&1 ) 9> $d/build/make.lock \
+  ( flock 9; make -s -C $sw $p.sial ${mods:+streams.sial devices.sial fat.sial heap.sial} > $d/build/make.log 2>&1 ) 9> $d/build/make.lock \
     || { cat $d/build/make.log; exit 1; }
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
@@ -60,16 +61,16 @@ elif [ -n "$CG" ]; then                                 # the compiler (../compi
   getlinks() { local f g; for g in $(sed -n 's/^ *GET *"\([^"]*\)".*/\1/p' $1); do
       for f in $g $g.b $g.h; do [ -f $src/$f ] && [ ! -e $f ] && { ln -s $src/$f $f; getlinks $src/$f; }; done; done; }
   asm=
-  for m in $p ${mods:+streams devices fat}; do
+  for m in $p ${mods:+streams devices fat} ${heap:+heap}; do
     ln -sf $src/$m.b $m.b; getlinks $src/$m.b
     cintsys -c bcplopc7 $m.b to $m.cg.s noselst > $m.cg.log 2>&1
     [ $? = 0 ] && ! grep -qi error $m.cg.log || { cat $m.cg.log; rm -f $m.cg.s; exit 1; }
     python3 $cg/opc7sched.py $m.cg.s $m.sched.s || exit 1
-    asm="$asm -a $m.sched.s"
+    [ $m = heap ] || asm="$asm -a $m.sched.s"
   done
-  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} $asm -a $cg/build/bcpllib.sched.s -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} $asm -a $cg/build/bcpllib.sched.s ${heap:+-a heap.sched.s} -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
 else
-  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib $heap -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }

@@ -203,8 +203,9 @@ lines from the console (the keyboard or the UART), echoed, with backspace:
 Names are matched without regard to case, long names included. Running a program: the header
 checked (a program, built for 0x20000 up), 0x20000-0xFDFFF zeroed, the words read, the checksum
 checked, the caches flushed, `CLI_RUN` set and the entry called; afterwards `CON_OUT` is put back.
-`fat.b` and the `SD:` device now reuse closed handles and streams, since the syslib's `freevec`
-gives nothing back and a CLI opens files for ever.
+Programs using the system's library get `heap.b`'s `getvec` and `freevec` (04/12/2026, below), so
+the CLI's closed handles and streams are given back; its `mem` command shows the heap's free words
+and largest block, the same before and after its test's commands.
 
 Tests: `BOOT=1 ./sysrun.sh cli` boots it from a card image which also holds the programs listed in
 `software/cli.sdfiles` (`HELLO.BIN`, `SUBDIR/CMP.BIN`, built for 0x20000), with `cli.stdin`'s
@@ -215,6 +216,21 @@ For a real card, `system/mkcard.sh` makes `build/card/`: `CLI.BIN` and a set of 
 Later ideas: the serial loader's commands for receiving a program over the UART; a BASIC in its
 place, as vintage computers had, or a file browser and launcher in the style of Norton Commander /
 Midnight Commander on the display.
+
+## The heap (04/12/2026)
+
+BLIB's `getvec` only moved the syslib's heap pointer down (`Sys_getvec`), `freevec` gave nothing
+back, and running out wasn't noticed: the heap went on into the frames. `software/heap.b` replaces
+them for programs using the system's library (`sysrun.sh` links it after the library on both
+routes, so its definitions take globals 25 and 27, and the library's own calls come to it too): a
+first-fit allocator over a free list in address order, a size word before each block (negative
+while in use, so freeing a bad pointer or freeing twice is caught: it aborts), merging a freed
+block with its free neighbours, and `getvec` giving 0 when nothing fits. `maxvec()` (global 274)
+and `heapfree()` (275) report on it. The arena is taken at the first `getvec`: from the old heap's
+top (the program's `--heapstart`) down to a quarter of the way from the BCPL frames' start (G +
+0x1000, from where they grow up), which leaves that quarter for the frames. `software/heaptest.b`
+tests it: 3000 random gets and frees with each vector's pattern checked, everything merged back
+into one block, and filling the arena until `getvec` gives 0.
 
 ## 6. Writing files (done 04/12/2026, in simulation)
 

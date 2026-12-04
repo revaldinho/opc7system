@@ -1,0 +1,9 @@
+heaptest
+free at the start: one block
+getvec(free + 10): 0, as it should be
+getvec(-1): 0, as it should be
+3000 steps: 1550 gets, 1450 frees, 0 refused
+all freed: one block again, as at the start
+getvec(999) until 0: the arena filled
+all freed: one block again
+PASS

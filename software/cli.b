@@ -7,6 +7,7 @@
 //   dir [path], ls     the directory's entries        cd [path]      the current directory (cd .., cd /)
 //   type file, cat     a file's text                  cls            clear the screen
 //   mount              read the card again (after changing it)       help, quit
+//   mem                the CLI's heap: words free, the largest block
 //   name               run name or name.BIN, from the current directory or the root
 GET "libhdr"
 GET "opc7sys"
@@ -177,6 +178,7 @@ AND help() BE
   writes("type file    show a text file (cat)*n")
   writes("cls          clear the screen*n")
   writes("mount        read the card again*n")
+  writes("mem          the CLI's free memory*n")
   writes("name         run name or name.BIN*n")
   writes("quit         end the CLI*n")
 }
@@ -201,6 +203,7 @@ AND start() = VALOF
     ELSE TEST same(c0, "type") | same(c0, "cat") THEN cmd_type()
     ELSE TEST same(c0, "cls") THEN sys(Sys_ext, TXT_CLEAR, 0)
     ELSE TEST same(c0, "mount") THEN { cwd%0 := 0; UNLESS fatmount() DO fail("SD:") }
+    ELSE TEST same(c0, "mem") THEN writef("%n words free, the largest block %n*n", heapfree(), maxvec() + 1)
     ELSE TEST same(c0, "help") THEN help()
     ELSE TEST same(c0, "quit") THEN BREAK
     ELSE UNLESS runprog(c0) DO writef("%s: not a command or a program*n", c0)

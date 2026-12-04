@@ -63,7 +63,9 @@ GLOBAL {
   fatwrch: 271        // (h, ch)               TRUE, or FALSE
   fatwrite: 272       // (h, v, n)             n bytes from v%0...: how many were written
   fatdelete: 273      // (path)                TRUE, or FALSE
+  maxvec: 274         // ()                    the largest upb getvec would give now (heap.b)
+  heapfree: 275       // ()                    the heap's free words
 }
 MANIFEST {
-  fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8
+  fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8; fe_nomem = 9
 }

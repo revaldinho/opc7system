@@ -5,8 +5,11 @@ cd [path]    change directory (.. up, / the root)
 type file    show a text file (cat)
 cls          clear the screen
 mount        read the card again
+mem          the CLI's free memory
 name         run name or name.BIN
 quit         end the CLI
+/> mem
+83557 words free, the largest block 83556
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -53,9 +56,9 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    33660
+CLI.BIN                    45984
 HELLO.BIN                  12828
-SDDIR.BIN                  27848
+SDDIR.BIN                  39980
 48 entries
 /> cd subdir
 /subdir> dir
@@ -159,9 +162,9 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 33660
+  CLI.BIN 45984
   HELLO.BIN 12828
-  SDDIR.BIN 27848
+  SDDIR.BIN 39980
 48 entries
 SUBDIR:
     Deeper/
@@ -214,9 +217,11 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    33660
+CLI.BIN                    45984
 HELLO.BIN                  12828
-SDDIR.BIN                  27848
+SDDIR.BIN                  39980
 48 entries
+/> mem
+83557 words free, the largest block 83556
 /> quit
 bye

@@ -1,2 +1,4 @@
 # the program files' sizes, which depend on the route (CG makes smaller programs)
 ^ *[A-Z]+\.BIN +[0-9]+$
+# the heap's free words, which depend on the CLI's size
+^[0-9]+ words free, the largest block [0-9]+$

@@ -1,1 +1,24 @@
-helpdircd subdirdirtype inner.txtcd deepertype end.txtcd ../..hellohello.bin/subdir/cmpcd subdircmpcd /notheretype nothere.txtcd hello.txtls /subdir/deepertype f05.txtsddirdirquit
+help
+mem
+dir
+cd subdir
+dir
+type inner.txt
+cd deeper
+type end.txt
+cd ../..
+hello
+hello.bin
+/subdir/cmp
+cd subdir
+cmp
+cd /
+nothere
+type nothere.txt
+cd hello.txt
+ls /subdir/deeper
+type f05.txt
+sddir
+dir
+mem
+quit
