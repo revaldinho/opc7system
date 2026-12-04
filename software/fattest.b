@@ -102,7 +102,7 @@ AND start() = VALOF
   check("not found why", fatresult2, fe_notfound)
   check("not in dir", findinput("SD:subdir/hello.txt"), 0)
   check("a dir", findinput("SD:subdir"), 0)
-  check("no writing", findoutput("SD:new.txt"), 0)
+  check("no writing a dir", findoutput("SD:subdir"), 0)   // (files can be written since step 6)
   check("UART still", findoutput("UART:") ~= 0, TRUE)
   selectinput(findinput("UART:"))
 

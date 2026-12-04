@@ -51,6 +51,7 @@ jb_defaults:
         WORD    sd_init
         WORD    sd_read_block
         WORD    sd_status
+        WORD    sd_write_block
 
         ORG     0x0800                 # KL
         lld     pc, JV + 0              # KL VERSION
@@ -117,6 +118,7 @@ jb_defaults:
         lld     pc, JV + 45             # SD INIT
         lld     pc, JV + 46             # SD READ BLOCK
         lld     pc, JV + 47             # SD STATUS
+        lld     pc, JV + 48             # SD WRITE BLOCK
 
         ORG     0x09E0
         lmov    pc, jb_bcpl            # JB_BCPL

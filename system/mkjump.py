@@ -26,7 +26,7 @@ TABLE = [   # (pack number, pack, [calls])
     (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
     (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),
     (7, 'IO',  ['IN', 'OUT', 'IN_BLOCK', 'OUT_BLOCK', 'FILL']),
-    (8, 'SD',  ['INIT', 'READ_BLOCK', 'STATUS']),            # the SD card (03/12/2026, opc7sys_sd.s)
+    (8, 'SD',  ['INIT', 'READ_BLOCK', 'STATUS', 'WRITE_BLOCK']),   # the SD card (03/12/2026, opc7sys_sd.s; write 04/12)
 ]
 BCPL_ENTRY = BASE + 15 * PACK     # 0x09E0: sys(Sys_ext, JB_BCPL, slot, a1...a5), not a call of its own
 

@@ -37,20 +37,21 @@ AND both_wr(scb, ch)   = VALOF { screen_wr(scb, ch); RESULTIS sawrch(ch) }
 AND nil_wr(scb, ch)    = TRUE
 AND nil_rd(scb)        = endstreamch
 
-// SD: files (fat.b), read-only: a stream of its own for each, closed by endstream
+// SD: files (fat.b), read or written (from the start): a stream of its own for each, closed by endstream
 AND sd_rd(scb)  = fatrdch(scb!sd_h)
+AND sd_wr(scb, ch) = fatwrch(scb!sd_h, ch)
 AND sd_end(scb) BE { fatclose(scb!sd_h); scb!0 := sdfree; sdfree := scb }   // kept for the next open
 AND sd_open(path, write) = VALOF
 { LET h, scb = 0, 0
-  IF write RESULTIS 0
-  h := fatopen(path)
+  h := write -> fatcreate(path), fatopen(path)            // writing (04/12/2026): from the file's start
   UNLESS h RESULTIS 0
   IF fatsize(h) = maxint DO { fatclose(h); RESULTIS 0 }    // a directory
   scb := sdfree
   TEST scb THEN sdfree := scb!0 ELSE scb := getvec(sd_upb)
   FOR i = 0 TO sd_upb DO scb!i := 0
-  scb!scb_id, scb!scb_type := id_inscb, 0
-  scb!scb_rdfn, scb!scb_endfn := sd_rd, sd_end
+  scb!scb_id, scb!scb_type := (write -> id_outscb, id_inscb), 0
+  TEST write THEN scb!scb_wrfn := sd_wr ELSE scb!scb_rdfn := sd_rd
+  scb!scb_endfn := sd_end
   scb!sd_h := h
   RESULTIS scb
 }

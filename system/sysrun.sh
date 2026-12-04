@@ -124,6 +124,7 @@ fi
 # run a program to the same cycle (sys_tb.v works on the falling edge for that).
 par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ}"
 hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/sdcard_model.v $d/../cpu/opc7hpcpu.v"
+rm -f sdwrites.hex sdafter.img
 if [ "$SIM" != icarus ]; then
   vd=$d/build/vl/$( (echo $par $hdl; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl
   ( flock 9
@@ -161,6 +162,13 @@ if len(sys.argv) > 1:
     if open('load.sum').read().strip() not in loader:
         sys.exit('FAIL: the loader\'s sum is not the image\'s (uart.out, load.sum)')
 PY
+# the card after the run (04/12/2026): its writes (sdcard_model.v's log) applied to a copy of its image,
+# sdafter.img; <prog>.sdcheck, a shell script run here with it as \$1, adds what it says to prog.out
+if [ -e sdwrites.hex ]; then python3 $d/sdapply.py $(readlink -f sd.hex | sed 's/\.hex$/.img/') sdwrites.hex sdafter.img 2> /dev/null; fi
+if [ -e $src/$p.sdcheck ]; then
+  [ -e sdafter.img ] || cp $(readlink -f sd.hex | sed 's/\.hex$/.img/') sdafter.img
+  bash $src/$p.sdcheck sdafter.img >> prog.out 2>&1
+fi
 exp=$d/expected/$p.expected; [ -e $exp ] || exp=$src/$p.expected; [ -e $exp ] || exp=$src/$p.emu.stdout
 vary=$d/expected/$p.vary; [ -e $vary ] || vary=
 if [ -e $exp ]; then

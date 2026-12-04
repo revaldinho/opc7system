@@ -1,0 +1,7 @@
+sdwrite
+the partition's last block, 16383, and the one before
+patterns written and read back: the same
+64 writes in 34 ms, 941 KB/s
+restored: PASS
+the card: 68 blocks written
+the card as it was

@@ -192,8 +192,9 @@ SD_STATE: cleared at reset, kept at each g, so a program needn't start the card 
 | 0 | SD INIT | | r1 the state, C set; failed: r1 0, C clear, r2 step * 256 + the byte that was wrong | steps: 1 CMD0, 2 CMD8, 3 ACMD41, 4 CMD58, 5 CMD16; up to about 2 s |
 | 1 | SD READ BLOCK | r1 block number, r2 address | r1 1, C set; failed: r1 0, C clear, r2 the error | 128 words, BCPL's byte order (buf%i is byte i); errors: 0 not started, 0x1nn R1, 0x2nn error token, 0x300 timeout |
 | 2 | SD STATUS | | r1 the state | 0 not started, else bit 0 ready, bit 1 SDHC, bit 2 version 2 |
+| 3 | SD WRITE BLOCK | r1 block number, r2 address | r1 1, C set; failed: r1 0, C clear, r2 the error | 128 words written as the block, done when it returns (04/12/2026); errors: 0 not started, 0x1nn R1, 0x2nn the data response, 0x300 busy too long |
 
-SD WRITE BLOCK will be added at the pack's end (storage.md, section 6). SDSC cards (byte
+SD WRITE BLOCK was added at the pack's end (04/12/2026, storage.md section 6). SDSC cards (byte
 addresses, version 1 or 2) are handled: SD READ BLOCK takes a block number for every card.
 
 That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, in 0x0920-0x09DF;
@@ -210,7 +211,7 @@ That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, 
 | 0xFFF00-0xFFFFF | the system space, as above |
 
 Everything else may move: the loader at 0x0200, the font at 0x0600 and the routines from 0x0A00
-(to 0x0EB8 now, 03/12/2026; 0x0400-0x05FF is free too). sysimg.py fails a ROM in which
+(to 0x0F05 now, 04/12/2026; 0x0400-0x05FF is free too). sysimg.py fails a ROM in which
 two parts were assembled over each other. The font's address can be had from a call (TXT GET FONT,
 if a program wants it).
 

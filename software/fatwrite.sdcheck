@@ -1,0 +1,22 @@
+# fatwrite.b's card afterwards ($1, sysrun.sh): fsck.fat's view of its filesystem, and mtools' of the files
+python3 - "$1" <<'PY'
+import sys, subprocess, os
+img = open(sys.argv[1], 'rb').read()
+first = int.from_bytes(img[454:458], 'little')         # the partition (mksdimg.py's images have one)
+open('part.img', 'wb').write(img[first * 512:])
+r = subprocess.run(['fsck.fat', '-n', 'part.img'], capture_output=True, text=True)
+lines = [l for l in r.stdout.splitlines()[1:] if l.strip()
+         and 'Free cluster summary uninitialized' not in l]   # FAT32: fat.b sets it unknown, on purpose
+print('fsck.fat: exit %d' % r.returncode)
+for l in lines:
+    print('  ' + l)
+def m(*a):
+    return subprocess.run(['mtype', '-i', 'part.img'] + list(a), capture_output=True).stdout
+print('mtools NEW.TXT: %r' % m('::NEW.TXT').decode())
+print('mtools HELLO.TXT: %r' % m('::HELLO.TXT').decode())
+print('mtools subdir/stream.txt: %r' % m('::SUBDIR/STREAM.TXT').decode())
+big = m('::SUBDIR/BIG.DAT')
+print('mtools SUBDIR/big.dat: %d bytes, %s' % (len(big), 'right' if big == bytes(((i * 13 + i // 509) & 255) for i in range(70000)) else 'WRONG'))
+r = subprocess.run(['mdir', '-i', 'part.img', '-b', '::SUBDIR/DEEPER'], capture_output=True, text=True)
+print('mtools SUBDIR/Deeper: %d entries' % len(r.stdout.split()))
+PY

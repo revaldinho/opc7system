@@ -9,6 +9,10 @@
         #                BCPL's byte order (its byte 0 in bits 7-0 of the first word, so buf%i is byte i);
         #                r1 1, C set; failed: r1 0, C clear, r2 the error: 0 card not started, 0x1nn the
         #                command's R1, 0x2nn an error token, 0x300 no data in time
+        # SD WRITE BLOCK r1 a block number, r2 an address: its 128 words written as the block (as SD READ
+        #                BLOCK's order); r1 1, C set once the card has finished; failed: r1 0, C clear, r2
+        #                the error: 0 card not started, 0x1nn the command's R1, 0x2nn the data response
+        #                (not 0bxxx00101, accepted), 0x300 still busy after about half a second
         # SD STATUS      r1 := the state: 0 not started, else bit 0 ready, bit 1 SDHC (block addresses;
         #                SDSC cards take byte addresses, which SD READ BLOCK makes from the block number),
         #                bit 2 a version 2 card
@@ -261,4 +265,79 @@ rb_off: mov     r4, r2
         # ---------------------------------------------------------------- SD STATUS
 sd_status:
         lld     r1, SD_STATE
+        mov     pc, r13
+
+        # ---------------------------------------------------------------- SD WRITE BLOCK (04/12/2026)
+sd_write_block:
+        PUSH    (r8)
+        PUSH    (r9)
+        mov     r8, r2                 # where the words come from
+        mov     r3, r1                 # the argument: the block number (SDHC)
+        lld     r2, SD_STATE
+        cmp     r2, r0
+        z.mov   pc, r0, rb_nc
+        and     r2, r0, 2
+        nz.mov  pc, r0, wb_a
+        bperm   r3, r3, 0x2104         # SDSC: the byte address, block * 512
+        add     r3, r3
+wb_a:   lmov    r1, SD_FAST + 2        # chip select on
+        out     r1, r0, SPI_CTL
+        mov     r4, r0, 0x5801         # CMD24
+        jsr     r5, r0, sd_cmd
+        cmp     r1, r0
+        z.mov   pc, r0, wb_t
+        and     r1, r0, 0xFF
+        mov     r2, r0, 0x100          # refused: 0x100 + R1
+        or      r2, r1
+        mov     pc, r0, rb_fail
+wb_t:   mov     r1, r0, 0xFF           # a byte's gap, then the data token
+        jsr     r6, r0, sd_xfer
+        mov     r1, r0, 0xFE
+        jsr     r6, r0, sd_xfer
+        mov     r9, r0, 128            # 128 words of 4 bytes, the lowest first
+wb_l:   ld      r7, r8
+        bperm   r1, r7, 0x4440
+        jsr     r6, r0, sd_xfer
+        bperm   r1, r7, 0x4441
+        jsr     r6, r0, sd_xfer
+        bperm   r1, r7, 0x4442
+        jsr     r6, r0, sd_xfer
+        bperm   r1, r7, 0x4443
+        jsr     r6, r0, sd_xfer
+        add     r8, r0, 1
+        sub     r9, r0, 1
+        nz.mov  pc, r0, wb_l
+        mov     r1, r0, 0xFF           # the CRC, 2 bytes, not checked in SPI mode
+        jsr     r6, r0, sd_xfer
+        mov     r1, r0, 0xFF
+        jsr     r6, r0, sd_xfer
+        mov     r9, r0, 8              # the data response, within 8 bytes
+wb_r:   mov     r1, r0, 0xFF
+        jsr     r6, r0, sd_xfer
+        cmp     r1, r0, 0xFF
+        nz.mov  pc, r0, wb_d
+        sub     r9, r0, 1
+        nz.mov  pc, r0, wb_r
+wb_d:   mov     r2, r1
+        and     r2, r0, 0x1F
+        cmp     r2, r0, 0x05
+        z.mov   pc, r0, wb_b
+        and     r1, r0, 0xFF
+        mov     r2, r0, 0x200          # not accepted: 0x200 + the response
+        or      r2, r1
+        mov     pc, r0, rb_fail
+wb_b:   lmov    r9, 0x80000            # busy (0x00) while the card writes it
+wb_bl:  mov     r1, r0, 0xFF
+        jsr     r6, r0, sd_xfer
+        cmp     r1, r0
+        nz.mov  pc, r0, wb_ok
+        sub     r9, r0, 1
+        nz.mov  pc, r0, wb_bl
+        mov     r2, r0, 0x300          # still busy
+        mov     pc, r0, rb_fail
+wb_ok:  jsr     r5, r0, rb_off
+        POP     (r9)
+        POP     (r8)
+        mov     r1, r0, 1
+        SEC     ()
         mov     pc, r13

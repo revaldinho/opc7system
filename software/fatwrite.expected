@@ -1,0 +1,35 @@
+fatwrite
+FAT16
+create "bad name.txt": refused, as it should be
+create "Mixed.txt": refused, as it should be
+create SUBDIR: refused, as it should be
+create NOSUCH/X.TXT: refused, as it should be
+delete NOTHERE.TXT: refused, as it should be
+delete SUBDIR: refused, as it should be
+-- read back
+NEW.TXT (28): Written by the OPC7 system.
+hello.txt (20): Hello, overwritten.
+subdir/stream.txt (28): Through a stream: 2 + 3 = 5
+SUBDIR/big.dat: 70000 bytes read back, 0 wrong
+subdir/Deeper/small.dat: 600 bytes read back, 0 wrong
+root: 44 entries; SUBDIR/Deeper: 42 entries
+subdir/deeper/n39.txt (13): one of forty
+SUBDIR/Deeper/end.txt (22): Two directories down.
+A long file name.txt: gone; F05.TXT: gone
+-- after mounting again
+NEW.TXT (28): Written by the OPC7 system.
+hello.txt (20): Hello, overwritten.
+subdir/stream.txt (28): Through a stream: 2 + 3 = 5
+SUBDIR/big.dat: 70000 bytes read back, 0 wrong
+subdir/Deeper/small.dat: 600 bytes read back, 0 wrong
+root: 44 entries; SUBDIR/Deeper: 42 entries
+subdir/deeper/n39.txt (13): one of forty
+SUBDIR/Deeper/end.txt (22): Two directories down.
+A long file name.txt: gone; F05.TXT: gone
+fsck.fat: exit 0
+  part.img: 91 files, 197/7123 clusters
+mtools NEW.TXT: 'Written by the OPC7 system.\n'
+mtools HELLO.TXT: 'Hello, overwritten.\n'
+mtools subdir/stream.txt: 'Through a stream: 2 + 3 = 5\n'
+mtools SUBDIR/big.dat: 70000 bytes, right
+mtools SUBDIR/Deeper: 42 entries

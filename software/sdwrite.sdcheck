@@ -1,0 +1,4 @@
+# sdwrite.b's card afterwards ($1, sysrun.sh): the blocks it wrote (sdcard_model.v's log) and the image
+# as it started
+echo "the card: $(wc -l < sdwrites.hex) blocks written"
+cmp -s "$1" "$(readlink -f sd.hex | sed 's/\.hex$/.img/')" && echo "the card as it was" || echo "the card CHANGED"

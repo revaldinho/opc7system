@@ -4,13 +4,13 @@
 // streams, the UART to begin with.
 // Streams are found by name, as in standard BCPL: findinput("UART:"), findoutput("UART:" "SCREEN:" "BOTH:"
 // or "NIL:"), then selectinput or selectoutput; input() and output() give the selected ones. A name not
-// known gives 0. Globals 240-269 are used here: a program's own start at ug2.
+// known gives 0. Globals 240-289 are used here: a program's own start at ug2.
 // The ROM's calls are the jump block's (../doc/jumpblock.md; their slots in opc7sys_slots.h):
 // callrom(slot, a, b, c, d, e) with up to five arguments, or sys(Sys_ext, slot, a) with one or none;
 // the result is the call's r1, and callr2() and callr3() give its r2 and r3 (after callrom only).
 GET "opc7sys_slots"
 MANIFEST {
-  ug2 = 270
+  ug2 = 290
   Sys_ext = 68
   jb_r2 = #xFFF04; jb_r3 = #xFFF05            // callrom's copies of r2 and r3
   // I/O ports
@@ -59,7 +59,11 @@ GLOBAL {
   fatinfo: 267        // ()                    16 or 32 when mounted, else 0
   fatresult2: 268     //                       why the last FAT call failed: fe_...
   adddevopen: 269     // (name, openfn)        a device of files: openfn(path, write) gives a new stream or 0
+  fatcreate: 270      // (path)                a handle for writing the file from its start, or 0
+  fatwrch: 271        // (h, ch)               TRUE, or FALSE
+  fatwrite: 272       // (h, v, n)             n bytes from v%0...: how many were written
+  fatdelete: 273      // (path)                TRUE, or FALSE
 }
 MANIFEST {
-  fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4
+  fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8
 }

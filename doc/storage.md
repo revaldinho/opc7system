@@ -216,11 +216,42 @@ Later ideas: the serial loader's commands for receiving a program over the UART;
 place, as vintage computers had, or a file browser and launcher in the style of Norton Commander /
 Midnight Commander on the display.
 
-## 6. Writing files (after the CLI)
+## 6. Writing files (done 04/12/2026, in simulation)
 
-SD WRITE BLOCK (CMD24), then in `fat.b`: allocating clusters, both FAT copies, directory entries,
-file sizes; `findoutput("SD:...")`. This is where a bug can damage a card's filesystem, so it is
-tested on disk images in simulation first, then on a spare card.
+**The block write.** The SD pack's fourth call, SD WRITE BLOCK (slot 0x0903, `opc7sys_sd.s`): r1
+the block number, r2 the address of 128 words (the read's byte order). CMD24, a byte's gap, the
+token 0xFE, the 512 bytes, two CRC bytes; then the card's data response (0bxxx00101, accepted)
+and its busy time (0x00 bytes) waited out, so the block is on the card when it returns. Errors in
+r2: 0 not started, 0x1nn the command's R1, 0x2nn the data response, 0x300 still busy after about
+half a second. The ROM now ends at 0x0F05.
+
+`sdcard_model.v` takes CMD24 (with BUSY_W bytes of busy) and logs each block written to
+`sdwrites.hex`; after a run `sysrun.sh` applies the log to a copy of the image (`sdapply.py`,
+`sdafter.img`), and a program's `<prog>.sdcheck` script, if it has one, adds what it finds there
+to the output compared. `software/sdwrite.b` writes the partition's last two blocks with
+patterns, reads them back, times 64 writes and restores them; its check confirms the image ends
+as it started.
+
+**FAT writing** (`fat.b`): `fatcreate(path)` gives a handle for writing a file from its start; an
+existing file is emptied in place (its clusters freed, its long name kept); a new one gets an 8.3
+entry (a name in lower case stays lower case through the entry's case flags; a long name or mixed
+case in a part is refused, `fe_badname`), and a subdirectory that is full is made a cluster
+longer (FAT16's root can't be: `fe_full`). `fatwrch`, `fatwrite` add bytes; `fatclose` writes the
+last block, the FAT and the entry (first cluster, size, date). `fatdelete(path)` marks the entry
+and its long name's pieces deleted and frees its clusters. Directories and read-only files are
+refused (`fe_denied`). The FAT is changed through its one cached block, written to every copy;
+free clusters are found from a hint onwards; FAT32's FSInfo free count is set to unknown at the
+first change (fsck.fat notes it, and systems count again). There is no clock yet, so files get a
+fixed date (`fat_date`). `findoutput("SD:path")` gives a stream that writes a file (`devices.b`).
+
+`software/fatwrite.b` makes, overwrites, empties and deletes files (one with a long name), writes
+a 70000-byte file, fills a directory past two clusters, checks the errors, writes through a
+stream, and reads everything back before and after mounting again; `fatwrite.sdcheck` then runs
+`fsck.fat -n` on the image (no errors) and reads the files with mtools. FAT16 and FAT32, SDSC
+cards, and CG at 81 MHz with the SDRAM.
+
+Not yet: making directories, renaming, long names for new files, writing at a position or
+appending, the date from a clock. Then on a spare card on the board.
 
 ## Order of work
 

@@ -12,6 +12,10 @@
 //   - CMD58: R3, the OCR with power up done and CCS (SDHC)
 //   - CMD17: R1 0x00, NAC bytes of 0xFF, the token 0xFE, the 512 bytes of the block (arg is a block
 //     number), two CRC bytes (0xFF, unchecked by hosts in SPI mode)
+//   - CMD24 (04/12/2026): R1 0x00; then, after any 0xFF bytes, the token 0xFE, 512 bytes and 2 CRC
+//     bytes (unchecked): the data response 0x05 and BUSY_W bytes of 0x00 (busy) before 0xFF. The block
+//     goes into the image (later reads see it) and is logged to WLOG (one line a block: its number, 8
+//     hex digits, then its 512 bytes in hex), which sdapply.py applies to the image file
 //   - CMD16: R1 (accepted); others: R1 0x04 (illegal command)
 //   - TYPE: 0 SDHC (the default), 1 SDSC version 2 (CCS clear: CMD17's argument a byte address, a
 //     multiple of 512), 2 SDSC version 1 (as 1, and CMD8 is an illegal command, R1 0x05)
@@ -23,7 +27,7 @@
 // It counts commands by kind for the testbench (n_cmd17...) and reports what it does with +sdtrace.
 `timescale 1ns / 1ps
 module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NAC = 4, T_ODLY = 38.0,
-                      TYPE = 0) (
+                      TYPE = 0, BUSY_W = 20, WLOG = "sdwrites.hex") (
   input sck, input mosi, input cs_n, output miso);
 
   reg [7:0] mem [0:SIZE-1];
@@ -41,12 +45,15 @@ module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NA
   task put(input [7:0] b); begin q[qt % 1024] = b; qt = qt + 1; end endtask
 
   reg [7:0] rxb = 8'h00, txb = 8'hFF;
+  integer k2;
   integer nb = 0, idle_clocks = 0, ncmd = 0, acmd_tries = 0;
   reg awake = 1'b0, idle = 1'b1, app = 1'b0;
   integer quiet = 0;                               // idle bytes since chip select fell or the last response
   reg soon = 1'b0;                                 // the command now arriving came with none
   reg [7:0] cmd [0:5];
-  integer n_cmd0 = 0, n_cmd8 = 0, n_acmd41 = 0, n_cmd58 = 0, n_cmd17 = 0, n_bad = 0, n_soon = 0;
+  integer n_cmd0 = 0, n_cmd8 = 0, n_acmd41 = 0, n_cmd58 = 0, n_cmd17 = 0, n_cmd24 = 0, n_bad = 0, n_soon = 0;
+  integer wstate = 0, wn = 0, wblk = 0, wf = 0;    // CMD24: 1 waiting for the token, 2 the data (wn bytes)
+  reg [7:0] wbuf [0:513];
   reg out = 1'b1;
   assign miso = cs_n ? 1'b1 : out;
 
@@ -100,6 +107,15 @@ module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NA
         for (k = 0; k < 512; k = k + 1) put(arg * 512 + k < SIZE ? mem[arg * 512 + k] : 8'h00);
         put(8'hFF); put(8'hFF);
         app = 1'b0;
+      end else if (c == 6'd24 && !idle && TYPE != 0 && arg[8:0] != 0) begin
+        put(8'h20);
+        app = 1'b0;
+      end else if (c == 6'd24 && !idle) begin
+        n_cmd24 = n_cmd24 + 1;
+        wblk = TYPE != 0 ? arg >> 9 : arg;
+        put(8'h00);
+        wstate = 1;
+        app = 1'b0;
       end else begin
         n_bad = n_bad + 1;
         put(8'h04 | {7'b0, idle});                        // illegal command
@@ -117,7 +133,23 @@ module sdcard_model #(parameter IMAGE = "sd.hex", SIZE = 1048576, BUSY_N = 3, NA
       if (nb == 8) begin
         nb = 0;
         if (!awake && idle_clocks >= 74) awake = 1'b1;
-        if (awake) begin
+        if (awake && wstate == 2) begin           // a block's data
+          wbuf[wn] = rxb; wn = wn + 1;
+          if (wn == 514) begin
+            wstate = 0;
+            if (trace) $display("sdcard_model: block %0d written", wblk);
+            for (k2 = 0; k2 < 512; k2 = k2 + 1) if (wblk * 512 + k2 < SIZE) mem[wblk * 512 + k2] = wbuf[k2];
+            if (wf == 0) wf = $fopen(WLOG, "w");
+            $fwrite(wf, "%08h", wblk);
+            for (k2 = 0; k2 < 512; k2 = k2 + 1) $fwrite(wf, "%02h", wbuf[k2]);
+            $fwrite(wf, "\n"); $fflush(wf);
+            put(8'h05);
+            for (k2 = 0; k2 < BUSY_W; k2 = k2 + 1) put(8'h00);
+            quiet = 0;
+          end
+        end
+        else if (awake && wstate == 1 && rxb == 8'hFE && qh >= qt) begin wstate = 2; wn = 0; end
+        else if (awake) begin
           if (ncmd == 0 && rxb[7:6] == 2'b01) begin cmd[0] = rxb; ncmd = 1; soon = quiet == 0; end
           else if (ncmd > 0) begin
             cmd[ncmd] = rxb; ncmd = ncmd + 1;

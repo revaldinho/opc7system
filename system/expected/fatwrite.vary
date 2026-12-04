@@ -1,0 +1,3 @@
+# the FAT type and fsck.fat's counts, which depend on the image
+^FAT[0-9]+$
+part.img: [0-9]+ files

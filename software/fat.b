@@ -1,5 +1,5 @@
-// fat.b - the SD card's FAT filesystem, read-only (04/12/2026; ../doc/storage.md step 3). Through the
-// ROM's SD pack (SD INIT, SD READ BLOCK). FAT16 and FAT32, on a card with a partition table (the first
+// fat.b - the SD card's FAT filesystem (04/12/2026; ../doc/storage.md steps 3 and 6). Through the
+// ROM's SD pack (SD INIT, SD READ BLOCK, SD WRITE BLOCK). FAT16 and FAT32, on a card with a partition table (the first
 // FAT partition) or without one (a filesystem from block 0). Paths are "dir/sub/name" (a leading / is
 // allowed; \ works as /), each part matched against the long name or the 8.3 name, either case.
 //
@@ -9,17 +9,29 @@
 //   fatrdch(h)          its next byte, or endstreamch at its end
 //   fatread(h, v, n)    up to n bytes into v%0 onwards: how many (0 at the end)
 //   fatsize(h)          a file's size in bytes (a directory's: maxint)
-//   fatclose(h)
+//   fatclose(h)         and for a file being written, its last block, the FAT and its entry: TRUE, or
+//                       FALSE if a write failed
+//   fatcreate(path)     a handle for writing a file from its start: an existing file is emptied (its long
+//                       name kept), a new one needs an 8.3 name (in lower case it stays so); 0 if not
+//   fatwrch(h, ch)      a byte to it: TRUE, or FALSE (the card full, or a write failed)
+//   fatwrite(h, v, n)   n bytes from v%0 onwards: how many were written
+//   fatdelete(path)     a file deleted: TRUE, or FALSE
 //   fatdir(path, fn)    fn(name, attr, size) for each entry of the directory (not . and ..; nor the
 //                       volume label): how many, or -1 if there is no such directory. attr: #x10 a
 //                       directory, #x01 read-only, #x02 hidden, #x04 system, #x20 archive
 //   fatinfo()           12, 16 or 32 when mounted (FAT12 is refused), else 0
-//   fatresult2          why the last call failed: fe_nocard, fe_nofs, fe_notfound, fe_read
+//   fatresult2          why the last call failed: fe_nocard, fe_nofs, fe_notfound, fe_read, fe_full,
+//                       fe_badname (not 8.3), fe_denied (a directory, or read-only), fe_write
+// Writing: the FAT is changed through one cached block, written to every copy when another block is
+// needed and at fatclose; clusters are taken from a hint onwards; FAT32's FSInfo free count is set to
+// unknown (0xFFFFFFFF) at the first change, as the specification allows. Files are written in order
+// from their start. There is no clock yet: files written get the date fat_date.
 SECTION "FAT"
 GET "libhdr"
 GET "opc7sys"
 
 MANIFEST {
+  fat_date = (2026 - 1980) << 9 | 12 << 5 | 4                 // 04/12/2026 (no clock yet)
   // a handle: where it is in its cluster chain, and a buffer of one block
   h_first = 0       // first cluster (0: FAT16's root directory, or an empty file)
   h_clus            // the cluster now followed (0: past the end), and its number in the chain
@@ -29,6 +41,11 @@ MANIFEST {
   h_bk              // the file's block in h_buf (-1: none)
   h_root16          // FAT16's root directory: blocks rootstart onwards, not clusters
   h_isdir
+  h_phys            // the card's block in h_buf
+  h_write           // being written: the buffer's block changed (h_dirty), its entry at h_eblk, h_eoff
+  h_dirty
+  h_eblk
+  h_eoff
   h_buf             // 128 words
   h_upb = h_buf + 127
 }
@@ -41,10 +58,18 @@ STATIC {
   rootclus = 0                            // FAT32's
   nclus = 0                               // clusters (2 to nclus + 1)
   fatbuf = 0; fatblk = -1                 // a block of the FAT, cached
+  nfats = 0; fatsz = 0; volstart = 0     // for writing: the FAT's copies and blocks, the volume's start
+  fsinfo = 0; fsinval = FALSE             // FAT32's FSInfo block, and whether its count is unknown yet
+  fatdirty = FALSE                        // fatbuf changed
+  nextfree = 2                            // where to look for a free cluster
+  scanidx = 0; scanlfn = 0                // scandir: the entry given to fn, and its long name's first
   freeh = 0                               // closed handles, for the next opens (the syslib's freevec
 }                                         // gives nothing back: a CLI opens files for ever)
 
 LET rdblock(b, v) = callrom(SD_READ_BLOCK, b, v) = 1
+AND wrblock(b, v) = callrom(SD_WRITE_BLOCK, b, v) = 1
+AND put16(v, i, x) BE { v%i := x & 255; v%(i+1) := (x >> 8) & 255 }
+AND put32(v, i, x) BE { put16(v, i, x & #xFFFF); put16(v, i + 2, x >> 16) }
 
 AND get16(v, i) = v%i | v%(i+1) << 8
 AND get32(v, i) = v%i | v%(i+1) << 8 | v%(i+2) << 16 | v%(i+3) << 24
@@ -63,7 +88,8 @@ AND isbpb(v) = VALOF
 AND fatmount() = VALOF
 { LET v = VEC 127
   LET vol, rsv, nf, tot, fsz = 0, 0, 0, 0, 0
-  mounted, fatblk := 0, -1
+  IF mounted DO fatflush()
+  mounted, fatblk, fatdirty := 0, -1, FALSE
   IF sys(Sys_ext, SD_INIT) = 0 RESULTIS fail(fe_nocard)
   UNLESS rdblock(0, v) RESULTIS fail(fe_read)
   UNLESS isbpb(v) DO                      // a partition table: its first FAT partition
@@ -94,26 +120,109 @@ AND fatmount() = VALOF
   rootclus := 0
   IF nclus >= 65525 DO rootclus := get32(v, 44)
   UNLESS fatbuf DO fatbuf := getvec(127)
+  nfats, fatsz, volstart := nf, fsz, vol
+  fsinfo := rootclus -> vol + get16(v, 48), 0
+  fsinval, nextfree := FALSE, 2
   mounted := nclus < 65525 -> 16, 32
   RESULTIS TRUE
 }
 
 AND fatinfo() = mounted
 
+// the FAT's block b (from the first FAT's start) in fatbuf, the one there first written if changed
+AND loadfat(b) = VALOF
+{ IF b = fatblk RESULTIS TRUE
+  UNLESS fatflush() RESULTIS FALSE
+  fatblk := -1
+  UNLESS rdblock(b, fatbuf) RESULTIS fail(fe_read)
+  fatblk := b
+  RESULTIS TRUE
+}
+
+// fatbuf, if changed, to every copy of the FAT
+AND fatflush() = VALOF
+{ IF fatdirty DO
+  { FOR k = 0 TO nfats - 1 UNLESS wrblock(fatblk + k * fatsz, fatbuf) RESULTIS fail(fe_write)
+    fatdirty := FALSE
+  }
+  RESULTIS TRUE
+}
+
+// cluster c's FAT entry (FAT32's 28 bits), or -1 if it can't be read
+AND fatent(c) = VALOF
+{ TEST mounted = 16
+  THEN { UNLESS loadfat(fatstart + (c >> 8)) RESULTIS -1
+         RESULTIS get16(fatbuf, (c & 255) << 1)
+       }
+  ELSE { UNLESS loadfat(fatstart + (c >> 7)) RESULTIS -1
+         RESULTIS get32(fatbuf, (c & 127) << 2) & #x0FFFFFFF
+       }
+}
+
+AND setfat(c, x) = VALOF
+{ TEST mounted = 16
+  THEN { UNLESS loadfat(fatstart + (c >> 8)) RESULTIS FALSE
+         put16(fatbuf, (c & 255) << 1, x)
+       }
+  ELSE { LET i = (c & 127) << 2
+         UNLESS loadfat(fatstart + (c >> 7)) RESULTIS FALSE
+         put32(fatbuf, i, x & #x0FFFFFFF | get32(fatbuf, i) & #xF0000000)    // the top 4 bits kept
+       }
+  fatdirty := TRUE
+  RESULTIS TRUE
+}
+
 // the cluster after c in its chain, or 0 at the end (or for a bad link)
 AND nextclus(c) = VALOF
-{ LET b, i = 0, 0
-  TEST mounted = 16
-  THEN b, i := fatstart + (c >> 8), (c & 255) << 1
-  ELSE b, i := fatstart + (c >> 7), (c & 127) << 2
-  UNLESS b = fatblk DO
-  { fatblk := -1
-    UNLESS rdblock(b, fatbuf) DO { fatresult2 := fe_read; RESULTIS 0 }
-    fatblk := b
-  }
-  TEST mounted = 16 THEN c := get16(fatbuf, i) ELSE c := get32(fatbuf, i) & #x0FFFFFFF
+{ c := fatent(c)
   IF c < 2 | c >= nclus + 2 RESULTIS 0
   RESULTIS c
+}
+
+// FAT32: the FSInfo's free count to unknown, before the first change to the FAT
+AND fsunknown() = VALOF
+{ LET v = VEC 127
+  IF fsinval | fsinfo = 0 RESULTIS TRUE
+  UNLESS rdblock(fsinfo, v) RESULTIS fail(fe_read)
+  IF get32(v, 0) = #x41615252 & get32(v, 484) = #x61417272 & get32(v, 488) ~= #xFFFFFFFF DO
+  { put32(v, 488, #xFFFFFFFF)
+    UNLESS wrblock(fsinfo, v) RESULTIS fail(fe_write)
+  }
+  fsinval := TRUE
+  RESULTIS TRUE
+}
+
+// a free cluster, marked as the end of a chain and linked after prev (if not 0): it, or 0
+AND allocclus(prev) = VALOF
+{ LET c = nextfree
+  UNLESS fsunknown() RESULTIS 0
+  FOR n = 1 TO nclus DO
+  { LET e = 0
+    IF c >= nclus + 2 DO c := 2
+    e := fatent(c)
+    IF e < 0 RESULTIS 0
+    IF e = 0 DO
+    { UNLESS setfat(c, mounted = 16 -> #xFFFF, #x0FFFFFFF) RESULTIS 0
+      UNLESS prev = 0 | setfat(prev, c) RESULTIS 0
+      nextfree := c + 1
+      RESULTIS c
+    }
+    c := c + 1
+  }
+  RESULTIS fail(fe_full)
+}
+
+// a chain's clusters made free
+AND freechain(c) = VALOF
+{ UNLESS fsunknown() RESULTIS FALSE
+  WHILE 2 <= c < nclus + 2 DO
+  { LET n = fatent(c)
+    IF n < 0 RESULTIS FALSE
+    UNLESS setfat(c, 0) RESULTIS FALSE
+    IF c < nextfree DO nextfree := c
+    c := n
+  }
+  RESULTIS TRUE
 }
 
 // block k of h's file into its buffer: TRUE, or FALSE past the end of its chain (or a read failing)
@@ -130,7 +239,7 @@ AND hblock(h, k) = VALOF
          IF h!h_clus = 0 RESULTIS FALSE
          b := datastart + ((h!h_clus - 2) << spcshift) + (k & (spc - 1))
        }
-  h!h_bk := -1
+  h!h_bk, h!h_phys := -1, b
   UNLESS rdblock(b, h + h_buf) DO { fatresult2 := fe_read; RESULTIS FALSE }
   h!h_bk := k
   RESULTIS TRUE
@@ -145,6 +254,7 @@ AND newh(first, size, isdir) = VALOF
   h!h_pos, h!h_bk := 0, -1
   h!h_root16 := isdir & first = 0
   h!h_isdir := isdir
+  h!h_write, h!h_dirty := FALSE, FALSE
   RESULTIS h
 }
 
@@ -173,7 +283,14 @@ AND fatread(h, v, n) = VALOF
 }
 
 AND fatsize(h) = h!h_size
-AND fatclose(h) BE IF h DO { h!0 := freeh; freeh := h }
+AND fatclose(h) = VALOF
+{ LET ok = TRUE
+  UNLESS h RESULTIS TRUE
+  IF h!h_write DO
+    ok := wflush(h) & fatflush() & setent(h!h_eblk, h!h_eoff, 0, h!h_first, h!h_size)
+  h!0 := freeh; freeh := h
+  RESULTIS ok
+}
 
 // the 8.3 name of the entry at v%o, as a string in s ("NAME.EXT", lower case where the entry says so)
 AND name83(v, o, s) BE
@@ -208,7 +325,7 @@ AND sum83(v, o) = VALOF
 AND scandir(h, fn, arg) = VALOF
 { LET long = VEC 64                       // up to 255 characters
   AND short = VEC 3
-  LET lsum, e = -1, 0
+  LET lsum, e, lfirst = -1, 0, 0
   { LET p = e << 5
     LET v, o, c = h + h_buf, p & 511, 0
     UNLESS hblock(h, p >> 9) RESULTIS FALSE
@@ -217,7 +334,7 @@ AND scandir(h, fn, arg) = VALOF
     TEST c = #xE5 THEN lsum := -1         // deleted
     ELSE TEST (v%(o + 11) & #x3F) = #x0F
     THEN { LET seq = c & #x1F             // a piece of a long name: 13 characters
-           IF (c & #x40) ~= 0 DO long%0 := seq * 13 > 255 -> 255, seq * 13
+           IF (c & #x40) ~= 0 DO long%0, lfirst := (seq * 13 > 255 -> 255, seq * 13), e
            IF seq = 0 DO seq := 1
            lsum := v%(o + 13)
            FOR k = 0 TO 12 DO
@@ -229,6 +346,8 @@ AND scandir(h, fn, arg) = VALOF
            }
          }
     ELSE { name83(v, o, short)
+           scanidx := e
+           scanlfn := lsum = sum83(v, o) & long%0 > 0 -> lfirst, e
            UNLESS (v%(o + 11) & 8) ~= 0 DO          // not the volume label
              IF fn(v, o, (lsum = sum83(v, o) & long%0 > 0 -> long, short), short, arg) RESULTIS TRUE
            lsum := -1
@@ -299,4 +418,204 @@ AND fatdir(path, fn) = VALOF
   scandir(h, listone, arg)
   fatclose(h)
   RESULTIS arg!1
+}
+
+// ---------------------------------------------------------------- writing (04/12/2026, step 6)
+
+// directory entry e of directory h: its block on the card (h's buffer holds it), or 0
+AND entblock(h, e) = hblock(h, e >> 4) -> h!h_phys, 0
+
+// the entry at block b, byte o: its first cluster and size (and, for a new one, its 32 bytes from ent)
+AND setent(b, o, ent, first, size) = VALOF
+{ LET v = VEC 127
+  UNLESS rdblock(b, v) RESULTIS fail(fe_read)
+  IF ent DO FOR i = 0 TO 31 DO v%(o + i) := ent%i
+  put16(v, o + 20, first >> 16)
+  put16(v, o + 26, first & #xFFFF)
+  put32(v, o + 28, size)
+  put16(v, o + 22, 0)                     // written: the time and date
+  put16(v, o + 24, fat_date)
+  v%(o + 11) := v%(o + 11) | #x20         // archive
+  UNLESS wrblock(b, v) RESULTIS fail(fe_write)
+  RESULTIS TRUE
+}
+
+// the name as an entry's 11 bytes and its case flags (byte 12) in e: TRUE, or FALSE if it isn't 8.3
+AND make83(name, e) = VALOF
+{ LET n, part, lower, upper = 0, 0, 0, 0     // part: 0 the name, 1 the extension
+  FOR i = 0 TO 31 DO e%i := 0
+  FOR i = 0 TO 10 DO e%i := ' '
+  FOR i = 1 TO name%0 DO
+  { LET c = name%i
+    TEST c = '.'
+    THEN { IF part = 1 | n = 0 RESULTIS FALSE
+           part, n := 1, 0
+         }
+    ELSE { UNLESS 'A' <= c <= 'Z' | 'a' <= c <= 'z' | '0' <= c <= '9' | c = '_' | c = '-' | c = '$' |
+                  c = '~' | c = '!' | c = '#' | c = '%' | c = '&' | c = '(' | c = ')' | c = '@' |
+                  c = '{' | c = '}' | c = '^' | c = '`' | c = '*'' RESULTIS FALSE
+           IF n >= (part = 0 -> 8, 3) RESULTIS FALSE
+           TEST 'a' <= c <= 'z' THEN { lower := lower | 1 << part; c := c - 32 }
+           ELSE IF 'A' <= c <= 'Z' DO upper := upper | 1 << part
+           e%(part * 8 + n) := c
+           n := n + 1
+         }
+  }
+  IF e%0 = ' ' | part = 1 & n = 0 RESULTIS FALSE
+  IF e%0 = #xE5 DO e%0 := #x05
+  IF (lower & upper) ~= 0 RESULTIS FALSE   // mixed case in a part needs a long name
+  e%12 := (lower & 1) << 3 | (lower & 2) << 3
+  e%11 := #x20
+  put16(e, 16, fat_date)                  // created
+  put16(e, 18, fat_date)                  // accessed
+  RESULTIS TRUE
+}
+
+// a free entry in directory h (0x00 or 0xE5), the directory made a cluster longer if it is full: its
+// number, or -1
+AND freeent(h) = VALOF
+{ LET e = 0
+  { LET p = e << 5
+    UNLESS hblock(h, p >> 9) DO
+    { LET c, last = 0, h!h_first
+      IF h!h_root16 | fatresult2 = fe_read RESULTIS fail(fe_full) - 1
+      WHILE nextclus(last) DO last := nextclus(last)
+      c := allocclus(last)
+      UNLESS c RESULTIS -1
+      FOR i = 0 TO 127 DO (h + h_buf)!i := 0
+      FOR k = 0 TO spc - 1 UNLESS wrblock(datastart + ((c - 2) << spcshift) + k, h + h_buf) RESULTIS fail(fe_write) - 1
+      h!h_bk, h!h_clus, h!h_cidx := -1, h!h_first, 0
+      UNLESS fatflush() RESULTIS -1
+      RESULTIS e
+    }
+    IF (h + h_buf)%(p & 511) = 0 | (h + h_buf)%(p & 511) = #xE5 RESULTIS e
+    e := e + 1
+  } REPEAT
+}
+
+// path split into its directory, opened (a handle, or 0), and its last part in name
+AND opendirof(path, name) = VALOF
+{ LET d = VEC 64
+  LET j, n, h = 0, 0, 0
+  FOR i = 1 TO path%0 IF path%i = '/' | path%i = '\' DO j := i
+  FOR i = 1 TO j - 1 DO d%i := path%i
+  d%0 := j > 0 -> j - 1, 0
+  FOR i = j + 1 TO path%0 IF n < 255 DO { n := n + 1; name%n := path%i }
+  name%0 := n
+  IF n = 0 RESULTIS fail(fe_badname)
+  h := fatopen(d)
+  UNLESS h RESULTIS 0
+  UNLESS h!h_isdir DO { fatclose(h); RESULTIS fail(fe_notfound) }
+  RESULTIS h
+}
+
+AND fatcreate(path) = VALOF
+{ LET name = VEC 64
+  LET ent = VEC 7
+  LET arg = VEC 3
+  LET d, e, b, h = 0, 0, 0, 0
+  UNLESS mountfirst() RESULTIS 0
+  d := opendirof(path, name)
+  UNLESS d RESULTIS 0
+  arg!0 := name
+  fatresult2 := 0
+  TEST scandir(d, match, arg)
+  THEN { IF (arg!3 & #x11) ~= 0 DO { fatclose(d); RESULTIS fail(fe_denied) }   // a directory, read-only
+         e := scanidx
+         b := entblock(d, e)
+         UNLESS b & setent(b, (e & 15) << 5, 0, 0, 0) & freechain(arg!1) & fatflush() DO { fatclose(d); RESULTIS 0 }
+       }
+  ELSE { IF fatresult2 = fe_read DO { fatclose(d); RESULTIS 0 }
+         UNLESS make83(name, ent) DO { fatclose(d); RESULTIS fail(fe_badname) }
+         e := freeent(d)
+         IF e < 0 DO { fatclose(d); RESULTIS 0 }
+         b := entblock(d, e)
+         UNLESS b & setent(b, (e & 15) << 5, ent, 0, 0) DO { fatclose(d); RESULTIS 0 }
+       }
+  fatclose(d)
+  h := newh(0, 0, FALSE)
+  h!h_write, h!h_eblk, h!h_eoff := TRUE, b, (e & 15) << 5
+  RESULTIS h
+}
+
+// a write handle's buffer to the card if changed
+AND wflush(h) = VALOF
+{ IF h!h_dirty DO
+  { UNLESS wrblock(h!h_phys, h + h_buf) RESULTIS fail(fe_write)
+    h!h_dirty := FALSE
+  }
+  RESULTIS TRUE
+}
+
+// a write handle's buffer for its block k (k at most one past its last), clusters added as needed
+AND wblock(h, k) = VALOF
+{ LET ci = k >> spcshift
+  IF h!h_bk = k RESULTIS TRUE
+  UNLESS wflush(h) RESULTIS FALSE
+  IF h!h_first = 0 DO
+  { LET c = allocclus(0)
+    UNLESS c RESULTIS FALSE
+    h!h_first, h!h_clus, h!h_cidx := c, c, 0
+  }
+  WHILE h!h_cidx < ci DO
+  { LET c = allocclus(h!h_clus)
+    UNLESS c RESULTIS FALSE
+    h!h_clus, h!h_cidx := c, h!h_cidx + 1
+  }
+  h!h_phys := datastart + ((h!h_clus - 2) << spcshift) + (k & (spc - 1))
+  h!h_bk := k
+  FOR i = 0 TO 127 DO (h + h_buf)!i := 0
+  RESULTIS TRUE
+}
+
+AND fatwrch(h, ch) = VALOF
+{ LET p = h!h_pos
+  UNLESS h!h_write RESULTIS fail(fe_denied)
+  UNLESS wblock(h, p >> 9) RESULTIS FALSE
+  (h + h_buf)%(p & 511) := ch
+  h!h_dirty, h!h_pos := TRUE, p + 1
+  IF p + 1 > h!h_size DO h!h_size := p + 1
+  RESULTIS TRUE
+}
+
+AND fatwrite(h, v, n) = VALOF
+{ LET done = 0
+  UNLESS h!h_write RESULTIS fail(fe_denied)
+  WHILE done < n DO
+  { LET p = h!h_pos
+    LET k = 512 - (p & 511)
+    LET buf, o = h + h_buf, p & 511
+    IF k > n - done DO k := n - done
+    UNLESS wblock(h, p >> 9) BREAK
+    FOR i = 0 TO k - 1 DO buf%(o + i) := v%(done + i)
+    h!h_dirty, h!h_pos, done := TRUE, p + k, done + k
+    IF h!h_pos > h!h_size DO h!h_size := h!h_pos
+  }
+  RESULTIS done
+}
+
+AND fatdelete(path) = VALOF
+{ LET name = VEC 64
+  LET arg = VEC 3
+  LET d, first, last = 0, 0, 0
+  UNLESS mountfirst() RESULTIS FALSE
+  d := opendirof(path, name)
+  UNLESS d RESULTIS FALSE
+  arg!0 := name
+  fatresult2 := 0
+  UNLESS scandir(d, match, arg) DO
+  { fatclose(d)
+    RESULTIS fail(fatresult2 = fe_read -> fe_read, fe_notfound)
+  }
+  IF (arg!3 & #x11) ~= 0 DO { fatclose(d); RESULTIS fail(fe_denied) }
+  first, last := scanlfn, scanidx
+  FOR e = first TO last DO                // the long name's pieces and the entry
+  { LET v = VEC 127
+    LET b = entblock(d, e)
+    UNLESS b & rdblock(b, v) DO { fatclose(d); RESULTIS fail(fe_read) }
+    v%((e & 15) << 5) := #xE5
+    UNLESS wrblock(b, v) DO { fatclose(d); RESULTIS fail(fe_write) }
+  }
+  fatclose(d)
+  RESULTIS freechain(arg!1) & fatflush()
 }
