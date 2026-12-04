@@ -1,9 +1,11 @@
 // opc7sys.h - header for BCPL programs using the OPC7 system's streams, display and I/O (24/11/2026):
 // GET "opc7sys" after GET "libhdr". sysrun.sh links such programs with streams.b, devices.b and fat.b.
 // Call initstreams() first, at the start of start(); then wrch, writef, rdch... use the selected
-// streams, the UART to begin with.
-// Streams are found by name, as in standard BCPL: findinput("UART:"), findoutput("UART:" "SCREEN:" "BOTH:"
-// or "NIL:"), then selectinput or selectoutput; input() and output() give the selected ones. A name not
+// streams, the console (CON:) to begin with.
+// Streams are found by name, as in standard BCPL: findinput("CON:"), findoutput("CON:" "UART:" "SCREEN:"
+// "BOTH:" or "NIL:"), or "SD:path" for a file, then selectinput or selectoutput. CON: (selected at
+// first) is the console: the UART, and the screen too under the CLI; the others write just those;
+// input() and output() give the selected ones (streams.b, devices.b). A name not
 // known gives 0. Globals 240-289 are used here: a program's own start at ug2.
 // The ROM's calls are the jump block's (../doc/jumpblock.md; their slots in opc7sys_slots.h):
 // callrom(slot, a, b, c, d, e) with up to five arguments, or sys(Sys_ext, slot, a) with one or none;

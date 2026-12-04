@@ -28,11 +28,16 @@ AND plot(x, y, on)             BE callrom(GRA_PLOT, x, y, on)
 AND point(x, y)                = callrom(GRA_TEST, x, y)
 AND drawline(x0, y0, x1, y1, on) BE callrom(GRA_LINE, x0, y0, x1, y1, on)
 
-// the devices: the UART straight to the syslib (sawrch, sardch: CON WRCH and CON RDCH)
-AND uart_wr(scb, ch)   = sawrch(ch)
-AND uart_rd(scb)       = sardch()
+// the devices (04/12/2026): CON: is the console, the syslib's sawrch and sardch (CON WRCH, to what
+// CON_OUT has: the UART after the loader's g, the UART and the screen under the CLI booted from the
+// card; CON RDCH, the keyboard or the UART). UART:, SCREEN: and BOTH: write those outputs themselves,
+// whatever CON_OUT has (through CON WRCH, BOTH: had put each character on the screen twice under the
+// CLI). Reading, every device but NIL: is the console's input.
+AND con_wr(scb, ch)    = sawrch(ch)
+AND con_rd(scb)        = sardch()
+AND uart_wr(scb, ch)   = VALOF { sys(Sys_ext, SIO_WRITE_CHAR, ch); RESULTIS TRUE }
 AND screen_wr(scb, ch) = sys(Sys_ext, TXT_OUTPUT, ch)
-AND both_wr(scb, ch)   = VALOF { screen_wr(scb, ch); RESULTIS sawrch(ch) }
+AND both_wr(scb, ch)   = VALOF { screen_wr(scb, ch); RESULTIS uart_wr(scb, ch) }
 AND nil_wr(scb, ch)    = TRUE
 AND nil_rd(scb)        = endstreamch
 
@@ -58,9 +63,10 @@ AND sd_open(path, write) = VALOF
 AND initdevices() BE
 { adddevopen("SD:", sd_open)
   adddevice("NIL:",    nil_rd,  nil_wr)
-  adddevice("BOTH:",   uart_rd, both_wr)
+  adddevice("BOTH:",   con_rd,  both_wr)
   adddevice("SCREEN:", 0,       screen_wr)
-  adddevice("UART:",   uart_rd, uart_wr)
-  selectinput(findinput("UART:"))
-  selectoutput(findoutput("UART:"))
+  adddevice("UART:",   con_rd,  uart_wr)
+  adddevice("CON:",    con_rd,  con_wr)
+  selectinput(findinput("CON:"))
+  selectoutput(findoutput("CON:"))
 }

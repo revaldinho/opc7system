@@ -8,6 +8,7 @@ cd deeper
 type end.txt
 cd ../..
 hello
+outtest
 hello.bin
 /subdir/cmp
 cd subdir

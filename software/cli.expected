@@ -9,7 +9,7 @@ mem          the CLI's free memory
 name         run name or name.BIN
 quit         end the CLI
 /> mem
-83557 words free, the largest block 83556
+83521 words free, the largest block 83520
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -56,10 +56,11 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    45984
+CLI.BIN                    46108
 HELLO.BIN                  12828
-SDDIR.BIN                  39980
-48 entries
+SDDIR.BIN                  40104
+OUTTEST.BIN                39440
+49 entries
 /> cd subdir
 /subdir> dir
 Deeper/
@@ -74,6 +75,10 @@ Two directories down.
 /subdir/deeper> cd ../..
 /> hello
 Hello World!
+/> outtest
+to CON:
+to UART:
+to BOTH:
 /> hello.bin
 Hello World!
 /> /subdir/cmp
@@ -162,10 +167,11 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 45984
+  CLI.BIN 46108
   HELLO.BIN 12828
-  SDDIR.BIN 39980
-48 entries
+  SDDIR.BIN 40104
+  OUTTEST.BIN 39440
+49 entries
 SUBDIR:
     Deeper/
     INNER.TXT 15
@@ -217,11 +223,12 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    45984
+CLI.BIN                    46108
 HELLO.BIN                  12828
-SDDIR.BIN                  39980
-48 entries
+SDDIR.BIN                  40104
+OUTTEST.BIN                39440
+49 entries
 /> mem
-83557 words free, the largest block 83556
+83521 words free, the largest block 83520
 /> quit
 bye
