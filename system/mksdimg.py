@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-'''mksdimg.py out.img [--fat 16|32] [--mb N] - an SD card image for the system's simulation (03/12/2026):
+'''mksdimg.py out.img [--fat 16|32] [--mb N] [--cli prog.bin] - an SD card image for the system's simulation (03/12/2026):
 a partition table (MBR) with one partition from sector 2048, as cards come formatted, holding a FAT
 filesystem made by mkfs.fat (FAT16 by default, 8 MB, 2 sectors a cluster; FAT32 needs 40 MB or so,
 1 sector a cluster), with a fixed volume ID and label (OPC7SYS), and the test files below, put there
@@ -13,6 +13,7 @@ args = sys.argv[1:]
 if not args or args[0].startswith('-'):
     sys.exit(__doc__)
 out, fat, mb = args[0], 16, None
+cli = args[args.index('--cli') + 1] if '--cli' in args else None     # a program file to put there as CLI.BIN
 if '--fat' in args: fat = int(args[args.index('--fat') + 1])
 if '--mb' in args: mb = int(args[args.index('--mb') + 1])
 mb = mb or (8 if fat == 16 else 40)
@@ -49,6 +50,8 @@ put('BIG.BIN', bytes((i * 7 + i // 1000) & 255 for i in range(40000)))
 put('EMPTY.TXT', b'')
 for i in range(40):                       # a root directory of more than one block (16 entries a block)
     put('F%02d.TXT' % i, b'file %d\n' % i)
+if cli:
+    put('CLI.BIN', open(cli, 'rb').read())
 
 data = open(out, 'rb').read()
 with open(os.path.splitext(out)[0] + '.hex', 'w') as h:

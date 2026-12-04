@@ -105,15 +105,44 @@ the card's root and the directories in it, for the board.
 
 ## 5. Programs on the card, and the CLI
 
-**A program file format.** Programs are hex records for the serial loader now. On the card, a
-binary file: a short header (a magic number, the load address, the length in words, the entry
-address, a checksum), then the words. `sysrun.sh` and the Makefile produce it alongside the `.hex`.
+**A program file format (done 04/12/2026).** On the card, a binary file (`.BIN`): 8 words of
+header, then the program's words from its load address to its end (gaps as zeros), each word 4
+bytes, the lowest first, so a file read into memory gives the words:
 
-**Booting.** At reset the ROM initialises the card and looks in its root directory for the CLI
-(`CLI.BIN`). Found: it loads it and runs it. No card, or no CLI: today's serial loader, so
-development with `sysload.py` keeps working. Finding a file in the root directory and following
-its clusters is a small piece of FAT in the ROM's assembler too (perhaps 250-300 words), separate
-from the full FAT in BCPL.
+| Word | |
+|---|---|
+| 0 | "OPC7" (0x3743504F) |
+| 1 | the load address (0x01000 or above) |
+| 2 | the number of words |
+| 3 | the entry address (the load address for sial2opc.py's programs) |
+| 4 | the checksum: the words and it sum to 0 (mod 2^32) |
+| 5 | the version, 1 |
+| 6, 7 | 0 |
+
+`system/mkbin.py prog.hex out.bin` makes it; `sysrun.sh` makes `build/.../<prog>.bin` for every
+program, beside the `.hex`.
+
+**Booting (done 04/12/2026).** At reset the loader calls the ROM's `boot`
+(`system/firmware/opc7sys_boot.s`, in the gap at 0x0010-0x01FF, which it nearly fills: about 490 words, its
+messages a character a word). After power-on
+or the button S1 it starts the card, finds the FAT filesystem (FAT16 or FAT32; the first FAT
+partition, or from block 0), and looks in the root directory for `CLI.BIN` (its 8.3 name). Found,
+with a good header: it prints `boot: CLI.BIN`, zeroes RAM from 0x01000 (as the loader's `z`),
+loads the words, checks the checksum, and runs it as the loader's `g` does. Otherwise it prints
+why (`boot: no SD card`, `no FAT filesystem`, `no CLI.BIN`, `CLI.BIN is not a program`, `is too
+short`, `'s checksum is wrong`) and the loader carries on.
+
+After a break on the UART the ROM doesn't look at the card: the system has a flag for which reset
+came last (I/O 0x31 bit 0, `RESET_ST`: set by a break, cleared by power-on and S1). `sysload.py`
+resets with a break, so loading over the UART works whatever the card holds, while S1 brings the
+CLI back. The boot takes about 75 ms at 81 MHz, most of it zeroing RAM.
+
+Tests: `BOOT=1 ./sysrun.sh prog` puts the program on a card image of the run's own as `CLI.BIN`,
+starts from power-on with nothing loaded and no `g`, and compares what follows `boot: CLI.BIN`
+(FAT16, FAT32, an SDSC card, a program at 0x20000, both routes); `BOOT=badsum` spoils the
+checksum, which must be refused; `SIMARGS=+break_at=N` and `+resets=1` with BOOT give a break
+(the loader) and the button (booted again). On the board: copy a program's `build/<prog>/<prog>.bin`
+to the card as `CLI.BIN`.
 
 **A resident CLI.** The CLI is loaded at 0x1000 as programs are now, and applications are built
 for a higher address, so the CLI stays in memory while one runs and resumes when it ends:

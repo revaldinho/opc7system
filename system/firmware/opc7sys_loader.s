@@ -47,6 +47,9 @@ loader:
 no_screen:
         mov     r3, r0, s_banner
         jsr     r11, r0, puts
+        jsr     r13, r0, boot          # CLI.BIN from the SD card, unless the reset was a break (opc7sys_boot.s)
+        cmp     r3, r0                 # here if not: why, or nothing after a break
+        nz.jsr  r11, r0, puts
 prompt:
         mov     r3, r0, s_prompt
         jsr     r11, r0, puts

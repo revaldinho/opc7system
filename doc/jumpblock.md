@@ -205,11 +205,12 @@ That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, 
 |---|---|
 | 0x0000 | reset: to the loader |
 | 0x0002, 0x0004 | interrupt vectors: to int_handler |
+| 0x0010-0x01FF | the boot from the SD card (opc7sys_boot.s, 04/12/2026) |
 | 0x0800-0x09FF | the jump block (16 packs reserved, 9 used; JB_BCPL at 0x09E0) |
 | 0xFFF00-0xFFFFF | the system space, as above |
 
 Everything else may move: the loader at 0x0200, the font at 0x0600 and the routines from 0x0A00
-(to 0x0EB8 now, 03/12/2026; 0x0006-0x01FF and 0x0400-0x05FF are free too). sysimg.py fails a ROM in which
+(to 0x0EB8 now, 03/12/2026; 0x0400-0x05FF is free too). sysimg.py fails a ROM in which
 two parts were assembled over each other. The font's address can be had from a call (TXT GET FONT,
 if a program wants it).
 

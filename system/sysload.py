@@ -216,4 +216,5 @@ def main():
             print('FAIL %s: output differs from %s (%d bytes against %d)' % (hexf, opt['--expect'], len(out), len(exp)))
             sys.exit(1)
 
-main()
+if __name__ == '__main__':
+    main()

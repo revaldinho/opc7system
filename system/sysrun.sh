@@ -20,6 +20,10 @@
 # SDRAM (sdram_ctrl.v, with the model sdram_model.v), in build/<prog>.sdram/; with RATIO=2 too, the CPU
 # runs at twice the SDRAM's clock (with UNCACHED=1 too, no caches: build/<prog>.sdram.nc...); (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
+# BOOT=1 boots the program from the SD card instead (04/12/2026): its program file (mkbin.py, made for
+# every program as build/.../<prog>.bin) is CLI.BIN on a card image of the run's own, the RAM starts
+# empty and no g is sent; its output is what follows the ROM's "boot: CLI.BIN". BOOT=badsum spoils the
+# file's checksum: the ROM must refuse it.
 # SIM=icarus simulates with Icarus instead of Verilator (see below). IMAGE=1 builds the image and stops.
 # CG=1 compiles BCPL with the system's own compiler (../compiler: bcplcgopc7.b, the scheduler and its
 # bcpllib) instead of the SIAL route, from the .b sources (../software's streams.b and devices.b too);
@@ -42,7 +46,7 @@ if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .si
     || { cat $d/build/make.log; exit 1; }
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
-w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}${SDTYPE:+.sdt$SDTYPE}${CODESTART:+.at$CODESTART}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
+w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}${SDTYPE:+.sdt$SDTYPE}${CODESTART:+.at$CODESTART}${BOOT:+.boot}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s
 elif [ -n "$CG" ]; then                                 # the compiler (../compiler): each module from its
   cg=$(cd $d/../compiler && pwd)                        # .b, then scheduled; linked with its bcpllib
@@ -74,11 +78,15 @@ if [ -e $src/$p.s ] && [ $src = $sw ]; then
     cat $d/build/$wp${CG:+.cg}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$wa${SIM:+.$SIM}/$wp.hex >> $p.hex
   done || exit 1
 fi
-cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_sd.s $d/firmware/opc7sys_jump.s $d/firmware/opc7sys_font.s > loader.s
+cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_boot.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_sd.s $d/firmware/opc7sys_jump.s $d/firmware/opc7sys_font.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
+python3 $d/mkbin.py $p.hex $p.bin > /dev/null || exit 1  # the program file, for the SD card (BOOT, the CLI)
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
 [ -n "$IMAGE" ] && exit 0                  # IMAGE=1: the image only (the Makefile's images, for the board)
-if [ -n "$LOAD" ]; then
+if [ -n "$BOOT" ]; then
+  printf '@01000\n00000000\n' > ram.hex                  # nothing loaded: the ROM boots it from the card
+  : > uart.in
+elif [ -n "$LOAD" ]; then
   python3 $d/sysload.py $p.hex --text --ram-aw $aw ${CODESTART:+--go $CODESTART} > uart.in 2> load.sum || exit 1
   printf '@01000\n00000000\n' > ram.hex                  # nothing loaded yet
 else
@@ -92,6 +100,12 @@ rm -f ps2.in; [ -e $src/$p.ps2 ] && cp $src/$p.ps2 ps2.in        # keys for sys_
 img=sd16; mb=8; [ "$SDIMG" = fat32 ] && { img=sd32; mb=40; }
 ( flock 9; [ $d/build/$img.hex -nt $d/mksdimg.py ] || python3 $d/mksdimg.py $d/build/$img.img --fat ${img#sd} > /dev/null ) 9> $d/build/sdimg.lock || exit 1
 ln -sf $d/build/$img.hex sd.hex
+if [ -n "$BOOT" ]; then                    # BOOT=1: a card of its own, with the program as CLI.BIN
+  cp $p.bin cli.bin                       # (BOOT=badsum: its checksum spoilt, which the ROM must refuse)
+  [ "$BOOT" = badsum ] && { python3 $d/mkbin.py $p.hex cli.bin --bad-sum > /dev/null || exit 1; }
+  python3 $d/mksdimg.py sdboot.img --fat ${img#sd} --cli cli.bin > /dev/null || exit 1
+  ln -sf sdboot.hex sd.hex
+fi
 # the testbench's parameters, then the simulator: a binary compiled by Verilator (the default, 28/11/2026:
 # about 50 times faster than Icarus), built once for each set of parameters and sources, in
 # build/vl/<hash>/ (under a lock, so that sysall.sh's parallel runs share it); or with SIM=icarus,
@@ -114,9 +128,15 @@ tail -1 sim.log
 # the program's output: uart.out after the loader's echo of the last g (so the last run, after any
 # +resets or +break_at); with LOAD, the loader must have accepted every command (no '?') before the
 # first g and given the image's sum
-python3 - $LOAD <<'PY' || exit 1
-import sys
+BOOT=$BOOT python3 - $LOAD <<'PY' || exit 1
+import os, sys
 out = open('uart.out', errors='replace').read()      # a break can cut a character short
+if os.environ.get('BOOT'):                           # booted from the card: after the ROM's line
+    k = out.find('boot: CLI.BIN\n')
+    if k < 0:
+        sys.exit('FAIL: not booted (uart.out)')
+    open('prog.out', 'w').write(out[k + 14:])
+    sys.exit(0)
 import re
 gs = list(re.finditer(r'> g( [0-9A-Fa-f]+)?\n', out))     # the echoes of g (or g addr)
 if not gs:

@@ -13,6 +13,7 @@
         EQU     UART_ST, 0x00          # read: bit 0 room in the TX FIFO, bit 1 data in the RX FIFO; write: empty both
         EQU     UART_DATA, 0x01
         EQU     CACHE_CTL, 0x30        # write: bit 0 invalidates the instruction cache, bit 1 the data cache
+        EQU     RESET_ST, 0x31         # read: bit 0 set if the last reset was a break on the UART (not power-on or S1)
         EQU     VID_CTL, 0x40          # the display's control register (0 without one)
         EQU     VID_CUR, 0x41          # its text cursor, col + 256 * row
         EQU     INT_PEND, 0x50         # the interrupt controller: events (write 1s to clear them)

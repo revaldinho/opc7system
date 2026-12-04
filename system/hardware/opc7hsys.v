@@ -14,6 +14,7 @@
 //   0x20-0x21  CPC-CPLINK (not yet: reads 0)
 //   0x30       cache control: write bit 0 to invalidate the instruction cache, bit 1 the data cache;
 //              reads bit 0 set if there is an instruction cache, bit 1 a data cache (0 without)
+//   0x31       the last reset: bit 0 set if it was a break on the UART (04/12/2026; see brk_rst)
 //   0x50-0x52  the interrupt controller (opc7_int.v, 26/11/2026): pending, mask, which; on the CPU's
 //              int_b[0] (vector 0x0002). Sources: 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room,
 //              4 the PS/2 receiver.
@@ -79,6 +80,11 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
     else brk_cnt <= brk_cnt + 1'b1;
   end
   wire        rst_i_n = rst_n && !brk;
+  // which reset came last (04/12/2026): set by a break, cleared by rst_n (power-on, the button), read
+  // at I/O 0x31 bit 0. The ROM boots the SD card's CLI after rst_n, the loader after a break
+  // (sysload.py's), so loading over the UART works whatever the card holds
+  reg         brk_rst = 1'b0;
+  always @(posedge clk) if (!rst_n) brk_rst <= 1'b0; else if (brk) brk_rst <= 1'b1;
 
   always @(posedge clk)
     if (!rst_i_n) halted_q <= 1'b0; else if (hlt) halted_q <= 1'b1;
@@ -240,7 +246,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   wire [31:0] gpio_rdata = io_a[1:0] == 2'd0 ? gpio_s1 : io_a[1:0] == 2'd1 ? gpio_o :
                            io_a[1:0] == 2'd2 ? gpio_d : 32'h0;
   // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
-  wire [31:0] cc_rdata = io_a[3:0] == 4'h0 && SDRAM && CACHE ? 32'h3 : 32'h0;
+  wire [31:0] cc_rdata = io_a[3:0] == 4'h0 ? (SDRAM && CACHE ? 32'h3 : 32'h0) : io_a[3:0] == 4'h1 ? {31'h0, brk_rst} : 32'h0;
   wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata :
                            dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : dev == 4'h7 ? ps2_rdata :
                            dev == 4'h8 ? spi_rdata : 32'h0;
