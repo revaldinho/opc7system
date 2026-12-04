@@ -1,0 +1,2 @@
+# the program files' sizes, which depend on the route (CG makes smaller programs)
+^ *[A-Z]+\.BIN +[0-9]+$

@@ -1,0 +1,4 @@
+# cli.b's test card (sysrun.sh BOOT=1): name, program, its address
+HELLO.BIN hello 0x20000
+SUBDIR/CMP.BIN cmptest 0x20000
+SDDIR.BIN sddir 0x20000

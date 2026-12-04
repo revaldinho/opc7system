@@ -157,10 +157,11 @@ for a higher address, so the CLI stays in memory while one runs and resumes when
 | 0x20000-0xFFEFF | an application: its code from 0x20000, its frames, its heap from 0xFEFFF down, its stack from 0xFFEFF down (as programs have now) |
 | 0xFFF00-0xFFFFF | the system space |
 
-The CLI reads the application's file into its region (refusing one whose header gives another load
-address), resets the jump block's vectors and interrupt handlers as the loader's `g` does, sets the
-stack, and calls its entry; the application returns to the CLI when it ends. If it crashes, the
-reset button brings the CLI back from the card.
+The CLI reads the application's file into its region (refusing one built for below 0x20000), and
+calls its entry; the application returns to the CLI when it ends. If it crashes, the reset button
+brings the CLI back from the card. (It doesn't yet reset the jump block's vectors and interrupt
+handlers as the loader's `g` does: a program that installs a handler and returns leaves it pointing
+into its region. To do when a program needs it.)
 
 The start-up code that `sial2opc.py` gives every program (the OPC repository; the compiler's
 programs get the same) does what this needs (03/12/2026):
@@ -184,8 +185,34 @@ loader's `g 20000`; `sysload.py --go 20000` on the board), and an assembler prog
 at 0x20000 twice as the CLI will, with `CLI_RUN` set, and checks that it comes back each time with
 the registers and the stack as they were.
 
-**The CLI itself.** A simple text CLI first: `dir`, `type`, `cd`, a program's name to run it, and
-the serial loader's commands for receiving a program over the UART. Later ideas: a BASIC in its
+**The CLI itself (done 04/12/2026).** `software/cli.b`, built for 0x1000 with its heap below
+0x20000 (`cli.heapstart`, which `sysrun.sh` reads as `HEAPSTART`; its stack is the system's, at
+0xFFEFF down, shared with the programs it runs). It prints `OPC7 CLI`, mounts the card and reads
+lines from the console (the keyboard or the UART), echoed, with backspace:
+
+| Command | |
+|---|---|
+| `dir [path]`, `ls` | a directory: names, sizes, `/` for directories |
+| `cd [path]` | the current directory (`..`, `/`; no argument: the root), shown in the prompt |
+| `type file`, `cat` | a text file |
+| `cls` | clear the screen |
+| `mount` | read the card again, after changing it |
+| `help`, `quit` | |
+| *name* | run *name* or *name*`.BIN`, from the current directory, then the root |
+
+Names are matched without regard to case, long names included. Running a program: the header
+checked (a program, built for 0x20000 up), 0x20000-0xFDFFF zeroed, the words read, the checksum
+checked, the caches flushed, `CLI_RUN` set and the entry called; afterwards `CON_OUT` is put back.
+`fat.b` and the `SD:` device now reuse closed handles and streams, since the syslib's `freevec`
+gives nothing back and a CLI opens files for ever.
+
+Tests: `BOOT=1 ./sysrun.sh cli` boots it from a card image which also holds the programs listed in
+`software/cli.sdfiles` (`HELLO.BIN`, `SUBDIR/CMP.BIN`, built for 0x20000), with `cli.stdin`'s
+commands, against `cli.expected` (`expected/cli.vary`: the program files' sizes differ with CG).
+For a real card, `system/mkcard.sh` makes `build/card/`: `CLI.BIN` and a set of programs built for
+0x20000; copy its files to the card's root.
+
+Later ideas: the serial loader's commands for receiving a program over the UART; a BASIC in its
 place, as vintage computers had, or a file browser and launcher in the style of Norton Commander /
 Midnight Commander on the display.
 

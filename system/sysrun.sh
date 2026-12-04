@@ -22,7 +22,9 @@
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
 # BOOT=1 boots the program from the SD card instead (04/12/2026): its program file (mkbin.py, made for
 # every program as build/.../<prog>.bin) is CLI.BIN on a card image of the run's own, the RAM starts
-# empty and no g is sent; its output is what follows the ROM's "boot: CLI.BIN". BOOT=badsum spoils the
+# empty and no g is sent; its output is what follows the ROM's "boot: CLI.BIN". A <prog>.sdfiles beside
+# the program lists more files for that card: "NAME prog addr" puts prog, built for addr, there as NAME
+# (the CLI's tests). HEAPSTART gives sial2opc.py --heapstart (the CLI's heap, below 0x20000). BOOT=badsum spoils the
 # file's checksum: the ROM must refuse it.
 # SIM=icarus simulates with Icarus instead of Verilator (see below). IMAGE=1 builds the image and stops.
 # CG=1 compiles BCPL with the system's own compiler (../compiler: bcplcgopc7.b, the scheduler and its
@@ -46,6 +48,7 @@ if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .si
     || { cat $d/build/make.log; exit 1; }
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
+[ -z "$HEAPSTART" ] && [ -e $src/$p.heapstart ] && HEAPSTART=$(cat $src/$p.heapstart)   # (cli.b's: below 0x20000)
 w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}${SDTYPE:+.sdt$SDTYPE}${CODESTART:+.at$CODESTART}${BOOT:+.boot}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s
 elif [ -n "$CG" ]; then                                 # the compiler (../compiler): each module from its
@@ -64,9 +67,9 @@ elif [ -n "$CG" ]; then                                 # the compiler (../compi
     python3 $cg/opc7sched.py $m.cg.s $m.sched.s || exit 1
     asm="$asm -a $m.sched.s"
   done
-  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} $asm -a $cg/build/bcpllib.sched.s -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} $asm -a $cg/build/bcpllib.sched.s -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
 else
-  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
@@ -101,9 +104,17 @@ img=sd16; mb=8; [ "$SDIMG" = fat32 ] && { img=sd32; mb=40; }
 ( flock 9; [ $d/build/$img.hex -nt $d/mksdimg.py ] || python3 $d/mksdimg.py $d/build/$img.img --fat ${img#sd} > /dev/null ) 9> $d/build/sdimg.lock || exit 1
 ln -sf $d/build/$img.hex sd.hex
 if [ -n "$BOOT" ]; then                    # BOOT=1: a card of its own, with the program as CLI.BIN
-  cp $p.bin cli.bin                       # (BOOT=badsum: its checksum spoilt, which the ROM must refuse)
-  [ "$BOOT" = badsum ] && { python3 $d/mkbin.py $p.hex cli.bin --bad-sum > /dev/null || exit 1; }
-  python3 $d/mksdimg.py sdboot.img --fat ${img#sd} --cli cli.bin > /dev/null || exit 1
+  cp $p.bin card.bin                      # (BOOT=badsum: its checksum spoilt, which the ROM must refuse)
+  [ "$BOOT" = badsum ] && { python3 $d/mkbin.py $p.hex card.bin --bad-sum > /dev/null || exit 1; }
+  # <prog>.sdfiles: "name prog addr" lines: those programs, built for addr, on the card too as name
+  adds=
+  if [ -e $src/$p.sdfiles ]; then
+    while read fn fp fa; do
+      ( cd $d && CODESTART=$fa IMAGE=1 BOOT= LOAD= HEAPSTART= ./sysrun.sh $fp > /dev/null ) || { echo "sdfiles: $fp failed"; exit 1; }
+      adds="$adds --add $fn=$d/build/$fp${CG:+.cg}${SDRAM:+.sdram}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$fa/$fp.bin"
+    done < <(grep -v '^ *#' $src/$p.sdfiles)
+  fi
+  python3 $d/mksdimg.py sdboot.img --fat ${img#sd} --cli card.bin $adds > /dev/null || exit 1
   ln -sf sdboot.hex sd.hex
 fi
 # the testbench's parameters, then the simulator: a binary compiled by Verilator (the default, 28/11/2026:

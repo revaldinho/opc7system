@@ -1,0 +1,210 @@
+// cli.b - the OPC7 system's command line (04/12/2026, ../doc/storage.md section 5): booted from the SD card as
+// CLI.BIN, at 0x1000 with its heap below 0x20000 (cli.heapstart), it reads commands from the console (the
+// keyboard or the UART, CON RDCH) and runs programs from the card. A program is a .BIN file (mkbin.py)
+// built for 0x20000 or above: it is loaded there, its region cleared and its checksum checked, and called
+// with CLI_RUN set, so that its end returns here (opc7sys_plat.s's __plat_exit).
+//
+//   dir [path], ls     the directory's entries        cd [path]      the current directory (cd .., cd /)
+//   type file, cat     a file's text                  cls            clear the screen
+//   mount              read the card again (after changing it)       help, quit
+//   name               run name or name.BIN, from the current directory or the root
+GET "libhdr"
+GET "opc7sys"
+GLOBAL { cwd: ug2; line: ug2 + 1; words: ug2 + 2; nwords: ug2 + 3; quitting: ug2 + 4 }
+
+MANIFEST {
+  cli_run = #xFFF06; con_out = #xFFF03                  // the system space (opc7sys_defs.s)
+  app_lo = #x20000; app_hi = #xFE000                    // a program's words; its heap and stack above
+  bin_magic = #x3743504F
+  maxline = 160
+}
+
+// a line from the console into line, echoed, with backspace; words split at spaces into words!0...
+LET readline() BE
+{ LET n, ch = 0, 0
+  { ch := rdch()
+    IF ch = endstreamch DO { quitting := TRUE; BREAK }
+    IF ch = '*n' | ch = '*c' BREAK
+    IF (ch = 8 | ch = 127) & n > 0 DO { n := n - 1; writes("*b *b"); LOOP }
+    IF ch >= 32 & ch < 127 & n < maxline DO { n := n + 1; line%n := ch; wrch(ch) }
+  } REPEAT
+  line%0 := n
+  newline()
+  nwords := 0
+  { LET i = 1
+    WHILE i <= n DO
+    { LET w, k = 0, 0
+      WHILE i <= n & line%i = ' ' DO i := i + 1
+      IF i > n BREAK
+      w := words + 21 * nwords             // up to 8 words of 80 characters
+      WHILE i <= n & line%i ~= ' ' DO { IF k < 80 DO { k := k + 1; w%k := line%i }; i := i + 1 }
+      w%0 := k
+      IF nwords < 8 DO nwords := nwords + 1
+    }
+  }
+}
+
+AND word(i) = i < nwords -> words + 21 * i, ""
+
+AND same(a, b) = VALOF
+{ UNLESS a%0 = b%0 RESULTIS FALSE
+  FOR i = 1 TO a%0 UNLESS capitalch(a%i) = capitalch(b%i) RESULTIS FALSE
+  RESULTIS TRUE
+}
+
+// the path p means from the current directory, into r (up to 255 characters): "/" or "\" at the start
+// for the root; "." and ".." parts done here
+AND fullpath(p, r) BE
+{ LET n, i = 0, 1
+  TEST p%0 > 0 & (p%1 = '/' | p%1 = '\') THEN i := 2
+  ELSE FOR k = 1 TO cwd%0 DO { n := n + 1; r%n := cwd%k }
+  WHILE i <= p%0 DO
+  { LET s = i
+    WHILE i <= p%0 & p%i ~= '/' & p%i ~= '\' DO i := i + 1
+    TEST i - s = 1 & p%s = '.' THEN {}                        // .
+    ELSE TEST i - s = 2 & p%s = '.' & p%(s + 1) = '.'         // ..: back a part
+    THEN { WHILE n > 0 & r%n ~= '/' DO n := n - 1
+           IF n > 0 DO n := n - 1
+         }
+    ELSE IF i > s & n < 250 DO
+    { IF n > 0 DO { n := n + 1; r%n := '/' }
+      FOR k = s TO i - 1 IF n < 255 DO { n := n + 1; r%n := p%k }
+    }
+    i := i + 1
+  }
+  r%0 := n
+}
+
+AND isdir(path) = VALOF
+{ LET h = fatopen(path)
+  LET d = h & fatsize(h) = maxint
+  fatclose(h)
+  RESULTIS d
+}
+
+AND fail(what) BE
+{ LET why = fatresult2
+  writef("%s: %s*n", what, (why = fe_nocard -> "no SD card", why = fe_nofs -> "no FAT filesystem",
+         why = fe_read -> "can't read the card", "not found"))
+}
+
+// dir: name and size, directories marked
+AND showent(name, attr, size) BE
+{ writes(name)
+  TEST (attr & #x10) ~= 0 THEN writes("/") ELSE FOR i = name%0 TO 22 DO wrch(' ')
+  UNLESS (attr & #x10) ~= 0 DO writef(" %i8", size)
+  newline()
+}
+
+AND cmd_dir() BE
+{ LET p = VEC 64
+  LET n = 0
+  fullpath(word(1), p)
+  n := fatdir(p, showent)
+  TEST n < 0 THEN fail((word(1)%0 = 0 -> "/", word(1))) ELSE writef("%n %s*n", n, (n = 1 -> "entry", "entries"))
+}
+
+AND cmd_cd() BE
+{ LET p = VEC 64
+  fullpath((nwords > 1 -> word(1), "/"), p)
+  TEST isdir(p) THEN FOR i = 0 TO p%0 DO cwd%i := p%i
+  ELSE writef("%s: not a directory*n", word(1))
+}
+
+AND cmd_type() BE
+{ LET p = VEC 64
+  LET h, ch = 0, 0
+  fullpath(word(1), p)
+  h := fatopen(p)
+  UNLESS h DO { fail(word(1)); RETURN }
+  IF fatsize(h) = maxint DO { writef("%s: a directory*n", word(1)); fatclose(h); RETURN }
+  { ch := fatrdch(h)
+    IF ch = endstreamch BREAK
+    UNLESS ch = '*c' DO wrch(ch)
+  } REPEAT
+  fatclose(h)
+}
+
+// a program file: open it (name, or name.BIN; here, then in the root), check, load, run
+AND findprog(name, p) = VALOF
+{ LET q = VEC 64
+  LET h = 0
+  FOR pass = 0 TO 3 DO
+  { TEST pass >= 2 THEN { q%0 := 1; q%1 := '/'; FOR k = 1 TO name%0 DO q%(k + 1) := name%k; q%0 := name%0 + 1 }
+    ELSE FOR k = 0 TO name%0 DO q%k := name%k
+    IF (pass & 1) = 1 DO
+    { IF q%0 > 250 LOOP
+      FOR k = 1 TO 4 DO q%(q%0 + k) := ".BIN"%k
+      q%0 := q%0 + 4
+    }
+    fullpath(q, p)
+    h := fatopen(p)
+    IF h & fatsize(h) ~= maxint RESULTIS h
+    fatclose(h)
+  }
+  RESULTIS 0
+}
+
+AND runprog(name) = VALOF
+{ LET p = VEC 64
+  LET hdr = VEC 7
+  LET h, load, n, entry, sum, out = 0, 0, 0, 0, 0, 0
+  h := findprog(name, p)
+  UNLESS h RESULTIS FALSE
+  UNLESS fatread(h, hdr, 32) = 32 & hdr!0 = bin_magic & hdr!5 = 1 DO
+  { writef("%s: not a program*n", p); fatclose(h); RESULTIS TRUE }
+  load, n, entry := hdr!1, hdr!2, hdr!3
+  UNLESS app_lo <= load & n > 0 & load + n <= app_hi & load <= entry < load + n DO
+  { writef("%s: built for %x5, not for 20000 up*n", p, load); fatclose(h); RESULTIS TRUE }
+  FOR a = app_lo TO app_hi - 1 DO !a := 0           // a program's memory starts as zeros (as the loader's z)
+  UNLESS fatread(h, load, 4 * n) = 4 * n DO { writef("%s: too short*n", p); fatclose(h); RESULTIS TRUE }
+  fatclose(h)
+  sum := hdr!4
+  FOR i = 0 TO n - 1 DO sum := sum + load!i
+  UNLESS sum = 0 DO { writef("%s: checksum wrong*n", p); RESULTIS TRUE }
+  sys(Sys_ext, KL_FLUSH_CACHES, 3)                   // the instruction cache must see the new code
+  out := !con_out
+  !cli_run := 1                                      // its end comes back here
+  sys(Sys_ext, entry, 0)
+  !cli_run := 0
+  sys(Sys_ext, CON_SET_OUTPUT, out)                  // as it was, if the program changed it
+  RESULTIS TRUE
+}
+
+AND help() BE
+{ writes("dir [path]   list a directory (ls)*n")
+  writes("cd [path]    change directory (.. up, / the root)*n")
+  writes("type file    show a text file (cat)*n")
+  writes("cls          clear the screen*n")
+  writes("mount        read the card again*n")
+  writes("name         run name or name.BIN*n")
+  writes("quit         end the CLI*n")
+}
+
+AND start() = VALOF
+{ LET c = VEC 64
+  AND l = VEC maxline / 4 + 1
+  AND w = VEC 8 * 21
+  cwd, line, words := c, l, w
+  cwd%0, quitting := 0, FALSE
+  initstreams()
+  writes("OPC7 CLI*n")
+  UNLESS fatmount() DO fail("SD:")
+  { LET c0 = 0
+    writef("/%s> ", cwd)
+    readline()
+    IF quitting BREAK
+    IF nwords = 0 LOOP
+    c0 := word(0)
+    TEST same(c0, "dir") | same(c0, "ls") THEN cmd_dir()
+    ELSE TEST same(c0, "cd") THEN cmd_cd()
+    ELSE TEST same(c0, "type") | same(c0, "cat") THEN cmd_type()
+    ELSE TEST same(c0, "cls") THEN sys(Sys_ext, TXT_CLEAR, 0)
+    ELSE TEST same(c0, "mount") THEN { cwd%0 := 0; UNLESS fatmount() DO fail("SD:") }
+    ELSE TEST same(c0, "help") THEN help()
+    ELSE TEST same(c0, "quit") THEN BREAK
+    ELSE UNLESS runprog(c0) DO writef("%s: not a command or a program*n", c0)
+  } REPEAT
+  writes("bye*n")
+  RESULTIS 0
+}

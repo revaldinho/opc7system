@@ -41,7 +41,8 @@ STATIC {
   rootclus = 0                            // FAT32's
   nclus = 0                               // clusters (2 to nclus + 1)
   fatbuf = 0; fatblk = -1                 // a block of the FAT, cached
-}
+  freeh = 0                               // closed handles, for the next opens (the syslib's freevec
+}                                         // gives nothing back: a CLI opens files for ever)
 
 LET rdblock(b, v) = callrom(SD_READ_BLOCK, b, v) = 1
 
@@ -136,7 +137,8 @@ AND hblock(h, k) = VALOF
 }
 
 AND newh(first, size, isdir) = VALOF
-{ LET h = getvec(h_upb)
+{ LET h = freeh
+  TEST h THEN freeh := h!0 ELSE h := getvec(h_upb)
   IF isdir & first = 0 & mounted = 32 DO first := rootclus      // ".." of a top directory
   h!h_first, h!h_clus, h!h_cidx := first, first, 0
   h!h_size := isdir -> maxint, size
@@ -171,7 +173,7 @@ AND fatread(h, v, n) = VALOF
 }
 
 AND fatsize(h) = h!h_size
-AND fatclose(h) BE IF h DO freevec(h)
+AND fatclose(h) BE IF h DO { h!0 := freeh; freeh := h }
 
 // the 8.3 name of the entry at v%o, as a string in s ("NAME.EXT", lower case where the entry says so)
 AND name83(v, o, s) BE
