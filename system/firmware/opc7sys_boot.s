@@ -4,7 +4,8 @@
         # its FAT filesystem (FAT16 or FAT32; the first FAT partition, or from block 0), looks in the root
         # directory for CLI.BIN, checks its header and loads it: RAM zeroed from 0x01000 below these
         # buffers (as the loader's z), the words at the header's load address, their checksum checked;
-        # then it runs it as the loader's g does (the stack at PROG_STACK, the caches invalidated). If any
+        # then it runs it as the loader's g does (the stack at PROG_STACK, the caches invalidated), but with
+        # CON_OUT the UART and the screen (if there is one), as the system's console. If any
         # of it fails boot returns, r3 the reason (a string for the loader to print), or 0 after a break.
         #
         # The program file (mkbin.py makes it from a program's .hex): 8 words, then the words from the
@@ -221,6 +222,10 @@ bt_cd:  lld     r1, B_SUM
         cmp     r1, r0
         nz.mov  pc, r0, f_sum
 
+        lld     r1, SCR_FLAG           # its output to the UART and, with a display, the screen: it is
+        add     r1, r1                 # the console (CON_OUT: 1 the UART, 2 the screen; the loader's g
+        add     r1, r0, 1              # leaves the UART alone)
+        lsto    r1, CON_OUT
         mov     r1, r0, 3              # run it, as the loader's g
         out     r1, r0, CACHE_CTL
         lmov    r14, PROG_STACK

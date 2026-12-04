@@ -128,7 +128,8 @@ messages a character a word). After power-on
 or the button S1 it starts the card, finds the FAT filesystem (FAT16 or FAT32; the first FAT
 partition, or from block 0), and looks in the root directory for `CLI.BIN` (its 8.3 name). Found,
 with a good header: it prints `boot: CLI.BIN`, zeroes RAM from 0x01000 (as the loader's `z`),
-loads the words, checks the checksum, and runs it as the loader's `g` does. Otherwise it prints
+loads the words, checks the checksum, and runs it as the loader's `g` does, but with its output
+(`CON_OUT`) to the screen as well as the UART when there is a display: it is the console. Otherwise it prints
 why (`boot: no SD card`, `no FAT filesystem`, `no CLI.BIN`, `CLI.BIN is not a program`, `is too
 short`, `'s checksum is wrong`) and the loader carries on.
 
@@ -139,7 +140,9 @@ CLI back. The boot takes about 75 ms at 81 MHz, most of it zeroing RAM.
 
 Tests: `BOOT=1 ./sysrun.sh prog` puts the program on a card image of the run's own as `CLI.BIN`,
 starts from power-on with nothing loaded and no `g`, and compares what follows `boot: CLI.BIN`
-(FAT16, FAT32, an SDSC card, a program at 0x20000, both routes); `BOOT=badsum` spoils the
+(FAT16, FAT32, an SDSC card, a program at 0x20000, both routes; not programs that check the
+screen's contents, such as streamtest, whose output now goes there too, nor the card's, such as
+fattest: CLI.BIN is an extra file); `BOOT=badsum` spoils the
 checksum, which must be refused; `SIMARGS=+break_at=N` and `+resets=1` with BOOT give a break
 (the loader) and the button (booted again). On the board: copy a program's `build/<prog>/<prog>.bin`
 to the card as `CLI.BIN`.
