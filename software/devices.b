@@ -5,6 +5,8 @@ SECTION "DEVICES"
 GET "libhdr"
 GET "opc7sys"
 
+MANIFEST { sd_h = scb_endfn + 1; sd_upb = sd_h }   // an SD: file's stream: its fat.b handle
+
 LET callrom(slot, a, b, c, d, e) = sys(Sys_ext, JB_BCPL, slot, a, b, c, d, e)
 AND callr2()                   = !jb_r2
 AND callr3()                   = !jb_r3
@@ -34,8 +36,26 @@ AND both_wr(scb, ch)   = VALOF { screen_wr(scb, ch); RESULTIS sawrch(ch) }
 AND nil_wr(scb, ch)    = TRUE
 AND nil_rd(scb)        = endstreamch
 
+// SD: files (fat.b), read-only: a stream of its own for each, closed by endstream
+AND sd_rd(scb)  = fatrdch(scb!sd_h)
+AND sd_end(scb) BE { fatclose(scb!sd_h); freevec(scb) }
+AND sd_open(path, write) = VALOF
+{ LET h, scb = 0, 0
+  IF write RESULTIS 0
+  h := fatopen(path)
+  UNLESS h RESULTIS 0
+  IF fatsize(h) = maxint DO { fatclose(h); RESULTIS 0 }    // a directory
+  scb := getvec(sd_upb)
+  FOR i = 0 TO sd_upb DO scb!i := 0
+  scb!scb_id, scb!scb_type := id_inscb, 0
+  scb!scb_rdfn, scb!scb_endfn := sd_rd, sd_end
+  scb!sd_h := h
+  RESULTIS scb
+}
+
 AND initdevices() BE
-{ adddevice("NIL:",    nil_rd,  nil_wr)
+{ adddevopen("SD:", sd_open)
+  adddevice("NIL:",    nil_rd,  nil_wr)
   adddevice("BOTH:",   uart_rd, both_wr)
   adddevice("SCREEN:", 0,       screen_wr)
   adddevice("UART:",   uart_rd, uart_wr)

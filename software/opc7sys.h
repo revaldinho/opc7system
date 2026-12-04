@@ -1,5 +1,5 @@
 // opc7sys.h - header for BCPL programs using the OPC7 system's streams, display and I/O (24/11/2026):
-// GET "opc7sys" after GET "libhdr". sysrun.sh links such programs with streams.sial and devices.sial.
+// GET "opc7sys" after GET "libhdr". sysrun.sh links such programs with streams.b, devices.b and fat.b.
 // Call initstreams() first, at the start of start(); then wrch, writef, rdch... use the selected
 // streams, the UART to begin with.
 // Streams are found by name, as in standard BCPL: findinput("UART:"), findoutput("UART:" "SCREEN:" "BOTH:"
@@ -48,4 +48,18 @@ GLOBAL {
   callrom: 257        // (slot, a, b, c, d, e) a jump block call, its arguments in r1-r5
   callr2: 258         // ()                    the last callrom's r2
   callr3: 259         // ()                    and r3
+  // the SD card's FAT filesystem, read-only (fat.b; streams: findinput("SD:dir/name"))
+  fatmount: 260       // ()                    TRUE, or FALSE (fatresult2 says why)
+  fatopen: 261        // (path)                a handle for a file or directory, or 0
+  fatrdch: 262        // (h)                   its next byte, or endstreamch
+  fatread: 263        // (h, v, n)             up to n bytes into v%0...: how many
+  fatsize: 264        // (h)                   a file's size in bytes
+  fatclose: 265       // (h)
+  fatdir: 266         // (path, fn)            fn(name, attr, size) for each entry: how many, or -1
+  fatinfo: 267        // ()                    16 or 32 when mounted, else 0
+  fatresult2: 268     //                       why the last FAT call failed: fe_...
+  adddevopen: 269     // (name, openfn)        a device of files: openfn(path, write) gives a new stream or 0
+}
+MANIFEST {
+  fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4
 }

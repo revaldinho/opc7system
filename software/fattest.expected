@@ -1,0 +1,23 @@
+fattest
+FAT16
+root:
+  HELLO.TXT 37
+  A long file name.txt 27
+  SUBDIR/
+  BIG.BIN 40000
+  EMPTY.TXT 0
+45 entries, 40 of them F<nn>.TXT
+SUBDIR:
+  Deeper/
+  INNER.TXT 15
+SUBDIR/Deeper:
+  end.txt 22
+SD:hello.txt: Hello from the SD card.
+Second line.
+sd:/a long FILE name.TXT: This file has a long name.
+SD:ALONGF~1.TXT: This file has a long name.
+SD:subdir/deeper/END.TXT: Two directories down.
+SD:\SUBDIR\INNER.TXT: Inside SUBDIR.
+SD:F39.TXT: file 39
+BIG.BIN: 40000 bytes as the pattern
+PASS

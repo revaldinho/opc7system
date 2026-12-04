@@ -1,4 +1,4 @@
-// streams.b - standard BCPL's streams, found by name, over devices (24/11/2026): findinput, findoutput,
+// streams.b - standard BCPL's streams, found by name, over devices (24/11/2026; files 04/12/2026): findinput, findoutput,
 // selectinput, selectoutput, input, output, endread, endwrite, endstream. Generic: the devices are added by
 // initdevices (devices.b). wrch and rdch are taken over through their globals, so the library's writef
 // and the rest use the selected streams too, and programs not calling initstreams are as they were.
@@ -10,7 +10,7 @@ GET "opc7sys"
 
 STATIC { devs = 0 }
 
-MANIFEST { dev_name = scb_endfn + 1; dev_link; dev_upb = dev_link }
+MANIFEST { dev_name = scb_endfn + 1; dev_link; dev_open; dev_upb = dev_open }
 
 LET adddevice(name, rdfn, wrfn) BE
 { LET d = getvec(dev_upb)
@@ -21,6 +21,36 @@ LET adddevice(name, rdfn, wrfn) BE
   d!dev_name := name
   d!dev_link := devs
   devs := d
+}
+
+// a device of files (04/12/2026: SD:): "name:path" opens path with openfn(path, write), which gives a new
+// stream (its scb_endfn closes it at endstream) or 0
+AND adddevopen(name, openfn) BE
+{ adddevice(name, 0, 0)
+  devs!scb_id := 0
+  devs!dev_open := openfn
+}
+
+// a stream for "dev:path" from a device of files, or 0
+AND openpath(name, write) = VALOF
+{ LET d = devs
+  WHILE d DO
+  { LET dn = d!dev_name
+    IF d!dev_open & name%0 > dn%0 DO
+    { LET ok = TRUE
+      FOR i = 1 TO dn%0 UNLESS capitalch(name%i) = capitalch(dn%i) DO ok := FALSE
+      IF ok DO
+      { LET path = VEC 64
+        LET n = name%0 - dn%0
+        IF n > 255 DO n := 255
+        FOR i = 1 TO n DO path%i := name%(dn%0 + i)
+        path%0 := n
+        RESULTIS (d!dev_open)(path, write)
+      }
+    }
+    d := d!dev_link
+  }
+  RESULTIS 0
 }
 
 // the device called name (either case), or 0
@@ -41,12 +71,14 @@ AND samename(a, b) = VALOF
 
 AND findinput(name) = VALOF
 { LET d = finddevice(name)
-  RESULTIS d & d!scb_rdfn -> d, 0
+  UNLESS d RESULTIS openpath(name, FALSE)
+  RESULTIS d!scb_rdfn -> d, 0
 }
 
 AND findoutput(name) = VALOF
 { LET d = finddevice(name)
-  RESULTIS d & d!scb_wrfn -> d, 0
+  UNLESS d RESULTIS openpath(name, TRUE)
+  RESULTIS d!scb_wrfn -> d, 0
 }
 
 AND selectinput(scb) BE
@@ -62,9 +94,10 @@ AND selectoutput(scb) BE
 AND input()  = cis
 AND output() = cos
 
-AND endstream(scb) BE            // a device's stream stays; it is only deselected
+AND endstream(scb) BE            // a device's stream stays, only deselected; a file's is closed (scb_endfn)
 { IF cis = scb DO cis := 0
   IF cos = scb DO cos := 0
+  IF scb & scb!scb_endfn DO (scb!scb_endfn)(scb)
 }
 AND endread()  BE endstream(cis)
 AND endwrite() BE endstream(cos)

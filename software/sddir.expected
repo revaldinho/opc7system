@@ -1,0 +1,51 @@
+FAT16, root:
+  HELLO.TXT 37
+  A long file name.txt 27
+  SUBDIR/
+  BIG.BIN 40000
+  EMPTY.TXT 0
+  F00.TXT 7
+  F01.TXT 7
+  F02.TXT 7
+  F03.TXT 7
+  F04.TXT 7
+  F05.TXT 7
+  F06.TXT 7
+  F07.TXT 7
+  F08.TXT 7
+  F09.TXT 7
+  F10.TXT 8
+  F11.TXT 8
+  F12.TXT 8
+  F13.TXT 8
+  F14.TXT 8
+  F15.TXT 8
+  F16.TXT 8
+  F17.TXT 8
+  F18.TXT 8
+  F19.TXT 8
+  F20.TXT 8
+  F21.TXT 8
+  F22.TXT 8
+  F23.TXT 8
+  F24.TXT 8
+  F25.TXT 8
+  F26.TXT 8
+  F27.TXT 8
+  F28.TXT 8
+  F29.TXT 8
+  F30.TXT 8
+  F31.TXT 8
+  F32.TXT 8
+  F33.TXT 8
+  F34.TXT 8
+  F35.TXT 8
+  F36.TXT 8
+  F37.TXT 8
+  F38.TXT 8
+  F39.TXT 8
+45 entries
+SUBDIR:
+    Deeper/
+    INNER.TXT 15
+  2 entries

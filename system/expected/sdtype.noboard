@@ -1,0 +1,1 @@
+it reads a path typed on the UART: run it by hand (sysload.py --terminal)

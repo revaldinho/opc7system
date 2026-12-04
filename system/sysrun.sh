@@ -36,9 +36,9 @@ for s in $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src
 [ -e $sw/$p.b ] && src=$sw                              # ../software's BCPL: its .sial is made here
 [ -e $sw/$p.s ] && src=$sw                              # an assembler program
 [ -n "$src" ] || { echo "no $p.b or $p.s in software, nor $p.sial in claude-tests or bcpltests"; exit 2; }
-mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial"   # ../software's streams
+mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial -f $src/fat.sial"   # ../software's streams
 if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .sial files aren't kept in git: make them
-  ( flock 9; make -s -C $sw $p.sial ${mods:+streams.sial devices.sial} > $d/build/make.log 2>&1 ) 9> $d/build/make.lock \
+  ( flock 9; make -s -C $sw $p.sial ${mods:+streams.sial devices.sial fat.sial} > $d/build/make.log 2>&1 ) 9> $d/build/make.lock \
     || { cat $d/build/make.log; exit 1; }
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
@@ -53,7 +53,7 @@ elif [ -n "$CG" ]; then                                 # the compiler (../compi
   getlinks() { local f g; for g in $(sed -n 's/^ *GET *"\([^"]*\)".*/\1/p' $1); do
       for f in $g $g.b $g.h; do [ -f $src/$f ] && [ ! -e $f ] && { ln -s $src/$f $f; getlinks $src/$f; }; done; done; }
   asm=
-  for m in $p ${mods:+streams devices}; do
+  for m in $p ${mods:+streams devices fat}; do
     ln -sf $src/$m.b $m.b; getlinks $src/$m.b
     cintsys -c bcplopc7 $m.b to $m.cg.s noselst > $m.cg.log 2>&1
     [ $? = 0 ] && ! grep -qi error $m.cg.log || { cat $m.cg.log; rm -f $m.cg.s; exit 1; }
@@ -90,7 +90,7 @@ rm -f ps2.in; [ -e $src/$p.ps2 ] && cp $src/$p.ps2 ps2.in        # keys for sys_
 # made by mksdimg.py the first time; SDTYPE=1 makes the card an SDSC one, SDTYPE=2 an SDSC version 1
 # (sdcard_model.v's TYPE)
 img=sd16; mb=8; [ "$SDIMG" = fat32 ] && { img=sd32; mb=40; }
-( flock 9; [ -e $d/build/$img.hex ] || python3 $d/mksdimg.py $d/build/$img.img --fat ${img#sd} > /dev/null ) 9> $d/build/sdimg.lock || exit 1
+( flock 9; [ $d/build/$img.hex -nt $d/mksdimg.py ] || python3 $d/mksdimg.py $d/build/$img.img --fat ${img#sd} > /dev/null ) 9> $d/build/sdimg.lock || exit 1
 ln -sf $d/build/$img.hex sd.hex
 # the testbench's parameters, then the simulator: a binary compiled by Verilator (the default, 28/11/2026:
 # about 50 times faster than Icarus), built once for each set of parameters and sources, in

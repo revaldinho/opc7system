@@ -61,29 +61,47 @@ board with a 16 GB card: 320 KB/s, the card's access time (about 1.1 ms a block 
 the most of it; simulation, without that wait, 1.3 MB/s at 81 MHz. CMD18 (several blocks a
 command) would save most of the wait, if loading programs needs it.
 
-## 3. FAT: a BCPL module, read-only first
+## 3. FAT: a BCPL module, read-only first (done 04/12/2026)
 
-`software/fat.b`, a module like `streams.b` and `devices.b` (built by both routes):
+`software/fat.b`, a module like `streams.b` and `devices.b`, linked into every program that GETs
+`opc7sys` (both routes); about 300 lines. Its calls are globals 260-268 (`opc7sys.h`):
 
-- The partition table (MBR) and the boot sector (BPB): FAT16 and FAT32. Cards up to 32 GB come
-  formatted FAT32; larger ones come as exFAT, which isn't supported: they would need formatting
-  as FAT32.
-- Following cluster chains through the FAT, with a one-sector cache of it.
-- Directories: 8.3 names, subdirectories, paths. Long names shown if present (creating them later).
-- open, read a byte or a block, close, a directory listing.
+| Call | What |
+|---|---|
+| `fatmount()` | start the card, find the filesystem: TRUE, or FALSE (`fatresult2`: `fe_nocard`, `fe_nofs`, `fe_read`). The others mount the card the first time; mount again after changing cards |
+| `fatopen(path)` | a handle for a file or a directory, or 0 (`fe_notfound`) |
+| `fatrdch(h)`, `fatread(h, v, n)` | the next byte (or `endstreamch`); up to n bytes into `v%0` onwards, how many |
+| `fatsize(h)`, `fatclose(h)` | a file's size (a directory's: `maxint`); close |
+| `fatdir(path, fn)` | `fn(name, attr, size)` for each entry but `.`, `..` and the volume label: how many, or -1 |
+| `fatinfo()` | 16 or 32 once mounted, else 0 |
 
-There is no C compiler for the OPC7, so an existing library such as FatFs can't be used: it is our
-own, perhaps 600-1,000 lines of BCPL. Memory is no constraint (a sector buffer and a FAT sector
-cache against 1M words).
+- The filesystem: the first FAT partition in the partition table, or one from block 0 (a card
+  formatted without a table). FAT16 and FAT32; FAT12 is refused. Cards up to 32 GB come formatted
+  FAT32; larger ones come as exFAT, which isn't supported: they would need formatting as FAT32.
+- Cluster chains followed through the FAT, with one block of it cached; each handle has a buffer of
+  one block and remembers where it is in its chain, so reading straight through costs one FAT
+  lookup a cluster.
+- Paths `dir/sub/name` (a leading `/` allowed, `\` as `/`); each part matched, in either case,
+  against the long name or the 8.3 name. Long names are listed when present (characters past 126
+  as `?`); creating them comes with writing.
 
-## 4. BCPL streams
+## 4. BCPL streams (done 04/12/2026)
 
-`streams.b` already finds devices by name; a file device makes standard BCPL work unchanged:
+`streams.b` now has devices of files: `adddevopen(name, openfn)`, and `findinput("SD:dir/file.txt")`
+calls the device's `openfn(path, write)`, which makes a new stream for the file; `endread` (or
+`endstream`) closes it through its `scb_endfn`. `devices.b` adds `SD:`, read-only for now:
 
     findinput("SD:dir/file.txt")    characters, then endstreamch at the end
-    findoutput("SD:out.txt")        once writing exists (section 6)
+    findoutput("SD:out.txt")        0 until writing exists (section 6)
 
-with `endread` and `endwrite` to close them.
+The bytes are the file's, as they are: a text file from a PC has a carriage return before each
+new line.
+
+Tests: `software/fattest.b` on the test images (`mksdimg.py` puts files there with mtools: a long
+name, directories two deep, a file of many clusters, an empty one, a root directory of several
+blocks; the files' times fixed, so the images are the same at every build): FAT16 with clusters of
+2 blocks, FAT32 with clusters of 1, both routes, the three kinds of card. `software/sddir.b` lists
+the card's root and the directories in it, for the board.
 
 ## 5. Programs on the card, and the CLI
 
