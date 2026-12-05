@@ -44,7 +44,7 @@ GLOBAL {
   scrdraw: 249        // (ch, col, row)        any of 256 characters, the cursor left alone
   scrscroll: 250      // ()                    up a text line
   scrcolours: 251     // (fg, bg, border)      each 0-7: 4 red, 2 green, 1 blue
-  plot: 252           // (x, y, on)            0-511, 0-255 (others ignored); on 0 clear, 2 invert, else set
+  plot: 252           // (x, y, on)            0-511, 0-255 (others ignored); on 0 clear, 2 invert, 4 the pen, 5 nothing, else set
   drawline: 253       // (x0, y0, x1, y1, on)
   scrgoto: 254        // (col, row)            the text cursor
   scrcursor: 255      // (on)                  show it or not
@@ -69,6 +69,12 @@ GLOBAL {
   fatdelete: 273      // (path)                TRUE, or FALSE
   maxvec: 274         // ()                    the largest upb getvec would give now (heap.b)
   heapfree: 275       // ()                    the heap's free words
+  fillrect: 276       // (x, y, w, h, on)      as plot's on (05/12/2026: on 4 the pen, 5 nothing)
+  filltri: 277        // (v, on)               the triangle v!0, v!1 ... v!5 (x0, y0, x1, y1, x2, y2)
+  setpen: 278         // (colour, action)      for on 4: BBC BASIC's GCOL actions (0 store, 1 OR, 2 AND, 3 EOR, 4 invert)
+  scrsetmode: 279     // (mode)                TRUE, the screen cleared; FALSE: not a mode this build has
+  scrgetmode: 280     // ()                    the mode
+  scrmodeinfo: 281    // (mode, v)             TRUE and v!0, v!1, v!2 its width, height, bits a pixel; or FALSE
 }
 MANIFEST {
   fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8; fe_nomem = 9

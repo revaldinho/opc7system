@@ -22,10 +22,17 @@
         EQU     GRA_PLOT,          0x0840
         EQU     GRA_TEST,          0x0841
         EQU     GRA_LINE,          0x0842
+        EQU     GRA_FILL_RECT,     0x0843
+        EQU     GRA_FILL_TRIANGLE, 0x0844
+        EQU     GRA_SET_PEN,       0x0845
+        EQU     GRA_GET_PEN,       0x0846
         EQU     SCR_PRESENT,       0x0860
         EQU     SCR_ON,            0x0861
         EQU     SCR_OFF,           0x0862
         EQU     SCR_WAIT_FLYBACK,  0x0863
+        EQU     SCR_SET_MODE,      0x0864
+        EQU     SCR_GET_MODE,      0x0865
+        EQU     SCR_MODE_INFO,     0x0866
         EQU     KM_READ_CHAR,      0x0880
         EQU     KM_WAIT_CHAR,      0x0881
         EQU     KM_TEST_ESCAPE,    0x0882
@@ -50,4 +57,4 @@
         EQU     SD_STATUS,         0x0902
         EQU     SD_WRITE_BLOCK,    0x0903
         EQU     JB_BCPL,           0x09E0    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)
-        EQU     JB_N,              49          # the number of vectors
+        EQU     JB_N,              56          # the number of vectors

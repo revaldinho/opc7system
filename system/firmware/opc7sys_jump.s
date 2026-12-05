@@ -25,10 +25,17 @@ jb_defaults:
         WORD    gra_plot
         WORD    gra_test
         WORD    gra_line
+        WORD    gra_fill_rect
+        WORD    gra_fill_triangle
+        WORD    gra_set_pen
+        WORD    gra_get_pen
         WORD    scr_present
         WORD    scr_on
         WORD    scr_off
         WORD    scr_wait_flyback
+        WORD    scr_set_mode
+        WORD    scr_get_mode
+        WORD    scr_mode_info
         WORD    km_read_char
         WORD    km_wait_char
         WORD    km_test_escape
@@ -80,45 +87,52 @@ jb_defaults:
         lld     pc, JV + 19             # GRA PLOT
         lld     pc, JV + 20             # GRA TEST
         lld     pc, JV + 21             # GRA LINE
+        lld     pc, JV + 22             # GRA FILL RECT
+        lld     pc, JV + 23             # GRA FILL TRIANGLE
+        lld     pc, JV + 24             # GRA SET PEN
+        lld     pc, JV + 25             # GRA GET PEN
 
         ORG     0x0860                 # SCR
-        lld     pc, JV + 22             # SCR PRESENT
-        lld     pc, JV + 23             # SCR ON
-        lld     pc, JV + 24             # SCR OFF
-        lld     pc, JV + 25             # SCR WAIT FLYBACK
+        lld     pc, JV + 26             # SCR PRESENT
+        lld     pc, JV + 27             # SCR ON
+        lld     pc, JV + 28             # SCR OFF
+        lld     pc, JV + 29             # SCR WAIT FLYBACK
+        lld     pc, JV + 30             # SCR SET MODE
+        lld     pc, JV + 31             # SCR GET MODE
+        lld     pc, JV + 32             # SCR MODE INFO
 
         ORG     0x0880                 # KM
-        lld     pc, JV + 26             # KM READ CHAR
-        lld     pc, JV + 27             # KM WAIT CHAR
-        lld     pc, JV + 28             # KM TEST ESCAPE
-        lld     pc, JV + 29             # KM GET SHIFT
-        lld     pc, JV + 30             # KM FLUSH
+        lld     pc, JV + 33             # KM READ CHAR
+        lld     pc, JV + 34             # KM WAIT CHAR
+        lld     pc, JV + 35             # KM TEST ESCAPE
+        lld     pc, JV + 36             # KM GET SHIFT
+        lld     pc, JV + 37             # KM FLUSH
 
         ORG     0x08A0                 # SIO
-        lld     pc, JV + 31             # SIO READ CHAR
-        lld     pc, JV + 32             # SIO WAIT CHAR
-        lld     pc, JV + 33             # SIO WRITE CHAR
-        lld     pc, JV + 34             # SIO TEST
-        lld     pc, JV + 35             # SIO FLUSH
+        lld     pc, JV + 38             # SIO READ CHAR
+        lld     pc, JV + 39             # SIO WAIT CHAR
+        lld     pc, JV + 40             # SIO WRITE CHAR
+        lld     pc, JV + 41             # SIO TEST
+        lld     pc, JV + 42             # SIO FLUSH
 
         ORG     0x08C0                 # CON
-        lld     pc, JV + 36             # CON WRCH
-        lld     pc, JV + 37             # CON RDCH
-        lld     pc, JV + 38             # CON READ CHAR
-        lld     pc, JV + 39             # CON SET OUTPUT
+        lld     pc, JV + 43             # CON WRCH
+        lld     pc, JV + 44             # CON RDCH
+        lld     pc, JV + 45             # CON READ CHAR
+        lld     pc, JV + 46             # CON SET OUTPUT
 
         ORG     0x08E0                 # IO
-        lld     pc, JV + 40             # IO IN
-        lld     pc, JV + 41             # IO OUT
-        lld     pc, JV + 42             # IO IN BLOCK
-        lld     pc, JV + 43             # IO OUT BLOCK
-        lld     pc, JV + 44             # IO FILL
+        lld     pc, JV + 47             # IO IN
+        lld     pc, JV + 48             # IO OUT
+        lld     pc, JV + 49             # IO IN BLOCK
+        lld     pc, JV + 50             # IO OUT BLOCK
+        lld     pc, JV + 51             # IO FILL
 
         ORG     0x0900                 # SD
-        lld     pc, JV + 45             # SD INIT
-        lld     pc, JV + 46             # SD READ BLOCK
-        lld     pc, JV + 47             # SD STATUS
-        lld     pc, JV + 48             # SD WRITE BLOCK
+        lld     pc, JV + 52             # SD INIT
+        lld     pc, JV + 53             # SD READ BLOCK
+        lld     pc, JV + 54             # SD STATUS
+        lld     pc, JV + 55             # SD WRITE BLOCK
 
         ORG     0x09E0
         lmov    pc, jb_bcpl            # JB_BCPL

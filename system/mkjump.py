@@ -20,8 +20,8 @@ TABLE = [   # (pack number, pack, [calls])
                 'SET_VECTOR', 'SET_INTERRUPT']),
     (1, 'TXT', ['OUTPUT', 'CLEAR', 'DRAW_CHAR', 'SCROLL', 'SET_CURSOR', 'GET_CURSOR', 'CUR_ON', 'CUR_OFF',
                 'SET_COLOURS', 'GET_COLOURS']),
-    (2, 'GRA', ['PLOT', 'TEST', 'LINE']),
-    (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK']),
+    (2, 'GRA', ['PLOT', 'TEST', 'LINE', 'FILL_RECT', 'FILL_TRIANGLE', 'SET_PEN', 'GET_PEN']),   # (fills, pen: 05/12/2026)
+    (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK', 'SET_MODE', 'GET_MODE', 'MODE_INFO']),   # (modes: 05/12/2026)
     (4, 'KM',  ['READ_CHAR', 'WAIT_CHAR', 'TEST_ESCAPE', 'GET_SHIFT', 'FLUSH']),   # the keyboard (30/11/2026)
     (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
     (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),

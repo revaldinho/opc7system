@@ -49,6 +49,10 @@
         EQU     KM_ESC, 0xFFF24        # 1 if Esc was pressed (KM TEST ESCAPE clears it)
         EQU     CLI_CWD, 0xFFF25       # while CLI_RUN: the CLI's current directory, a BCPL string's word address
         EQU     CLI_LINE, 0xFFF26      # and the command's line (cli.b sets them; the ROM doesn't use them)
+        EQU     SCR_MODE, 0xFFF27      # the screen mode (SCR SET MODE; only 0 here: 512 x 256, 1 bit a pixel)
+        EQU     GRA_COL, 0xFFF28       # the graphics pen: its colour (GRA SET PEN)
+        EQU     GRA_ACT, 0xFFF29       # and its action: 0 store, 1 OR, 2 AND, 3 EOR, 4 invert, else none
+        EQU     GRA_OP, 0xFFF2A        # what the pen does to a pixel here: 0 clear, 1 set, 2 invert, 5 nothing
         EQU     JV, 0xFFF40            # the jump block's vectors (64)
         EQU     PROG_START, 0x01000
         EQU     SYS_STACK, 0xFFFFF

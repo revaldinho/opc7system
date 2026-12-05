@@ -37,8 +37,10 @@ documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the sc
 | 0xFFF08-0F | INT_H: a program's handler for each interrupt source (0: none) |
 | 0xFFF10-24 | the keyboard: its buffer (16), its pointers, decoder state, modifiers, Escape |
 | 0xFFF25-26 | CLI_CWD, CLI_LINE: while CLI_RUN, the CLI's current directory and the command's line (BCPL strings) |
-| 0xFFF27-3F | free, for more variables |
-| 0xFFF40-0xFFF7F | the vectors (64: 48 calls now) |
+| 0xFFF27 | SCR_MODE: the screen mode |
+| 0xFFF28-2A | GRA_COL, GRA_ACT, GRA_OP: the graphics pen's colour and action, and what it does to a pixel |
+| 0xFFF2B-3F | free, for more variables |
+| 0xFFF40-0xFFF7F | the vectors (64: 56 calls now) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
 
 They are all in `system/firmware/opc7sys_defs.s`, with the I/O ports. If the space fills, it grows down to
@@ -106,10 +108,18 @@ without a handler is masked off.
 
 | n | Name | In | Out | Notes |
 |---|---|---|---|---|
-| 0 | GRA PLOT | r1 x, r2 y, r3 mode | | mode 0 clear, 2 invert, else set (so BCPL's TRUE sets); off the frame: nothing |
+| 0 | GRA PLOT | r1 x, r2 y, r3 mode | | mode 0 clear, 2 invert, 4 the pen, 5 nothing, else set (so BCPL's TRUE sets); off the frame: nothing |
 | 1 | GRA TEST | r1 x, r2 y | r1 the pixel (1 or 0) | 0 off the frame |
 | 2 | GRA LINE | r1 x0, r2 y0, r3 x1, r4 y1, r5 mode | | Bresenham's, as `drawline` in devices.b was |
-| 3 | GRA FILL RECT | r1 x, r2 y, r3 w, r4 h, r5 mode | | *later* |
+| 3 | GRA FILL RECT | r1 x, r2 y, r3 w, r4 h, r5 mode | | the frame's part; none if w or h < 1 |
+| 4 | GRA FILL TRIANGLE | r1 address of x0, y0, x1, y1, x2, y2; r2 mode | | edges as GRA LINE's, each row filled between them; 512 words of stack |
+| 5 | GRA SET PEN | r1 colour, r2 action | | BBC BASIC's GCOL actions: 0 store, 1 OR, 2 AND, 3 EOR, 4 invert, else leave; for mode 4 |
+| 6 | GRA GET PEN | | r1 colour, r2 action | |
+
+Coordinates are pixels, 0, 0 at the top left. The pen (05/12/2026) is for BBC-style colour: with one bit a
+pixel a colour's bit 0 is the pixel (as in the BBC Micro's two-colour modes), so GRA SET PEN works out
+whether mode 4 sets, clears, inverts or leaves a pixel. At reset, at each g and at SCR SET MODE the pen
+is colour 1, action 0 (it sets).
 
 ### 0x0860 SCR: the display (pack 3)
 
@@ -119,7 +129,12 @@ without a handler is masked off.
 | 1 | SCR ON | | | |
 | 2 | SCR OFF | | | |
 | 3 | SCR WAIT FLYBACK | | | the CPC's MC WAIT FLYBACK: until vertical blanking starts (at once without a display) |
-| 4 | SCR SET MODE | r1 mode | | *later*: if a build has more than one |
+| 4 | SCR SET MODE | r1 mode | r1 1, C set; not a mode of this build: r1 0, C clear | the screen cleared, the pen reset |
+| 5 | SCR GET MODE | | r1 mode | |
+| 6 | SCR MODE INFO | r1 mode | r1 width, r2 height, r3 bits a pixel, C set; not a mode of this build: 0s, C clear | |
+
+The Tang Nano's build has mode 0 only: 512 x 256, one bit a pixel (64 x 32 characters). A build with more
+frame memory (the ECP5's) will have more modes; programs should ask SCR MODE INFO rather than assume.
 
 ### 0x0880 KM: keyboard (pack 4)
 

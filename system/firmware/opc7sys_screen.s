@@ -202,12 +202,16 @@ txt_get_colours:                                # r1 foreground, r2 background, 
         mov     pc, r13
 
         # ---------------------------------------------------------------- GRA: graphics
-        # GRA PLOT: r1 x (0-511), r2 y (0-255), r3 0 clear, 2 invert, else set (so BCPL's TRUE sets); a
-        # point off the frame is left out. Uses r1-r5.
+        # GRA PLOT: r1 x (0-511), r2 y (0-255), r3 the mode: 0 clear, 2 invert, 4 the pen (GRA SET PEN), 5
+        # nothing, else set (so BCPL's TRUE sets); a point off the frame is left out. Uses r1-r5.
 gra_plot:
         mov     r5, r13
         # plot_core (link r5): the same, using r1-r4
 plot_core:
+        cmp     r3, r0, 4                       # the pen: what it does here
+        z.lld   r3, GRA_OP
+        cmp     r3, r0, 5
+        z.mov   pc, r5
         cmp     r1, r0, 512                     # unsigned: negative ones too
         c.mov   pc, r5
         cmp     r2, r0, 256
@@ -272,12 +276,17 @@ gt_no:  mov     r1, r0
         # GRA LINE: r1 x0, r2 y0, r3 x1, r4 y1, r5 as GRA PLOT's r3: every point from x0, y0 to x1, y1
         # (Bresenham's; the points off the frame left out). r8-r12 used, on the stack.
 gra_line:
+        lmov    r6, plot_core
+        # line_core (link r13): the same, but each point given to the routine at r6 (link r5, r1 x, r2 y,
+        # r3 the r5 given here; it may change r1-r4): plot_core, or tri_rec for a triangle's edges
+line_core:
         PUSH    (r8)
         PUSH    (r9)
         PUSH    (r10)
         PUSH    (r11)
         PUSH    (r12)
         PUSH    (r13)
+        PUSH    (r6)                            # the point routine, at r14 + 2
         PUSH    (r5)                            # the mode, at r14 + 1
         mov     r6, r1                          # x
         mov     r7, r2                          # y
@@ -301,7 +310,8 @@ gl_b:   mov     r13, r8                         # n = max(dx, dy): the points af
 gl_l:   mov     r1, r6
         mov     r2, r7
         ld      r3, r14, 1
-        jsr     r5, r0, plot_core
+        ld      r4, r14, 2
+        jsr     r5, r4
         sub     r13, r0, 1
         mi.mov  pc, r0, gl_done
         mov     r4, r12
@@ -320,12 +330,180 @@ gl_c:   mov     r1, r4
         mov     pc, r0, gl_l
 gl_done:
         POP     (r5)
+        POP     (r6)
         POP     (r13)
         POP     (r12)
         POP     (r11)
         POP     (r10)
         POP     (r9)
         POP     (r8)
+        mov     pc, r13
+
+        # span (link r13): row r2's points from x r1 to x r3 (r1 <= r3; the frame's part of them), in mode
+        # r4. Uses r1-r7.
+span:
+        cmp     r2, r0, 256                     # a row off the frame (negative ones too)
+        c.mov   pc, r13
+        mov     r6, r1
+        cmp     r6, r0                          # x from max(r1, 0)
+        mi.mov  r6, r0
+        mov     r7, r3
+        cmp     r7, r0, 511                     # to min(r3, 511)
+        pl.mov  r7, r0, 511
+        mov     r1, r7
+        sub     r1, r6
+        mi.mov  pc, r13                         # nothing left
+        PUSH    (r13)
+        PUSH    (r2)
+        PUSH    (r4)
+sp_l:   mov     r1, r6
+        ld      r2, r14, 2
+        ld      r3, r14, 1
+        jsr     r5, r0, plot_core
+        add     r6, r0, 1
+        cmp     r7, r6
+        pl.mov  pc, r0, sp_l
+        POP     (r4)
+        POP     (r2)
+        POP     (r13)
+        mov     pc, r13
+
+        # GRA FILL RECT: r1 x, r2 y, r3 w, r4 h, r5 the mode (as GRA PLOT's r3): the w x h points from x, y
+        # (the frame's part of them; none if w or h is 0 or less). r8-r10 used, on the stack.
+gra_fill_rect:
+        cmp     r3, r0, 1
+        mi.mov  pc, r13
+        cmp     r4, r0, 1
+        mi.mov  pc, r13
+        PUSH    (r8)
+        PUSH    (r9)
+        PUSH    (r10)
+        PUSH    (r13)
+        mov     r8, r2                          # y
+        mov     r9, r2
+        add     r9, r4                          # y + h
+        mov     r10, r1
+        add     r10, r3
+        sub     r10, r0, 1                      # x + w - 1
+        PUSH    (r1)                            # x, at r14 + 2
+        PUSH    (r5)                            # the mode, at r14 + 1
+fr_l:   ld      r1, r14, 2
+        mov     r2, r8
+        mov     r3, r10
+        ld      r4, r14, 1
+        jsr     r13, r0, span
+        add     r8, r0, 1
+        cmp     r8, r9
+        mi.mov  pc, r0, fr_l
+        POP     (r5)
+        POP     (r1)
+        POP     (r13)
+        POP     (r10)
+        POP     (r9)
+        POP     (r8)
+        mov     pc, r13
+
+        # GRA FILL TRIANGLE: r1 the address of 6 words, x0, y0, x1, y1, x2, y2; r2 the mode (as GRA PLOT's
+        # r3): the triangle's points, edges included (the frame's part of them). Its edges are walked as
+        # GRA LINE's are, each point giving its row's least and greatest x in a table on the stack (2
+        # words a row, 512 in all), then each row's span is plotted. r8-r12 used, on the stack.
+gra_fill_triangle:
+        PUSH    (r8)
+        PUSH    (r9)
+        PUSH    (r13)
+        PUSH    (r2)                            # the mode
+        mov     r8, r1                          # the points
+        mov     r14, r14, -512                  # the table: row y at r14 + 1 + 2y
+        mov     r9, r14, 1
+        mov     r1, r0, 256
+        mov     r2, r0, -1
+        lsr     r3, r2                          # 0x7FFFFFFF: no least x yet
+        not     r4, r3                          # 0x80000000: no greatest
+ft_i:   sto     r3, r9
+        sto     r4, r9, 1
+        add     r9, r0, 2
+        sub     r1, r0, 1
+        nz.mov  pc, r0, ft_i
+        lmov    r6, tri_rec
+        mov     r5, r14, 1                      # (as the point routine's r3)
+        ld      r1, r8
+        ld      r2, r8, 1
+        ld      r3, r8, 2
+        ld      r4, r8, 3
+        jsr     r13, r0, line_core              # x0, y0 to x1, y1
+        mov     r5, r14, 1
+        ld      r1, r8, 2
+        ld      r2, r8, 3
+        ld      r3, r8, 4
+        ld      r4, r8, 5
+        jsr     r13, r0, line_core              # x1, y1 to x2, y2
+        mov     r5, r14, 1
+        ld      r1, r8, 4
+        ld      r2, r8, 5
+        ld      r3, r8
+        ld      r4, r8, 1
+        jsr     r13, r0, line_core              # x2, y2 to x0, y0
+        mov     r8, r0                          # each row's span
+        mov     r9, r14, 1
+ft_r:   ld      r1, r9
+        ld      r3, r9, 1
+        scmp    r3, r1
+        mi.mov  pc, r0, ft_n                    # none in this row
+        mov     r2, r8
+        ld      r4, r14, 513                    # the mode
+        jsr     r13, r0, span
+ft_n:   add     r9, r0, 2
+        add     r8, r0, 1
+        cmp     r8, r0, 256
+        nz.mov  pc, r0, ft_r
+        mov     r14, r14, 512
+        POP     (r2)
+        POP     (r13)
+        POP     (r9)
+        POP     (r8)
+        mov     pc, r13
+
+        # tri_rec (link r5): the point r1 x, r2 y into the table at r3 (its row's least and greatest x)
+tri_rec:
+        cmp     r2, r0, 256                     # rows off the frame aren't kept
+        c.mov   pc, r5
+        add     r3, r2
+        add     r3, r2
+        ld      r4, r3
+        scmp    r1, r4
+        mi.sto  r1, r3
+        ld      r4, r3, 1
+        scmp    r4, r1
+        mi.sto  r1, r3, 1
+        mov     pc, r5
+
+        # GRA SET PEN: r1 colour, r2 action (BBC BASIC's GCOL: 0 store, 1 OR, 2 AND, 3 EOR, 4 invert, else
+        # leave the pixel). With one bit a pixel the colour's bit 0 is the pixel's (as in the BBC Micro's
+        # two-colour modes), so the pen sets, clears, inverts or leaves a pixel: GRA_OP, for mode 4.
+gra_set_pen:
+        lsto    r1, GRA_COL
+        lsto    r2, GRA_ACT
+        and     r1, r0, 1                       # the bit
+        mov     r3, r0, 5                       # nothing, unless
+        cmp     r2, r0
+        z.mov   r3, r1                          # store: the bit (0 clear, 1 set)
+        cmp     r2, r0, 1
+        z.cmp   r1, r0, 1
+        z.mov   r3, r0, 1                       # OR 1: set
+        cmp     r2, r0, 2
+        z.cmp   r1, r0
+        z.mov   r3, r0                          # AND 0: clear
+        cmp     r2, r0, 3
+        z.cmp   r1, r0, 1
+        z.mov   r3, r0, 2                       # EOR 1: invert
+        cmp     r2, r0, 4
+        z.mov   r3, r0, 2                       # invert
+        lsto    r3, GRA_OP
+        mov     pc, r13
+
+gra_get_pen:                                    # r1 colour, r2 action
+        lld     r1, GRA_COL
+        lld     r2, GRA_ACT
         mov     pc, r13
 
         # ---------------------------------------------------------------- SCR: the display
@@ -350,6 +528,43 @@ sf_in:  in      r1, r0, VID_CTL                 # bit 31: blanking now
         mi.mov  pc, r0, sf_in
 sf_out: in      r1, r0, VID_CTL
         pl.mov  pc, r0, sf_out
+        mov     pc, r13
+
+        # The screen's modes (05/12/2026): this build has mode 0 only, 512 x 256 with one bit a pixel (64 x
+        # 32 characters). A build with more frame memory (the ECP5's) would have more; programs ask SCR
+        # MODE INFO rather than assume.
+scr_set_mode:                                   # r1 mode: r1 1, C set, the screen cleared and the pen reset;
+        cmp     r1, r0                          # a mode the build hasn't: r1 0, C clear, nothing done
+        z.mov   pc, r0, sm_ok
+        mov     r1, r0
+        add     r0, r0                          # C clear
+        mov     pc, r13
+sm_ok:  lsto    r1, SCR_MODE
+        mov     r1, r0, 1
+        lsto    r1, GRA_COL
+        lsto    r0, GRA_ACT
+        lsto    r1, GRA_OP
+        PUSH    (r13)
+        jsr     r13, r0, txt_clear
+        POP     (r13)
+        mov     r1, r0, 1
+        cmp     r1, r0, 1                       # C set
+        mov     pc, r13
+scr_get_mode:                                   # r1 the mode
+        lld     r1, SCR_MODE
+        mov     pc, r13
+scr_mode_info:                                  # r1 mode: r1 width, r2 height, r3 bits a pixel, C set; a
+        cmp     r1, r0                          # mode the build hasn't: r1-r3 0, C clear
+        nz.mov  pc, r0, mi_no
+        mov     r1, r0, 512
+        mov     r2, r0, 256
+        mov     r3, r0, 1
+        cmp     r1, r0, 1                       # C set
+        mov     pc, r13
+mi_no:  mov     r1, r0
+        mov     r2, r0
+        mov     r3, r0
+        add     r0, r0                          # C clear
         mov     pc, r13
 
         # ---------------------------------------------------------------- IO: I/O for BCPL

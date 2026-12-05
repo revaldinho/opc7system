@@ -223,6 +223,11 @@ ji_v:   ld      r3, r1, jb_defaults
         mov     r1, r0, 1
         lsto    r1, CON_OUT
         lsto    r0, CLI_RUN            # no CLI: a program's end halts
+        lsto    r0, SCR_MODE           # mode 0, the pen colour 1 stored (it sets pixels)
+        mov     r1, r0, 1
+        lsto    r1, GRA_COL
+        lsto    r0, GRA_ACT
+        lsto    r1, GRA_OP
         mov     r1, r0, 0x12           # the tick and the keyboard alone, before the handlers go
         out     r1, r0, INT_MASK
         PUSH    (r13)

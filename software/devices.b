@@ -27,6 +27,16 @@ AND scrcursor(on)              BE sys(Sys_ext, on -> TXT_CUR_ON, TXT_CUR_OFF, 0)
 AND plot(x, y, on)             BE callrom(GRA_PLOT, x, y, on)
 AND point(x, y)                = callrom(GRA_TEST, x, y)
 AND drawline(x0, y0, x1, y1, on) BE callrom(GRA_LINE, x0, y0, x1, y1, on)
+AND fillrect(x, y, w, h, on)   BE callrom(GRA_FILL_RECT, x, y, w, h, on)     // (05/12/2026: fills, the pen, modes)
+AND filltri(v, on)             BE callrom(GRA_FILL_TRIANGLE, v, on)
+AND setpen(colour, action)     BE callrom(GRA_SET_PEN, colour, action)
+AND scrsetmode(mode)           = sys(Sys_ext, SCR_SET_MODE, mode) ~= 0
+AND scrgetmode()               = sys(Sys_ext, SCR_GET_MODE, 0)
+AND scrmodeinfo(mode, v)       = VALOF
+{ v!0 := callrom(SCR_MODE_INFO, mode)
+  v!1, v!2 := callr2(), callr3()
+  RESULTIS v!0 ~= 0
+}
 
 // the devices (04/12/2026): CON: is the console, the syslib's sawrch and sardch (CON WRCH, to what
 // CON_OUT has: the UART after the loader's g, the UART and the screen under the CLI booted from the
