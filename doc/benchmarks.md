@@ -85,3 +85,9 @@ against 17, 10 and 14 with a word a character, which it had used for speed and n
 
 The CPU (`-nowidelut`, 15 seeds): Fmax median 97.7 -> 96.7 MHz, within the seeds' spread (88-102),
 1397 -> 1461 LUT4s; the board build at 81 MHz: 91.9 MHz.
+
+The SIAL route (sial2opc.py, OPC 87f3e60) then did the same inline, in place of calling the syslib's
+`__gbyt` and `__pbyt`: `v%k` 14 -> 10 cycles, `v%k :=` 20 -> 14 (its locals are in memory, so its
+word access is slower than the compiler's). BASIC built that way: 29/19/24 cs, against 28/17/23 with
+its text a word a character. On the board the SIAL route's loops are bound by their stores to the
+SDRAM, so bytebench's subtraction of the empty loop means little there.
