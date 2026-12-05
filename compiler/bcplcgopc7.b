@@ -1346,9 +1346,39 @@ AND storevar(n, v) BE
 
 // GETBYTE (a := b % a) and PUTBYTE (b % a := c) through syslib's __gbyt and __pbyt, which
 // take the SIAL registers: r2 the address, r1 the byte number and r3 the byte to put; they
-// use r3-r7
+// use r3-r7. A constant byte number (s%0, s%1...) is done here, with a load and bperm.
 AND cgbyteap(sop) BE
 { cgpendingop()
+  IF h1!arg1=k_numb & h2!arg1>=0 & fits16(h2!arg1>>2) DO
+  { LET off, lane = h2!arg1>>2, h2!arg1 & 3
+    TEST sop=s_getbyte
+    THEN { LET r = opreg(arg2)
+           LET d = resultreg(r)
+           emit("ld r%n,r%n,%n", d, r, off)
+           emit("bperm r%n,r%n,0x444%n", d, d, lane)    // byte lane to bits 0-7, the rest 0
+           forgetr(d)
+           lose1(k_reg, d)
+         }
+    ELSE { LET arg3 = arg2-3
+           LET keep, put = #x3210, #x4444              // bperm controls: a nibble a byte
+           IF arg3<tempv DO cgerror("putbyte: value not in the SS")
+           FOR t = tempv TO arg1 BY 3                  // r1 and r4 are used here
+             IF h1!t=k_reg & t~=arg2 & t~=arg3 & (#x12>>h2!t & 1)=1 DO storet(t)
+           movetor(arg3, r3)
+           movetor(arg2, r2)
+           keep := keep | 4<<(lane*4)                  // the word, its byte lane 0
+           put := put & NOT (#xF<<(lane*4))            // the new byte (bits 0-7) in that lane
+           emit("ld r4,r2,%n", off)
+           emit("bperm r4,r4,0x%x4", keep)
+           emit("bperm r1,r3,0x%x4", put)
+           emit("or r4,r1")
+           emit("sto r4,r2,%n", off)
+           forgetset(#x12)
+           forgetallvars()          // memory has changed
+           stack(ssp-3)
+         }
+    RETURN
+  }
   TEST sop=s_getbyte
   THEN { FOR t = tempv TO arg1 BY 3
            IF h1!t=k_reg & t~=arg1 & t~=arg2 & (m_gbyt>>h2!t & 1)=1 DO storet(t)
