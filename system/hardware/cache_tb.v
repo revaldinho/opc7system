@@ -13,11 +13,12 @@
 // - Both ports also read the boot ROM (below 0x1000, filled from a ROM here), the data port stores
 //   to it now and then (ignored), and both start before the SDRAM is ready.
 // Run (in system/): iverilog -o build/cache_sim hardware/cache_tb.v hardware/opc7_cache.v hardware/opc7_memsys.v hardware/sdram_ctrl.v hardware/sdram_model.v
-// then vvp -n build/cache_sim [+seed=S +drate=P]. +cycles=N (default 300000), +seed=S, +drate=P (the data port's request rate, percent: default 75;
+// (-P cache_tb.IWAYS=1 or -P cache_tb.DWAYS=2 for the other caches: the instruction cache is 2-way, the
+// data cache direct mapped, by default), then vvp -n build/cache_sim [+seed=S +drate=P]. +cycles=N (default 300000), +seed=S, +drate=P (the data port's request rate, percent: default 75;
 // 35% of requests are stores). Prints the counts and PASS, or the first errors and FAIL.
 `timescale 1ns / 1ps
 module cache_tb;
-  parameter CLK_KHZ = 81000, RATIO = 2, CAP_T = 5;
+  parameter CLK_KHZ = 81000, RATIO = 2, CAP_T = 5, IWAYS = 2, DWAYS = 1;   // ways (opc7_cache.v's WAYS)
   reg clk = 0;
   always #(500000.0 / CLK_KHZ) clk = !clk;
   reg rst_n = 0;
@@ -37,11 +38,11 @@ module cache_tb;
   wire [11:0] rom_a;
   reg  [31:0] rom [0:4095], rom_q = 0;
   always @(posedge clk) rom_q <= rom[rom_a];
-  opc7_cache #(.SIZE_AW(12), .WRITE(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(i_inv), .xwait(1'b0),
+  opc7_cache #(.SIZE_AW(12), .WAYS(IWAYS), .WRITE(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(i_inv), .xwait(1'b0),
     .take(i_take), .addr(i_a), .we(1'b0), .wdata(32'h0), .wait_o(iwait), .rdata(i_rd),
     .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd), .f_data(f_data),
     .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
-  opc7_cache #(.SIZE_AW(12), .WRITE(1)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(d_inv), .xwait(1'b0),
+  opc7_cache #(.SIZE_AW(12), .WAYS(DWAYS), .WRITE(1)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(d_inv), .xwait(1'b0),
     .take(d_take), .addr(d_a), .we(d_we), .wdata(d_wd), .wait_o(dwait), .rdata(d_rd),
     .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd), .f_data(f_data),
     .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));

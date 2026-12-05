@@ -24,6 +24,7 @@ module sys_tb;
   parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
   parameter TICK_KHZ = CLK_KHZ;                  // the clock the timers report: lower for a faster tick
   parameter SD_MB = 8;                           // the SD card image's size (sd.hex)
+  parameter IC_WAYS = 2;                         // the instruction cache's ways (1: direct mapped, as before 05/12/2026)
   parameter SD_TYPE = 0;                         // the card: 0 SDHC, 1 SDSC, 2 SDSC version 1 (sdcard_model.v)
   reg clk = 0, rst_n = 0;
   wire tx, halted;
@@ -40,7 +41,7 @@ module sys_tb;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
-             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
+             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_WAYS(IC_WAYS)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),

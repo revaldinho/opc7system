@@ -91,3 +91,30 @@ The SIAL route (sial2opc.py, OPC 87f3e60) then did the same inline, in place of 
 word access is slower than the compiler's). BASIC built that way: 29/19/24 cs, against 28/17/23 with
 its text a word a character. On the board the SIAL route's loops are bound by their stores to the
 SDRAM, so bytebench's subtraction of the empty loop means little there.
+
+## A 2-way instruction cache (05/12/2026)
+
+After bext and bdep the CG builds of the demos were slower on the board than the SIAL ones, and than
+before (sphere7 0.115 -> 0.130 s, dragoncurves 0.566 -> 0.693 s), though with plain RAM their cycles were
+the same as before. The compiler's byte access inline had made the programs some 400 words longer, which
+put the syslib's `__mul4` loop (0x30F8) exactly 0x2000 words above sphere7's `_cosine` and `_sine`
+(0x10F8): in the 4K word direct mapped instruction cache they took each other's lines (`pcprof.py`:
+`__mul4`'s loop 4.5% of the samples before, 9.4% after). So the instruction cache is now 2-way set
+associative (`opc7_cache.v`'s WAYS 2, two ways of 2K words, the one not used last replaced), the same
+4K words. Simulation at 81 MHz with the SDRAM (`ICWAYS=1` for the direct mapped cache), the pictures
+unchanged:
+
+| Program | Route | 1 way | 2 ways |
+|---|---|---|---|
+| sphere7 | compiler | 0.130 s | 0.110 s |
+| sphere7 | SIAL | 0.122 s | 0.122 s |
+| dragoncurves | compiler | 0.693 s | 0.551 s |
+| dragoncurves | SIAL | 0.612 s | 0.604 s |
+| BASIC: loop, `FNfib(15)`, sieve | compiler | 28, 12, 18 cs | 20, 12, 14 cs |
+| BASIC: loop, `FNfib(15)`, sieve | SIAL | 49, 25, 36 cs | 32, 19, 27 cs |
+
+Over the 59 suite programs no program takes more cycles (SIAL: -0.1% in all, the most p2divtest -4%;
+compiler: -1.2% in all, ex7 -7%, des -6%). The board build (16 seeds placed for 81 MHz): median 82.5 MHz,
+9 seeds meeting 81, against 80.5 and 6 for the direct mapped cache built the same day: no cost within the
+seeds' spread. 35 block RAMs (the second way's tags: +1) and 4194 LUT4s (+270).
+

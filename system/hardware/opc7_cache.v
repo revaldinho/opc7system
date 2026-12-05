@@ -1,5 +1,8 @@
 // opc7_cache.v - a cache for one port of opc7hpcpu (23/11/2026): direct mapped, 2**SIZE_AW words in
-// lines of 2**LINE_AW words, data and tags in block RAM. WRITE 0 makes an instruction cache (reads
+// lines of 2**LINE_AW words, data and tags in block RAM. WAYS 2 (05/12/2026) makes it 2-way set
+// associative: two ways of 2**(SIZE_AW-1) words, each with its RAMs, both read at a take and the
+// hit's word chosen after the tag compare; a miss fills an invalid way, else the one not used last
+// (a bit a set, in distributed RAM, set at each hit and fill). WRITE 0 makes an instruction cache (reads
 // only), WRITE 1 a data cache: write-through with no allocation on a write (a store updates the cached
 // word if its line is present, and always goes to the write buffer, w_push).
 //
@@ -24,42 +27,58 @@
 // cpu_rst is high a request taken is dropped. xwait is more wait, from the system's registers.
 // HIT2 1 makes a read wait in its compare cycle as well (a hit then answers in two cycles), so that
 // wait depends on the cache's registers only, not on its RAMs: a shorter path into the CPU.
-module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TAG_LUTRAM = 0, RO_AW = 12) (
+module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HIT2 = 0, TAG_LUTRAM = 0, RO_AW = 12) (
   input clk, input rst_n, input cpu_rst, input inv, input xwait,
   input take, input [19:0] addr, input we, input [31:0] wdata,
   output wait_o, output [31:0] rdata,
   output f_req, output [19:0] f_addr, input f_valid, input f_done, input [31:0] f_data,
   output w_push, output [19:0] w_addr, output [31:0] w_data, input w_full);
 
-  localparam LINES_AW = SIZE_AW - LINE_AW, TAG_W = 20 - SIZE_AW;
+  localparam WB = WAYS == 2 ? 1 : 0;           // way-number bits
+  localparam WAY_AW = SIZE_AW - WB;             // a way's words
+  localparam LINES_AW = WAY_AW - LINE_AW, TAG_W = 20 - WAY_AW;
   localparam S_RUN = 2'd0, S_FILL = 2'd1, S_CLR = 2'd2;
   reg  [1:0]  state = S_CLR;
   reg         run = 1'b0;                     // state == S_RUN, in a register of its own (for wait)
   reg  [LINES_AW-1:0] clr_i = 0;
 
-  // the RAMs: read at a take, written by fills, store hits and invalidation
-  (* no_rw_check *) reg [31:0] dram [0:(1 << SIZE_AW) - 1];
-  reg  [31:0] d_q = 0;
-  reg  [TAG_W:0] t_q = 0;
-  always @(posedge clk) d_q <= dram[addr[SIZE_AW-1:0]];
-  // the tags: in block RAM, or with TAG_LUTRAM in distributed RAM, read into a register (t_q then
-  // comes from a flip-flop, not from a block RAM's slower output: wait is on the CPU's critical path).
-  // TAG_LUTRAM works on the board but is no faster on the Tang Nano (81.3 MHz against 82.2): not used.
-  wire           tw_en;
-  wire [LINES_AW-1:0] tw_a;
-  wire [TAG_W:0] tw_d;
-  generate if (TAG_LUTRAM) begin : tag_lut
-    (* ram_style = "distributed" *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
+  // the RAMs, one data and one tag RAM a way: read at a take, written by fills, store hits and
+  // invalidation. The tags: in block RAM, or with TAG_LUTRAM in distributed RAM, read into a register
+  // (t_q then comes from a flip-flop, not from a block RAM's slower output: wait is on the CPU's
+  // critical path). TAG_LUTRAM works on the board but is no faster on the Tang Nano (81.3 MHz against
+  // 82.2): not used.
+  wire [32*WAYS-1:0]        d_qv;               // each way's word and {valid, tag}
+  wire [(TAG_W+1)*WAYS-1:0] t_qv;
+  wire                      dw_en, tw_en;
+  wire [WAY_AW-1:0]         dw_a;
+  wire [31:0]               dw_d;
+  wire [LINES_AW-1:0]       tw_a;
+  wire [TAG_W:0]            tw_d;
+  wire [WAYS-1:0]           dw_way, tw_way;     // which ways a write goes to
+  genvar g;
+  generate for (g = 0; g < WAYS; g = g + 1) begin : way
+    (* no_rw_check *) reg [31:0] dram [0:(1 << WAY_AW) - 1];
+    reg [31:0]    d_q = 0;
+    reg [TAG_W:0] t_q = 0;
     always @(posedge clk) begin
-      t_q <= tram[addr[SIZE_AW-1:LINE_AW]];
-      if (tw_en) tram[tw_a] <= tw_d;
+      d_q <= dram[addr[WAY_AW-1:0]];
+      if (dw_en && dw_way[g]) dram[dw_a] <= dw_d;
     end
-  end else begin : tag_bram
-    (* no_rw_check *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
-    always @(posedge clk) begin
-      t_q <= tram[addr[SIZE_AW-1:LINE_AW]];
-      if (tw_en) tram[tw_a] <= tw_d;
+    if (TAG_LUTRAM) begin : tag_lut
+      (* ram_style = "distributed" *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
+      always @(posedge clk) begin
+        t_q <= tram[addr[WAY_AW-1:LINE_AW]];
+        if (tw_en && tw_way[g]) tram[tw_a] <= tw_d;
+      end
+    end else begin : tag_bram
+      (* no_rw_check *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
+      always @(posedge clk) begin
+        t_q <= tram[addr[WAY_AW-1:LINE_AW]];
+        if (tw_en && tw_way[g]) tram[tw_a] <= tw_d;
+      end
     end
+    assign d_qv[32*g +: 32] = d_q;
+    assign t_qv[(TAG_W+1)*g +: TAG_W+1] = t_q;
   end endgenerate
 
   // the request being looked up or filled
@@ -70,42 +89,62 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TA
   // the store hit written into the data RAM in the last cycle (a load read at that same edge, of
   // that word, got the old value from the RAM, and takes the stored one instead: the bypass)
   reg         s_upd_q = 1'b0;
-  reg  [SIZE_AW-1:0] s_a_q = 0;
+  reg  [19:0] s_a_q = 0;
   reg  [31:0] s_wd_q = 0;
-  wire        byp = WRITE && s_upd_q && s_a_q == q_a[SIZE_AW-1:0];
+  wire        byp = WRITE && s_upd_q && (WAYS == 2 ? s_a_q == q_a : s_a_q[SIZE_AW-1:0] == q_a[SIZE_AW-1:0]);
   reg  [31:0] rep_q = 0;
   reg  [LINE_AW-1:0] f_k = 0;
 
-  wire        hit  = t_q == {1'b1, q_a[19:SIZE_AW]};
+  wire [WAYS-1:0] hitw;                                            // the way that hits (one at most)
+  generate for (g = 0; g < WAYS; g = g + 1) begin : cmp
+    assign hitw[g] = t_qv[(TAG_W+1)*g +: TAG_W+1] == {1'b1, q_a[19:WAY_AW]};
+  end endgenerate
+  wire        hit  = |hitw;
+  wire [31:0] d_hit = WAYS == 2 && hitw[WAYS-1] ? d_qv[32*(WAYS-1) +: 32] : d_qv[31:0];
   wire        look = run && q_v && !inv_pend;                      // the tag compare cycle
   wire        miss = look && !q_we && !hit;
   wire        q_ro = q_a[19:RO_AW] == 0;                           // in the ROM: never written
   wire        upd  = WRITE && look && q_we && hit && !q_ro;       // a store hit: write its word
+  // WAYS 2: the way filled (f_way), chosen at a miss: an invalid one, else the one not used last (mru)
+  reg  [WAYS-1:0] f_way = 1;
+  wire [WAYS-1:0] victim;
+  generate if (WAYS == 2) begin : lru
+    reg mru [0:(1 << LINES_AW) - 1];                                // the way used last, a set
+    integer i;
+    initial for (i = 0; i < (1 << LINES_AW); i = i + 1) mru[i] = 1'b0;
+    assign victim = !t_qv[TAG_W] ? 2'b01 : !t_qv[2*TAG_W+1] ? 2'b10 : mru[q_a[WAY_AW-1:LINE_AW]] ? 2'b01 : 2'b10;
+    always @(posedge clk)
+      if (look && hit) mru[q_a[WAY_AW-1:LINE_AW]] <= hitw[1];
+      else if (state == S_RUN && miss) mru[q_a[WAY_AW-1:LINE_AW]] <= victim[1];
+  end else begin : one
+    assign victim = 1'b1;
+  end endgenerate
   // HIT2: a read waits in its compare cycle too, so that wait comes from registers only (a hit
   // answers a cycle later): for timing
   assign wait_o = !run || inv_pend || xwait || (HIT2 ? q_v && !q_we : miss) || (WRITE && w_full);
-  assign rdata  = !look ? rep_q : byp ? s_wd_q : d_q;
+  assign rdata  = !look ? rep_q : byp ? s_wd_q : d_hit;
   assign f_req  = state == S_FILL;
   assign f_addr = q_a;
   assign w_push = WRITE && take && we;
   assign {w_addr, w_data} = {addr, wdata};
 
-  // data RAM writes: a fill's words, or a store hit
-  wire        dw_en = (state == S_FILL && f_valid) || upd;
-  wire [SIZE_AW-1:0] dw_a = state == S_FILL ? {q_a[SIZE_AW-1:LINE_AW], f_k} : q_a[SIZE_AW-1:0];
-  wire [31:0] dw_d = state == S_FILL ? f_data : q_wd;
-  always @(posedge clk) if (dw_en) dram[dw_a] <= dw_d;
-  // tag RAM writes: a fill's tag at its end, or invalidation
+  // data RAM writes: a fill's words (to f_way), or a store hit (to the way it hit)
+  assign      dw_en = (state == S_FILL && f_valid) || upd;
+  assign      dw_a = state == S_FILL ? {q_a[WAY_AW-1:LINE_AW], f_k} : q_a[WAY_AW-1:0];
+  assign      dw_d = state == S_FILL ? f_data : q_wd;
+  assign      dw_way = state == S_FILL ? f_way : hitw;
+  // tag RAM writes: a fill's tag at its end (to f_way), or invalidation (every way)
   assign      tw_en = (state == S_FILL && f_done) || state == S_CLR;
-  assign      tw_a = state == S_CLR ? clr_i : q_a[SIZE_AW-1:LINE_AW];
-  assign      tw_d = state == S_CLR ? {TAG_W+1{1'b0}} : {1'b1, q_a[19:SIZE_AW]};
+  assign      tw_a = state == S_CLR ? clr_i : q_a[WAY_AW-1:LINE_AW];
+  assign      tw_d = state == S_CLR ? {TAG_W+1{1'b0}} : {1'b1, q_a[19:WAY_AW]};
+  assign      tw_way = state == S_CLR ? {WAYS{1'b1}} : f_way;
 
   always @(posedge clk) begin
     if (inv || cpu_rst) inv_pend <= 1'b1;
     if (look && !q_we && hit) rep_q <= rdata;           // a hit's reply, kept until the next take
     if (!wait_o) {q_a, q_we, q_wd} <= {addr, we, wdata};   // (the request, if one is taken: q_v says)
     s_upd_q <= upd;
-    if (upd) {s_a_q, s_wd_q} <= {q_a[SIZE_AW-1:0], q_wd};
+    if (upd) {s_a_q, s_wd_q} <= {q_a, q_wd};
     if (take) q_v <= !cpu_rst;
     else if (look && (q_we || hit)) q_v <= 1'b0;   // answered
     if (cpu_rst) q_v <= 1'b0;
@@ -114,7 +153,7 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TA
     end else case (state)
       S_RUN:
         if (inv_pend) begin state <= S_CLR; clr_i <= 0; inv_pend <= 1'b0; end
-        else if (miss) begin state <= S_FILL; f_k <= 0; end
+        else if (miss) begin state <= S_FILL; f_k <= 0; f_way <= victim; end
       S_FILL: begin
         if (f_valid) begin
           f_k <= f_k + 1'b1;
@@ -129,7 +168,7 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WRITE = 0, HIT2 = 0, TA
         clr_i <= clr_i + 1'b1;
         if (&clr_i) begin
           state <= S_RUN;
-          if (q_v && !q_we) begin state <= S_FILL; f_k <= 0; end   // every line is invalid: a miss
+          if (q_v && !q_we) begin state <= S_FILL; f_k <= 0; f_way <= 1; end   // every line is invalid: a miss
           else q_v <= 1'b0;                                       // (a store has nothing to update)
         end
       end

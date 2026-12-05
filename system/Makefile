@@ -13,7 +13,7 @@
 
 OPC  = ../opc
 SW   = ../software
-NOT  = bcpllib sial-check flt jge0m_mlab_nop streams devices   # not programs
+NOT  = bcpllib sial-check flt jge0m_mlab_nop streams devices fat heap   # not programs
 OPCP = $(basename $(notdir $(wildcard $(OPC)/opc7/claude-tests/*.sial $(OPC)/opc7/bcpltests/*.sial)))
 SWP  = $(basename $(notdir $(wildcard $(SW)/*.b $(SW)/*.s)))
 PROGS = $(sort $(filter-out $(NOT),$(OPCP) $(SWP)))

@@ -123,6 +123,10 @@ and the next PC to the instruction cache's address. More speed needs the CPU to 
 later (assume a hit; a registered freeze for a miss): timing mock-ups give about 92 MHz (median, and
 before the new fanout delays; with them, 25/11/2026: about 87 MHz with the 8K word instruction cache, and
 about 95 with the 4K, when jumps to an ALU result also redirect the fetch a cycle later). A fetch stage adds nothing to that and costs a cycle a taken jump.
+The 2-way instruction cache (05/12/2026; ../../doc/benchmarks.md): the same 4K words in two ways of 2K, each
+way's data and tags read at once and the hit's word chosen after the compare. Placed for 81 MHz, 16 seeds:
+median 82.5 MHz, 9 seeds meeting 81 (best 85.9); the direct mapped cache built the same day (SYSPARAMS="-set
+IC_WAYS 1"): median 80.5, 6 meeting 81 (best 86.6). 35 block RAMs, 4194 LUT4.
 build_sys.sh places and routes with 16 seeds at once and keeps the fastest that meets the clock (SEEDS,
 ALLOW_FAIL for experiments); a seed now and then fails to route, and is ignored.
 
