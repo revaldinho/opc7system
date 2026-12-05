@@ -25,6 +25,7 @@ LET start() = VALOF {
   scrgoto(0,30)
   selectoutput(both)
   showtimestr( sys(Sys_cputime) - timenow )
+  newline()
 }
 
 AND kochcurve ( x1, y1, x2, y2, times ) BE {

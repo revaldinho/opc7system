@@ -15,8 +15,8 @@ LET start() = VALOF {
   LET screen, both = 0, 0
   LET x,y = ?,?
   LET xold, yold  = 256,128
-  LET xoffset, yoffset = 256, 128  
-  LET scale = 128
+  LET xoffset, yoffset = 256, 128
+  LET xscale, yscale = 128,110   // dont scale Y to quite touch top and bottom
   LET timenow = ?
 
   initstreams()
@@ -26,8 +26,8 @@ LET start() = VALOF {
 
   timenow := sys(Sys_cputime)
   FOR phi= 0 TO 126_000_000 BY 0_250_000 DO {
-      x := muldiv(sine(phi), scale, FIXPOINTSCALE) + xoffset
-      y := muldiv(muldiv(cosine(phi), sine(muldiv(phi,0_950_000, FIXPOINTSCALE)), FIXPOINTSCALE),scale,FIXPOINTSCALE) + yoffset
+      x := muldiv(sine(phi), xscale, FIXPOINTSCALE) + xoffset
+      y := muldiv(muldiv(cosine(phi), sine(muldiv(phi,0_950_000, FIXPOINTSCALE)), FIXPOINTSCALE),yscale,FIXPOINTSCALE) + yoffset
       drawline(xold, yold, x, y, 1)
       xold := x
       yold := y
@@ -35,6 +35,7 @@ LET start() = VALOF {
   scrgoto(0,30)
   selectoutput(both)
   showtimestr( sys(Sys_cputime) - timenow )
+  newline()
 }  
 
 AND cosine(phi) = VALOF {
