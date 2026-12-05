@@ -24,6 +24,10 @@ handler. `inttest` tests the interrupt controller, the timers and the ROM's 1 kH
 the display; `TICK_KHZ=500 ../system/sysrun.sh` runs a program with a tick every 500 cycles. `sphere7` draws
 the BBC Sphere demo with `drawline` and prints its time (`SIMARGS=+maxcycles=2000000000`: it runs 15M cycles).
 
+`basic.b` is OPC7 BASIC, a BBC BASIC-like interpreter run from the CLI (`../doc/basic.md`), with its platform
+part `basicplat.h`; its tests are in `basictests/` (`check.sh` compares them with Brandy natively, `check.sh stdin`
+makes `basic.stdin` for `../system/sysrun.sh basic`).
+
 The `.sial` files aren't kept in git: they are made from the `.b` files by the `Makefile` here (`cintsys -c
 bcpl2sial`), which `../system/sysrun.sh` runs for a program and the streams modules it needs, when they are out
 of date (a program's `.b`, or `opc7sys.h` or `opc7sys_slots.h`, newer). `make all` makes them all; `make clean`

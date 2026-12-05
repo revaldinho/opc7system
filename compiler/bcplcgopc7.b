@@ -1505,9 +1505,12 @@ AND scanpass(pass, labpos, loopv, ucount) = VALOF
         depth := depth+1
         ENDCASE
       }
-      CASE s_llp:
-      { LET n = rdn()
-        IF depth=0 & n<min DO min := n
+      CASE s_llp:             // a local's address: never a leaf, as the function may set its
+      { LET n = rdn()         // own return through it (longjump: P!0 and P!1; 05/12/2026)
+        IF depth=0 DO
+        { IF n<min DO min := n
+          scancall := TRUE
+        }
         ENDCASE
       }
       CASE s_lg:

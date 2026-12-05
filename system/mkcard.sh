@@ -3,7 +3,7 @@
 # (default build/card): CLI.BIN (software/cli.b, at 0x1000) and programs built for 0x20000, to run from
 # it by name. Copy dir's files to the card's root. CG=1 builds them with the system's own compiler.
 d=$(cd "$(dirname "$0")" && pwd); out=${1:-$d/build/card}
-PROGS="hello sortdemo viddemo sphere7 kochcurve dragoncurves screenspeed sddir kbtest"
+PROGS="hello sortdemo viddemo sphere7 kochcurve dragoncurves screenspeed sddir kbtest basic"
 mkdir -p $out
 IMAGE=1 ./sysrun.sh cli > /dev/null || { echo "mkcard.sh: cli failed"; exit 1; }
 cp $d/build/cli${CG:+.cg}/cli.bin $out/CLI.BIN

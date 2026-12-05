@@ -1,0 +1,343 @@
+OPC7 BASIC
+
+>10 PRINT "ten"
+>30 PRINT "thirty"
+>20 PRINT "twenty"
+>40 GOTO 10
+>LIST
+   10PRINT "ten"
+   20PRINT "twenty"
+   30PRINT "thirty"
+   40GOTO 10
+>30
+>LIST
+   10PRINT "ten"
+   20PRINT "twenty"
+   40GOTO 10
+>25 GOSUB 20
+>LIST 20,
+   20PRINT "twenty"
+   25GOSUB 20
+   40GOTO 10
+>LIST ,20
+   10PRINT "ten"
+   20PRINT "twenty"
+>LIST 25
+   25GOSUB 20
+>RENUMBER
+>LIST
+   10PRINT "ten"
+   20PRINT "twenty"
+   30GOSUB 20
+   40GOTO 10
+>RENUMBER 100,5
+>LIST
+  100PRINT "ten"
+  105PRINT "twenty"
+  110GOSUB 105
+  115GOTO 100
+>DELETE 105,110
+>LIST
+  100PRINT "ten"
+  115GOTO 100
+>NEW
+>LIST
+>LIST
+>NEW
+>10 A=1
+>20 PRINT A
+>RUN
+         1
+>PRINT A
+         1
+>A=7
+>PRINT A
+         7
+>RUN
+         1
+>NEW
+>10 PRINT "kept"
+>NEW
+>LIST
+>OLD
+>LIST
+   10PRINT "kept"
+>RUN
+kept
+>NEW
+>10 REM arrays and DATA
+>20 DIM A%(10), B(3,4), C$(5)
+>30 FOR I%=0 TO 10:A%(I%)=I%*I%:NEXT
+>40 FOR I%=0 TO 10:PRINT A%(I%);" ";:NEXT:PRINT
+>50 FOR I=0 TO 3:FOR J=0 TO 4:B(I,J)=I*10+J:NEXT:NEXT
+>60 PRINT B(2,3), B(3,4), B(0,0)
+>70 FOR I=1 TO 5:C$(I)=STRING$(I,"*"):NEXT
+>80 FOR I=5 TO 1 STEP -1:PRINT C$(I):NEXT
+>90 RESTORE
+>100 FOR I=1 TO 3:READ N$, V:PRINT N$;"=";V:NEXT
+>110 READ Q$:PRINT "[";Q$;"]"
+>120 RESTORE 1010:READ X:PRINT X
+>130 DIM P%(5):P%(5)=99:A%(P%(5) DIV 10)=7:PRINT A%(9)
+>140 S=0:FOR I%=1 TO 10:S=S+A%(I%):NEXT:PRINT S
+>150 A%(3)+=100:PRINT A%(3)
+>160 C$(2)+="+":PRINT C$(2)
+>170 READ X,Y:PRINT X+Y
+>180 END
+>1000 DATA apple,1,"pear, ripe",2
+>1005 DATA plum,3,  "say, hi"
+>1010 DATA 42, 8, -50
+>RUN
+         0          1          4          9         16         25         36         49         64         81        100 
+        23        34         0
+*****
+****
+***
+**
+*
+apple=1
+pear, ripe=2
+plum=3
+[say, hi]
+        42
+         7
+       311
+       109
+**+
+       -42
+>NEW
+>10 REM loops and jumps
+>20 FOR I=1 TO 3:FOR J=1 TO 2:PRINT I;J;" ";:NEXT J,I:PRINT
+>30 FOR K%=10 TO 1 STEP -3:PRINT K%;:NEXT:PRINT
+>40 FOR K%=1 TO 0:PRINT "once";:NEXT:PRINT
+>50 N=0:REPEAT N=N+1:UNTIL N>=5:PRINT N
+>60 ON 2 GOSUB 1000,1010,1020:PRINT "back"
+>70 ON 5 GOTO 100,110 ELSE PRINT "else"
+>80 GOTO 90
+>85 PRINT "skipped"
+>90 X%=3:IF X%=3 THEN 95 ELSE PRINT "no"
+>92 PRINT "notreached"
+>95 IF X%>2 PRINT "gt2" ELSE PRINT "le2"
+>96 IF X%<2 THEN PRINT "lt2" ELSE PRINT "ge2"
+>97 IF X% THEN PRINT "t";:PRINT "u"
+>98 FOR I=1 TO 3:IF I=2 THEN NEXT ELSE PRINT I;:NEXT
+>99 PRINT
+>100 Z=0:FOR I=1 TO 1000:Z=Z+I:NEXT:PRINT Z
+>110 END
+>1000 PRINT "one":RETURN
+>1010 PRINT "two":RETURN
+>1020 PRINT "three":RETURN
+>RUN
+         11          12          21          22          31          32 
+        10         7         4         1
+once
+         5
+two
+back
+else
+gt2
+ge2
+tu
+         1         3
+    500500
+>NEW
+>10 REM errors
+>20 ON ERROR PRINT "Error ";ERR;" at ";ERL:GOTO 100
+>30 PRINT 1/0
+>100 N%=N%+1:IF N%=1 THEN PRINT Q
+>110 IF N%=2 THEN GOTO 999
+>120 IF N%=3 THEN NEXT
+>130 IF N%=4 THEN RETURN
+>140 IF N%=5 THEN UNTIL 1
+>150 IF N%=6 THEN A$=1
+>160 IF N%=7 THEN A=""
+>170 IF N%=8 THEN PRINT "abc"+1
+>180 IF N%=9 THEN ERROR 99,"my error"
+>210 ON ERROR OFF
+>220 PRINT "done"
+>230 STOP
+>RUN
+Error 18 at 30
+Error 26 at 100
+Error 41 at 110
+Error 32 at 120
+Error 38 at 130
+Error 43 at 140
+Error 6 at 150
+Error 6 at 160
+Error 6 at 170
+Error 99 at 180
+done
+
+STOP at line 230
+>NEW
+>10 PRINT "HI"
+>20PRINT 2
+>30 FOR I%=1 TO 3:PRINT I%;:NEXT
+>40 PRINT 1;2,3
+>50 A$="AB"+"C":PRINT A$,LEN A$
+>60 IF 1=2 THEN PRINT "NO" ELSE PRINT "YES"
+>70 X=5:REPEAT X=X-1:PRINT X;:UNTIL X=0
+>80 PRINT
+>90 GOSUB 200
+>100 PRINT ~255, -7 DIV 2, -7 MOD 2
+>110 PRINT 1/0
+>200 PRINT "SUB":RETURN
+>RUN
+HI
+         2
+         1         2         3         12                  3
+ABC                3
+YES
+         4         3         2         1         0
+SUB
+        FF        -3        -1
+
+Division by zero at line 110
+>NEW
+>10 REM operators and precedence
+>20 PRINT 1+2*3, (1+2)*3, 2^10, -2^2, 7 DIV 2, -7 DIV 2, 7 MOD -2
+>30 PRINT 1=1, 1<>1, 2<3, 3<=3, 4>=5, NOT 0, NOT 0=1, NOT (0=1)
+>40 PRINT 6 AND 3, 6 OR 3, 6 EOR 3, -1 AND 255, 1<<4, -16>>2, -16>>>28
+>50 PRINT &FF, &FFFFFFFF, %1011, ~-1, ~&ABC
+>60 PRINT 3 AND 1=1 OR 0
+>70 PRINT "A"<"B", "ABC"="ABC", "AB"<"ABC", "B">"ABC"
+>80 A%=10:B%=3:PRINT A%*B%-A% DIV B%+A% MOD B%
+>90 PRINT ABS -5, SGN -3, SGN 0, SGN 7, ABS(3-10)
+>100 PRINT TRUE, FALSE, TRUE AND FALSE
+>120 PRINT 10/2, 100/-4
+>130 PRINT 1 - -1, 2*-3, - - 4
+>RUN
+         7         9      1024         4         3        -3         1
+        -1         0        -1        -1         0        -1         0        -1
+         2         7         5       255        16        -4        15
+       255        -1        11  FFFFFFFF       ABC
+         3
+        -1        -1        -1        -1
+        28
+         5        -1         0         1         7
+        -1         0         0
+         5       -25
+         2        -6         4
+>NEW
+>10 REM PRINT formatting
+>20 PRINT 1,2,3
+>30 PRINT 1;2;3
+>40 PRINT "A","B";"C",
+>50 PRINT "D"
+>60 PRINT ;1;" ";2
+>70 PRINT TAB(5);"X";TAB(10);"Y"
+>80 PRINT "ABCDEFGHIJKL";TAB(3);"Z"
+>90 PRINT SPC 3;"S";SPC(2);"T"
+>100 PRINT "Q"'"R"
+>110 PRINT ~255;~16, ~-1
+>120 @%=5:PRINT 1,2,3:@%=&90A
+>RUN
+         1         2         3
+         123
+A         BC        
+D
+1 2
+     X    Y
+ABCDEFGHIJKL
+   Z
+   S  T
+Q
+R
+        FF10          FFFFFFFF
+    1    2    3
+>NEW
+>10 REM procedures and functions
+>20 PROChello
+>30 PROCsay("abc", 3)
+>40 PRINT FNsq(7), FNfact(10), FNfib(15)
+>50 A=5:B$="outer":PROCloc:PRINT A;" ";B$
+>60 PRINT FNrev("Hello world")
+>70 PRINT FNmax(3,9), FNmax(-2,-8)
+>80 I%=99:PROCcount:PRINT I%
+>90 PROChanoi(3,1,3,2)
+>100 PRINT FNgcd(1071,462)
+>110 X=10:PRINT FNaddx(5)
+>120 PRINT EVAL("2+3*4"), EVAL("FNsq(5)")
+>130 PROCnested(3)
+>140 END
+>200 DEF PROChello:PRINT "hello":ENDPROC
+>210 DEF PROCsay(s$,n%)
+>220 LOCAL i%
+>230 FOR i%=1 TO n%:PRINT s$;:NEXT:PRINT
+>240 ENDPROC
+>250 DEF FNsq(x)=x*x
+>260 DEF FNfact(n):IF n<=1 THEN =1 ELSE =n*FNfact(n-1)
+>270 DEF FNfib(n):IF n<2 THEN =n
+>280 =FNfib(n-1)+FNfib(n-2)
+>290 DEF PROCloc:LOCAL A,B$:A=1:B$="inner":PRINT A;" ";B$:ENDPROC
+>300 DEF FNrev(s$):LOCAL r$,i%:FOR i%=LEN s$ TO 1 STEP -1:r$=r$+MID$(s$,i%,1):NEXT:=r$
+>310 DEF FNmax(a,b):IF a>b THEN =a ELSE =b
+>320 DEF PROCcount:LOCAL I%:FOR I%=1 TO 3:PRINT I%;:NEXT:PRINT:ENDPROC
+>330 DEF PROChanoi(n,f,t,v):IF n=0 THEN ENDPROC
+>340 PROChanoi(n-1,f,v,t):PRINT "move ";n;" from ";f;" to ";t:PROChanoi(n-1,v,t,f):ENDPROC
+>350 DEF FNgcd(a,b):IF b=0 THEN =a ELSE =FNgcd(b,a MOD b)
+>360 DEF FNaddx(y)=x+y
+>370 DEF PROCnested(d):IF d=0 THEN ENDPROC
+>380 PRINT "depth ";d:REPEAT:PROCnested(d-1):UNTIL TRUE:ENDPROC
+>RUN
+hello
+abcabcabc
+        49   3628800       610
+         1 inner
+         5 outer
+dlrow olleH
+         9        -2
+         1         2         3
+        99
+move 1 from 1 to 3
+move 2 from 1 to 2
+move 1 from 3 to 2
+move 3 from 1 to 3
+move 1 from 2 to 1
+move 2 from 2 to 3
+move 1 from 1 to 3
+        21
+         5
+        14        25
+depth 3
+depth 2
+depth 1
+>NEW
+>10 REM sieve of Eratosthenes
+>20 N%=2000
+>30 DIM F%(N%)
+>40 C%=0
+>50 FOR I%=2 TO N%
+>60 IF F%(I%)=0 THEN C%=C%+1:IF I%*I%<=N% THEN FOR J%=I%*I% TO N% STEP I%:F%(J%)=1:NEXT
+>70 NEXT
+>80 PRINT C%;" primes up to ";N%
+>90 FOR I%=1990 TO 2000:IF F%(I%)=0 PRINT I%
+>100 NEXT
+>RUN
+       303 primes up to 2000
+      1993
+      1997
+      1999
+>NEW
+>10 REM strings
+>20 A$="Hello":B$=" world"
+>30 C$=A$+B$:PRINT C$;LEN(C$)
+>40 PRINT LEFT$(C$,3);"|";RIGHT$(C$,3);"|";MID$(C$,4);"|";MID$(C$,4,2)
+>50 PRINT ASC("A"), CHR$(66), ASC(""), STR$(123)+"!", STR$~255, VAL("  -42xyz"), VAL("abc")
+>60 PRINT STRING$(5,"ab"), INSTR("abcabc","c",4), INSTR("abc","z")
+>70 D$="":FOR I=1 TO 5:D$=D$+CHR$(64+I):NEXT:PRINT D$
+>80 E$="say ""hi""":PRINT E$, LEN E$
+>90 A$+="!":PRINT A$
+>100 N%=5:N%+=10:N%-=3:PRINT N%
+>110 PRINT LEFT$("abc",10), RIGHT$("abc",0)="", MID$("abc",5)=""
+>RUN
+Hello world11
+Hel|rld|lo world|lo
+        65B                 -1123!      FF               -42         0
+ababababab         6         0
+ABCDE
+say "hi"           8
+Hello!
+        12
+abc               -1        -1
+>QUIT

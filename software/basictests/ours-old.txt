@@ -1,0 +1,7 @@
+NEW
+10 PRINT "kept"
+NEW
+LIST
+OLD
+LIST
+RUN
