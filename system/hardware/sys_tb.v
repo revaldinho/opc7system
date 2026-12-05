@@ -152,6 +152,11 @@ module sys_tb;
       $fclose(kf);
     end
   end
+  // +pcsample=N: every N cycles, the address of the instruction in EX (hex, a line each) to pcs.txt,
+  // for pcprof.py (a profile; a stall counts against the instruction waiting in EX)
+  integer pcs_n = 0, pcs_f = 0;
+  initial if ($value$plusargs("pcsample=%d", pcs_n)) pcs_f = $fopen("pcs.txt", "w");
+  always @(negedge clk) if (pcs_n > 0 && cycles % pcs_n == 0) $fwrite(pcs_f, "%h\n", sys.cpu.ex_pc_q - 20'd1);
   // the end
   always @(negedge clk) begin
     cycles = cycles + 1;
@@ -162,6 +167,7 @@ module sys_tb;
     end
     else if ((halted && sys.uart.tx_empty && sys.uart.tx_bits == 0 && cycles > halt_cycle + 30 * DIV) || cycles >= maxcycles) begin
       $fclose(out_f);
+      if (pcs_f != 0) $fclose(pcs_f);
       if (VIDEO && $test$plusargs("frame")) begin -> dump_frame; #1; end
       $display("");
       $display("sys_tb: %0s at cycle %0d, %0d characters sent, PC 0x%05x", halted ? "halted" : "stopped (maxcycles)", halt_cycle, nchars, sys.cpu.PC_q);

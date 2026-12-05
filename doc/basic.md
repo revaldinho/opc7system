@@ -32,14 +32,15 @@ word here: they need some thought). Possible later: BASIC V's `WHILE`, `CASE` an
 ## How it works
 
 **Memory.** BASIC takes nearly all of the heap as one block (`plat_memsize`). Addresses in BASIC
-(`PAGE`, `TOP`, `LOMEM`, `HIMEM`) are byte addresses, a word address times 4, so `0%a` in BCPL is
-the byte at `a`.
+(`PAGE`, `TOP`, `LOMEM`, `HIMEM`) are byte addresses, a word address times 4.
 
-- The program from `PAGE` up. Each line is its number (high byte, low byte), its length in bytes,
-  its text, and 13. A high byte of #xFF ends the program, as on the BBC Micro.
+- The program from `PAGE` up, one character or token a word (a byte fetch is a call on OPC7; with
+  2.5 MB free the space doesn't matter). Each line is its number (high byte, low byte), its length,
+  its text, and 13. A high byte of #xFF ends the program, as on the BBC Micro. So `TOP-PAGE` is
+  four times what a BBC Micro would say.
 - The variables from `LOMEM` (just above `TOP`) up, never freed; any change to the program clears
   them. A hash table of 64 chains; each entry is its next, kind, three value words and the name.
-  `A%`-`Z%` and `@%` are fixed and kept, as on the BBC Micro.
+  `A%`-`Z%` and `@%` are fixed and kept, as on the BBC Micro. Names are a word a character too.
 - A string variable has its string and its room in words; a longer string gets new room.
 - Arrays: the entry points at a block of the number of dimensions, each one's size, then the
   elements (1 word for `A%()`, 3 for `A()`, 2 for `A$()`).
@@ -56,7 +57,11 @@ after the line number aren't kept).
 an `ENDPROC`, or a `FN`'s `=`. The `FOR`, `REPEAT` and `GOSUB` stacks are separate, as in BBC BASIC
 II. `PROC` and `FN` run their bodies by calling `execute()` again (BCPL's own recursion), with the
 parameters and `LOCAL`s saved on a stack of their own and restored at the end. `GOTO` and `GOSUB`
-search the program from the start each time (a cache can come later). Errors are a `longjump` to
+search the program from the start each time (a cache can come later). Expressions are one
+precedence-climbing loop (`exprp`, the levels in `optab`). Two caches, keyed by the place in the
+program's text and emptied whenever the variables are cleared (any change to the program, `RUN`,
+`CLEAR`): a name's variable (`varref`), and where a false `IF` goes on (its `ELSE` or the line's
+end). Text outside the program (the immediate line, `EVAL`'s) is never cached. Errors are a `longjump` to
 the top level, which runs the `ON ERROR` statements, or reports the error and returns to the prompt.
 
 **The platform.** `software/basicplat.h` has the few things that differ between the OPC7 system and
@@ -72,10 +77,40 @@ key, `CLS` and `TAB(x,y)`. Escape is tested every 256 lines and jumps back.
 - `PRINT` ends a line unless the last item is followed by `;` (as Brandy does; a trailing `,` pads
   to the next field, then ends the line).
 
+## Speed (05/12/2026)
+
+Profiled in simulation (`sysrun.sh` with `SIMARGS=+pcsample=64`, then `pcprof.py`): at first the
+byte fetches (`__gbyt4`) took 28% of the time, and reading characters and names most of the rest.
+In centiseconds on the simulated system (54 MHz, no SDRAM), built by the system's compiler (`CG=1`):
+
+| | Before | After |
+|---|---|---|
+| `FOR I%=1 TO 10000:A%=A%+I%:NEXT` | 78 | 17 |
+| `FNfib(15)` (recursive) | 33 | 10 |
+| Sieve to 2000 | 60 | 14 |
+
+In order of gain: a word a character (program and names), precedence climbing in place of six
+levels of functions, the name cache, the `IF` cache, and the space and name tests done inline.
+The profile is now flat: the expression loop, `varref`, `factor` and `execute` 10-14% each.
+
+On the board (81 MHz, SDRAM and caches; centiseconds), before and after, and by both compilers:
+
+| | Before, SIAL | After, SIAL | After, CG |
+|---|---|---|---|
+| The `FOR` loop above | 133 | 30 | 18 |
+| `FNfib(18)` | 215 | 92 | 62 |
+| Sieve to 2000 | 94 | 29 | 16 |
+| PCW benchmarks 1, 2, 3 (`basictests/PCW`) | | 2, 12, 18 | 2, 5, 9 |
+
+(A BBC Micro took 80, 310 and 810 for PCW 1-3, an Acorn A3010 4, 15 and 37; but this BASIC keeps
+whole numbers as integers, where they used floating point.) With the board's SDRAM and caches,
+BASIC takes about 1.5 times the cycles it does with the simulation's plain RAM: its 74 KB of code
+misses in the caches more than the earlier programs did.
+
 ## Tests
 
 `software/basictests/`: each `prog.bas` is a program, each `session.txt` lines typed at the prompt.
-`check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
+`caches.bas` and `rerun.txt` check the caches. `check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
 (`ours-*.txt` use what Brandy lacks, and aren't compared). `check.sh stdin` writes
 `software/basic.stdin`, all of the tests typed in turn, which `system/sysrun.sh basic` runs on the
 simulated system and compares with `software/basic.expected` (CG=1 too).

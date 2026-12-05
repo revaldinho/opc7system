@@ -2,8 +2,9 @@
 // run from the CLI. Phase 1: integers, strings, the program editor, control statements and errors.
 //
 // Programs are kept tokenised as on the BBC Micro (its token values): from PAGE, each line is its number
-// (high byte, low byte), the line's length in bytes and its text, ended by 13; a high byte of #xFF ends
-// the program. Addresses are byte addresses (a word address times 4), so 0%a is the byte at a.
+// (high byte, low byte), the line's length and its text, ended by 13; a high byte of #xFF ends the
+// program. The text is one character (or token) a word, for speed: a byte fetch is a call here.
+// PAGE, TOP, LOMEM and HIMEM are byte addresses, a word address times 4.
 // Variables are allocated upwards from LOMEM (above the program) and cleared when the program changes.
 SECTION "BASIC"
 GET "libhdr"
@@ -19,8 +20,12 @@ MANIFEST {
   tmpwords = 8192                                   // the temporary strings' space, per statement
   hashsize = 64
   maxname = 40
+  linewords = 300                                   // a tokenised line, a word each
   maxlocal = 512; localsize = 5                     // LOCAL's and the parameters' saved values
   maxargs = 16
+  vcsize = 256                                      // varref's cache (a power of 2)
+  icsize = 64                                       // doif's (where a false IF goes on)
+  c_letter = 1; c_digit = 2; c_at = 4; c_alnum = 3; c_namestart = 5   // ctab's classes
 
   tk_and = #x80; tk_div = #x81; tk_eor = #x82; tk_mod = #x83; tk_or = #x84; tk_error = #x85; tk_line = #x86
   tk_off = #x87; tk_step = #x88; tk_spc = #x89; tk_tab = #x8A; tk_else = #x8B; tk_then = #x8C
@@ -47,7 +52,7 @@ MANIFEST {
 }
 
 STATIC {
-  page = 0; top = 0; himem = 0; lomem = 0; vartop = 0     // page, top: bytes; himem, lomem, vartop: words
+  page = 0; top = 0; himem = 0; lomem = 0; vartop = 0     // word addresses
   ptr = 0; curline = 0; count = 0                          // curline 0: the immediate line
   errnum = 0; errline = 0; errmsg = 0; errbuf = 0
   errlev = 0; errlab = 0; endlab = 0; quitlab = 0
@@ -63,6 +68,10 @@ STATIC {
   dataline = 0; dataptr = 0                                // READ's place: its line, after its item
   calldepth = 0; localstk = 0; lsp = 0; fnval = 0; fntype = 0
   pbuf = 0; evbuf = 0
+  ctab = 0                                                 // each character's class (c_...)
+  vcache = 0                                               // varref's cache
+  icache = 0                                               // doif's
+  optab = 0                                                // each operator's precedence (exprp)
 }
 
 // ---------------------------------------------------------------- the keyword table
@@ -109,9 +118,22 @@ AND kwinit() BE
 }
 
 // ---------------------------------------------------------------- characters and output
-AND isletter(c) = 'A' <= c <= 'Z' | 'a' <= c <= 'z' | c = '_' | c = '`'
+AND isletter(c) = (c & -256) = 0 & (ctab!c & c_letter) ~= 0
 AND isdigit(c) = '0' <= c <= '9'
-AND isalnum(c) = isletter(c) | isdigit(c)
+AND isalnum(c) = (c & -256) = 0 & (ctab!c & c_alnum) ~= 0
+AND ctinit() BE
+{ ctab := getvec(255)
+  FOR c = 0 TO 255 DO
+    ctab!c := ('A' <= c <= 'Z' | 'a' <= c <= 'z' | c = '_' | c = '`' -> c_letter, 0) |
+              ('0' <= c <= '9' -> c_digit, 0) | (c = '@' -> c_at, 0)
+  optab := getvec(255)
+  FOR c = 0 TO 255 DO optab!c := 0
+  optab!tk_or, optab!tk_eor, optab!tk_and := 1, 1, 2
+  optab!'=', optab!'<', optab!'>' := 3, 3, 3
+  optab!'+', optab!'-' := 4, 4
+  optab!'**', optab!'/', optab!tk_div, optab!tk_mod := 5, 5, 5, 5
+  optab!'^' := 6
+}
 AND hexval(c) = '0' <= c <= '9' -> c - '0', 'A' <= c <= 'F' -> c - 'A' + 10, -1
 
 AND out(c) BE
@@ -173,9 +195,9 @@ AND tmpstr(len) = VALOF
 }
 
 // ---------------------------------------------------------------- the program
-AND lineno(l) = (0%l << 8) | 0%(l + 1)
-AND linelen(l) = 0%(l + 2)
-AND atend(l) = 0%l = #xFF
+AND lineno(l) = (!l << 8) | !(l + 1)
+AND linelen(l) = !(l + 2)
+AND atend(l) = !l = #xFF
 
 AND findline(n) = VALOF                                // the first line numbered n or more (or the end)
 { LET l = page
@@ -183,8 +205,8 @@ AND findline(n) = VALOF                                // the first line numbere
   RESULTIS l
 }
 
-AND moveup(from, to, n) BE FOR i = n - 1 TO 0 BY -1 DO 0%(to + i) := 0%(from + i)
-AND movedown(from, to, n) BE FOR i = 0 TO n - 1 DO 0%(to + i) := 0%(from + i)
+AND moveup(from, to, n) BE FOR i = n - 1 TO 0 BY -1 DO !(to + i) := !(from + i)
+AND movedown(from, to, n) BE FOR i = 0 TO n - 1 DO !(to + i) := !(from + i)
 
 // put line n's text (tokens at byte address tb, len bytes; none: delete the line)
 AND insertline(n, tb, len) BE
@@ -196,19 +218,19 @@ AND insertline(n, tb, len) BE
   }
   IF len > 0 DO
   { LET k = len + 4
-    IF top + k + 256 > himem * 4 DO error(0, "No room")
+    IF top + k + 256 > himem DO error(0, "No room")
     moveup(l, l + k, top - l)
     top := top + k
-    0%l, 0%(l + 1), 0%(l + 2) := n >> 8, n & 255, k
+    !l, !(l + 1), !(l + 2) := n >> 8, n & 255, k
     movedown(tb, l + 3, len)
-    0%(l + k - 1) := 13
+    !(l + k - 1) := 13
   }
   clearvars()
 }
 
 AND donew() BE
-{ oldb0, oldb1 := 0%page, 0%(page + 1)
-  0%page, 0%(page + 1) := #xFF, #xFF
+{ oldb0, oldb1 := !page, !(page + 1)
+  !page, !(page + 1) := #xFF, #xFF
   top := page + 2
   clearvars()
 }
@@ -216,9 +238,9 @@ AND donew() BE
 AND doold() BE
 { LET l = page
   IF oldb0 < 0 | oldb0 = #xFF RETURN
-  0%page, 0%(page + 1) := oldb0, oldb1
+  !page, !(page + 1) := oldb0, oldb1
   UNTIL atend(l) DO
-  { IF linelen(l) < 4 | l + linelen(l) > himem * 4 DO { donew(); error(0, "Bad program") }
+  { IF linelen(l) < 4 | l + linelen(l) > himem DO { donew(); error(0, "Bad program") }
     l := l + linelen(l)
   }
   top := l + 2
@@ -229,15 +251,15 @@ AND doold() BE
 // the line number token's 3 bytes (BBC BASIC's encoding)
 AND putlineno(b, n) BE
 { LET lo, hi = n & 255, n >> 8
-  0%b := (((lo & #xC0) >> 2) | ((hi & #xC0) >> 4)) NEQV #x54
-  0%(b + 1) := (lo & #x3F) | #x40
-  0%(b + 2) := (hi & #x3F) | #x40
+  !b := (((lo & #xC0) >> 2) | ((hi & #xC0) >> 4)) NEQV #x54
+  !(b + 1) := (lo & #x3F) | #x40
+  !(b + 2) := (hi & #x3F) | #x40
 }
 
 AND getlineno(b) = VALOF
-{ LET x = 0%b NEQV #x54
-  LET lo = ((x << 2) & #xC0) | (0%(b + 1) & #x3F)
-  LET hi = ((x << 4) & #xC0) | (0%(b + 2) & #x3F)
+{ LET x = !b NEQV #x54
+  LET lo = ((x << 2) & #xC0) | (!(b + 1) & #x3F)
+  LET hi = ((x << 4) & #xC0) | (!(b + 2) & #x3F)
   RESULTIS (hi << 8) | lo
 }
 
@@ -282,45 +304,45 @@ AND tokenise(s, i, ob) = VALOF
   { LET c = s%i
     IF o > 240 DO error(0, "Line too long")
     TEST c = '"' THEN
-    { 0%(ob + o) := c; o := o + 1; i := i + 1
-      WHILE i <= n & s%i ~= '"' DO { 0%(ob + o) := s%i; o := o + 1; i := i + 1 }
-      IF i <= n DO { 0%(ob + o) := '"'; o := o + 1; i := i + 1 }
+    { !(ob + o) := c; o := o + 1; i := i + 1
+      WHILE i <= n & s%i ~= '"' DO { !(ob + o) := s%i; o := o + 1; i := i + 1 }
+      IF i <= n DO { !(ob + o) := '"'; o := o + 1; i := i + 1 }
       linemode, start := FALSE, FALSE
     }
     ELSE TEST linemode & isdigit(c) THEN
     { LET v, j = 0, i
       WHILE j <= n & isdigit(s%j) DO { IF v < 100000 DO v := v * 10 + s%j - '0'; j := j + 1 }
       TEST v <= 32767 THEN
-      { 0%(ob + o) := tk_lineno; putlineno(ob + o + 1, v); o := o + 4; i := j }
-      ELSE { WHILE i < j DO { 0%(ob + o) := s%i; o := o + 1; i := i + 1 } }
+      { !(ob + o) := tk_lineno; putlineno(ob + o + 1, v); o := o + 4; i := j }
+      ELSE { WHILE i < j DO { !(ob + o) := s%i; o := o + 1; i := i + 1 } }
       start := FALSE
     }
     ELSE TEST c = '&' THEN
-    { 0%(ob + o) := c; o := o + 1; i := i + 1
-      WHILE i <= n & hexval(s%i) >= 0 DO { 0%(ob + o) := s%i; o := o + 1; i := i + 1 }
+    { !(ob + o) := c; o := o + 1; i := i + 1
+      WHILE i <= n & hexval(s%i) >= 0 DO { !(ob + o) := s%i; o := o + 1; i := i + 1 }
       linemode, start := FALSE, FALSE
     }
     ELSE TEST c = '**' & start THEN                    // a star command: the rest as it is
-    { WHILE i <= n DO { 0%(ob + o) := s%i; o := o + 1; i := i + 1 }
+    { WHILE i <= n DO { !(ob + o) := s%i; o := o + 1; i := i + 1 }
     }
     ELSE TEST isletter(c) THEN
     { LET t = 'A' <= c <= 'Z' -> matchkw(s, i), 0
       TEST t THEN
-      { 0%(ob + o) := t; o := o + 1; i := i + kwlen
+      { !(ob + o) := t; o := o + 1; i := i + kwlen
         linemode := (kwflag!t & f_line) ~= 0
         start := t = tk_then | t = tk_else
         IF (kwflag!t & f_rest) ~= 0 DO
-          WHILE i <= n DO { 0%(ob + o) := s%i; o := o + 1; i := i + 1 }
+          WHILE i <= n DO { !(ob + o) := s%i; o := o + 1; i := i + 1 }
         IF (kwflag!t & f_name) ~= 0 DO
-          WHILE i <= n & isalnum(s%i) DO { 0%(ob + o) := s%i; o := o + 1; i := i + 1 }
+          WHILE i <= n & isalnum(s%i) DO { !(ob + o) := s%i; o := o + 1; i := i + 1 }
       }
       ELSE
-      { WHILE i <= n & isalnum(s%i) DO { 0%(ob + o) := s%i; o := o + 1; i := i + 1 }
+      { WHILE i <= n & isalnum(s%i) DO { !(ob + o) := s%i; o := o + 1; i := i + 1 }
         linemode, start := FALSE, FALSE
       }
     }
     ELSE
-    { 0%(ob + o) := c; o := o + 1; i := i + 1
+    { !(ob + o) := c; o := o + 1; i := i + 1
       UNLESS c = ' ' | c = ',' DO linemode := FALSE
       UNLESS c = ' ' DO start := c = ':'
     }
@@ -339,7 +361,7 @@ AND outnum5(n) BE
 AND listline(l) BE
 { LET p, q = l + 3, FALSE
   outnum5(lineno(l))
-  { LET c = 0%p
+  { LET c = !p
     IF c = 13 BREAK
     p := p + 1
     TEST q | c < #x80 THEN
@@ -349,15 +371,20 @@ AND listline(l) BE
     ELSE
     { TEST kwname!c THEN outs(kwname!c) ELSE out('?')
       IF c = tk_rem | c = tk_data DO
-        UNTIL 0%p = 13 DO { out(0%p); p := p + 1 }
+        UNTIL !p = 13 DO { out(!p); p := p + 1 }
     }
   } REPEAT
   newl()
 }
 
 // ---------------------------------------------------------------- the text being run
-AND skipsp() BE WHILE 0%ptr = ' ' DO ptr := ptr + 1
-AND nextc() = VALOF { skipsp(); RESULTIS 0%ptr }
+AND skipsp() BE WHILE !ptr = ' ' DO ptr := ptr + 1
+AND nextc() = VALOF
+{ LET p = ptr
+  WHILE !p = ' ' DO p := p + 1
+  ptr := p
+  RESULTIS !p
+}
 AND endofstmt(c) = c = ':' | c = 13 | c = tk_else
 
 AND expect(c, n, msg) BE
@@ -365,20 +392,22 @@ AND expect(c, n, msg) BE
   ptr := ptr + 1
 }
 
-AND toeol() BE UNTIL 0%ptr = 13 DO ptr := ptr + 1
+AND toeol() BE UNTIL !ptr = 13 DO ptr := ptr + 1
 
 // a plain decimal number at ptr (LIST's, AUTO's...), or -1 if there is none
 AND readnum() = VALOF
 { LET v = 0
   UNLESS isdigit(nextc()) RESULTIS -1
-  WHILE isdigit(0%ptr) DO { IF v < 100000 DO v := v * 10 + 0%ptr - '0'; ptr := ptr + 1 }
+  WHILE isdigit(!ptr) DO { IF v < 100000 DO v := v * 10 + !ptr - '0'; ptr := ptr + 1 }
   RESULTIS v
 }
 
 // ---------------------------------------------------------------- variables
 AND clearvars() BE
 { FOR i = 0 TO hashsize - 1 DO hasht!i := 0
-  lomem := (top + 3) / 4 + 1
+  FOR i = 0 TO vcsize - 1 DO vcache!(i * 4) := 0
+  FOR i = 0 TO icsize - 1 DO icache!(i * 2) := 0
+  lomem := top + 1
   vartop := lomem
   forsp, repsp, subsp := 0, 0, 0
   dataline, dataptr := 0, 0
@@ -391,55 +420,56 @@ AND varalloc(n) = VALOF
   RESULTIS v
 }
 
-AND isnamestart(c) = isletter(c) | c = '@'
+AND isnamestart(c) = (c & -256) = 0 & (ctab!c & c_namestart) ~= 0
+
+// Names (nbuf, pbuf and the variables' entries) are a word each: the length, then the characters.
 
 // the name at ptr into nbuf: its kind (k_int, k_num, k_str), or 0 if there is none. An array's name
 // ends with its ( (taken), and isarr is set.
 AND getname() = VALOF
-{ LET n, c, kind = 0, nextc(), k_num
+{ LET n, c, kind, p = 0, nextc(), k_num, ptr
   isarr := FALSE
-  UNLESS isnamestart(c) RESULTIS 0
-  IF c = '@' DO { n := 1; nbuf%1 := c; ptr := ptr + 1 }
-  WHILE isalnum(0%ptr) DO
-  { IF n < maxname DO { n := n + 1; nbuf%n := 0%ptr }
-    ptr := ptr + 1
+  UNLESS (c & -256) = 0 & (ctab!c & c_namestart) ~= 0 RESULTIS 0
+  IF c = '@' DO { n := 1; nbuf!1 := c; p := p + 1 }
+  c := !p
+  WHILE (ctab!c & c_alnum) ~= 0 DO                     // (program text is all below 256)
+  { IF n < maxname DO { n := n + 1; nbuf!n := c }
+    p := p + 1
+    c := !p
   }
-  c := 0%ptr
   IF c = '%' | c = '$' DO
-  { n := n + 1; nbuf%n := c; ptr := ptr + 1
+  { n := n + 1; nbuf!n := c; p := p + 1
     kind := c = '%' -> k_int, k_str
   }
-  IF n = 1 & nbuf%1 = '@' DO error(16, "Syntax error")
-  IF 0%ptr = '(' DO { n := n + 1; nbuf%n := '('; ptr := ptr + 1; isarr := TRUE }
-  nbuf%0 := n
+  IF n = 1 & nbuf!1 = '@' DO error(16, "Syntax error")
+  IF !p = '(' DO { n := n + 1; nbuf!n := '('; p := p + 1; isarr := TRUE }
+  nbuf!0 := n
+  ptr := p
   RESULTIS kind
-}
-
-AND hashname(s) = VALOF
-{ LET h = s%0
-  FOR i = 1 TO s%0 DO h := h * 31 + s%i
-  RESULTIS h & (hashsize - 1)
-}
-
-AND samename(a, b) = VALOF
-{ UNLESS a%0 = b%0 RESULTIS FALSE
-  FOR i = 1 TO a%0 UNLESS a%i = b%i RESULTIS FALSE
-  RESULTIS TRUE
 }
 
 // the entry of the name in s: next, kind, three value words, the name. 0 if there is none (create FALSE)
 AND findentry(s, kind, create) = VALOF
-{ LET h = hashname(s)
-  LET e = hasht!h
+{ LET n = s!0
+  LET h = n
+  LET e = 0
+  FOR i = 1 TO n DO h := h * 31 + s!i
+  h := h & (hashsize - 1)
+  e := hasht!h
   WHILE e DO
-  { IF samename(e + 5, s) RESULTIS e
+  { LET a = e + 5
+    IF a!0 = n DO
+    { LET i = n
+      WHILE i > 0 & a!i = s!i DO i := i - 1
+      IF i = 0 RESULTIS e
+    }
     e := e!0
   }
   UNLESS create RESULTIS 0
-  e := varalloc(5 + s%0 / 4 + 1)
+  e := varalloc(5 + n + 1)
   e!0, e!1, e!2, e!3, e!4 := hasht!h, kind, 0, 0, 0
-  IF kind = k_num & s%(s%0) ~= '(' DO e!2 := t_int
-  FOR i = 0 TO s%0 DO (e + 5)%i := s%i
+  IF kind = k_num & s!n ~= '(' DO e!2 := t_int
+  FOR i = 0 TO n DO e!(5 + i) := s!i
   hasht!h := e
   RESULTIS e
 }
@@ -448,7 +478,7 @@ AND findentry(s, kind, create) = VALOF
 // for A; the string and its room in words for A$. 0 if there is no such variable and create is FALSE.
 AND findvar(create) = VALOF
 { LET e = 0
-  IF nbuf%0 = 2 & nbuf%2 = '%' & ('A' <= nbuf%1 <= 'Z' | nbuf%1 = '@') RESULTIS statics + nbuf%1 - '@'
+  IF nbuf!0 = 2 & nbuf!2 = '%' & ('A' <= nbuf!1 <= 'Z' | nbuf!1 = '@') RESULTIS statics + nbuf!1 - '@'
   e := findentry(nbuf, vkind, create)
   RESULTIS e -> e + 2, 0
 }
@@ -458,25 +488,49 @@ AND cellsize(kind) = kind = k_int -> 1, kind = k_num -> 3, 2
 // the variable or array element named at ptr: its cells (vkind its kind), or 0 if there is no such
 // variable and create is FALSE. An array's subscripts are read here: its block is the number of
 // dimensions, each one's size, then the elements.
+// A name in the program is found once: vcache keeps, by the name's place in the text, the place after
+// it, its kind (negated for an array) and its cells (an array's entry). Variables never move, so
+// clearvars empties it; text outside the program (the immediate line, EVAL's) isn't kept.
 AND varref(create) = VALOF
-{ LET kind = getname()
+{ LET p, h, kind, e = ptr, 0, 0, 0
+  WHILE !p = ' ' DO p := p + 1
+  ptr := p
+  IF page <= p < top DO
+  { h := vcache + (p & (vcsize - 1)) * 4
+    IF h!0 = p DO
+    { ptr, kind, e := h!1, h!2, h!3
+      IF kind > 0 DO { vkind := kind; RESULTIS e }
+      RESULTIS element(e, -kind)
+    }
+  }
+  kind := getname()
   UNLESS kind DO error(16, "Syntax error")
   vkind := kind
-  UNLESS isarr RESULTIS findvar(create)
-  { LET e = findentry(nbuf, kind, FALSE)
-    LET b, i, nd = 0, 0, 0
-    UNLESS e DO error(14, "Array")
-    b := e!2
-    nd := b!0
-    FOR d = 1 TO nd DO
-    { LET s = intexpr()
-      IF s < 0 | s >= b!d DO error(15, "Subscript")
-      i := i * b!d + s
-      TEST d < nd THEN comma() ELSE expect(')', 27, "Missing )")
-    }
-    vkind := kind
-    RESULTIS b + 1 + nd + i * cellsize(kind)
+  TEST isarr THEN
+  { e := findentry(nbuf, kind, FALSE)
+    UNLESS e & e!2 DO error(14, "Array")
+    IF h DO h!0, h!1, h!2, h!3 := p, ptr, -kind, e
+    RESULTIS element(e, kind)
   }
+  ELSE
+  { e := findvar(create)
+    IF h & e DO h!0, h!1, h!2, h!3 := p, ptr, kind, e
+    RESULTIS e
+  }
+}
+
+// the element of array e (of kind kind) whose subscripts are at ptr (after the ( )
+AND element(e, kind) = VALOF
+{ LET b = e!2
+  LET i, nd = 0, b!0
+  FOR d = 1 TO nd DO
+  { LET s = intexpr()
+    IF s < 0 | s >= b!d DO error(15, "Subscript")
+    i := i * b!d + s
+    TEST d < nd THEN comma() ELSE expect(')', 27, "Missing )")
+  }
+  vkind := kind
+  RESULTIS b + 1 + nd + i * cellsize(kind)
 }
 
 AND varvalue(a, kind) = VALOF
@@ -516,26 +570,28 @@ AND strval(v) = VALOF
 AND intexpr() = intval(expr())
 AND strexpr() = strval(expr())
 
-AND expr() = VALOF                                     // OR, EOR
-{ LET a = expr2()
-  { LET op = nextc()
-    UNLESS op = tk_or | op = tk_eor RESULTIS a
-    ptr := ptr + 1
-    a := intval(a)
-    { LET b = intval(expr2())
-      a := (op = tk_or -> a | b, a NEQV b)
-      etype := t_int
-    }
-  } REPEAT
-}
+// Expressions: precedence climbing, the levels in optab (BBC BASIC's): 1 OR EOR, 2 AND, 3 the
+// comparisons and shifts, 4 + -, 5 * / DIV MOD, 6 ^. All are left associative.
+AND expr() = exprp(1)
 
-AND expr2() = VALOF                                    // AND
-{ LET a = expr3()
-  { UNLESS nextc() = tk_and RESULTIS a
-    ptr := ptr + 1
-    a := intval(a)
-    a := a & intval(expr3())
-    etype := t_int
+AND exprp(minp) = VALOF
+{ LET a = factor()
+  { LET c = !ptr
+    LET p, op, ta = 0, 0, etype
+    IF c = ' ' DO c := nextc()
+    p := optab!c                                       // (program text is all below 256)
+    IF p < minp RESULTIS a
+    op := c
+    TEST p = 3 THEN
+    { LET c1 = !(ptr + 1)
+      op := c = '=' -> 1,
+            c = '<' -> (c1 = '>' -> 2, c1 = '=' -> 5, c1 = '<' -> 7, 3),
+            (c1 = '=' -> 6, c1 = '>' -> (!(ptr + 2) = '>' -> 9, 8), 4)
+      ptr := ptr + (op = 9 -> 3, op = 2 | op >= 5 -> 2, 1)
+    }
+    ELSE ptr := ptr + 1
+    IF ta = t_str & op ~= '+' & op ~= '-' & op > 6 DO error(6, "Type mismatch")
+    a := binop(op, a, ta, (p = 6 -> factor(), exprp(p + 1)))
   } REPEAT
 }
 
@@ -552,96 +608,58 @@ AND compare(a, ta, b) = VALOF                          // a's type ta, b's etype
   }
 }
 
-AND expr3() = VALOF                                    // = <> < > <= >=, << >> >>>
-{ LET a = expr4()
-  { LET ta, op, c, c1 = etype, 0, nextc(), 0%(ptr + 1)
-    TEST c = '=' THEN op := 1
-    ELSE TEST c = '<' THEN op := (c1 = '>' -> 2, c1 = '=' -> 5, c1 = '<' -> 7, 3)
-    ELSE TEST c = '>' THEN op := (c1 = '=' -> 6, c1 = '>' -> (0%(ptr + 2) = '>' -> 9, 8), 4)
-    ELSE RESULTIS a
-    ptr := ptr + (op = 9 -> 3, op = 2 | op >= 5 -> 2, 1)
-    TEST op >= 7 THEN
-    { LET b = intval(expr4())
-      a := intval(a)
-      a := op = 7 -> (b >= 32 -> 0, a << b),
-           op = 9 -> (b >= 32 -> 0, a >> b),
-           b >= 32 -> (a < 0 -> -1, 0), a < 0 -> ~((~a) >> b), a >> b
-    }
-    ELSE
-    { LET b = expr4()
-      LET r = compare(a, ta, b)
-      a := (op = 1 -> r = 0, op = 2 -> r ~= 0, op = 3 -> r < 0, op = 4 -> r > 0, op = 5 -> r <= 0, r >= 0)
-    }
+// a op b: a's type ta, b's etype (a isn't a string unless op is + - or a comparison)
+AND binop(op, a, ta, b) = VALOF
+{ IF op <= 6 DO                                        // the comparisons
+  { LET r = compare(a, ta, b)
     etype := t_int
-  } REPEAT
-}
-
-AND expr4() = VALOF                                    // + -
-{ LET a = expr5()
-  { LET op, ta = nextc(), etype
-    UNLESS op = '+' | op = '-' RESULTIS a
-    ptr := ptr + 1
-    TEST ta = t_str THEN
-    { LET b = expr5()
-      LET s = 0
-      UNLESS op = '+' & etype = t_str DO error(6, "Type mismatch")
-      IF a%0 + b%0 > 255 DO error(19, "String too long")
-      s := tmpstr(a%0 + b%0)
-      FOR i = 1 TO a%0 DO s%i := a%i
-      FOR i = 1 TO b%0 DO s%(a%0 + i) := b%i
-      a := s
-      etype := t_str
-    }
-    ELSE
-    { LET b = intval(expr5())
-      a := (op = '+' -> a + b, a - b)
-      etype := t_int
-    }
-  } REPEAT
-}
-
-AND expr5() = VALOF                                    // * / DIV MOD
-{ LET a = expr6()
-  { LET op = nextc()
-    UNLESS op = '**' | op = '/' | op = tk_div | op = tk_mod RESULTIS a
-    ptr := ptr + 1
-    a := intval(a)
-    { LET b = intval(expr6())
-      TEST op = '**' THEN a := a * b
-      ELSE
-      { IF b = 0 DO error(18, "Division by zero")
-        IF op = '/' & a MOD b ~= 0 DO error(0, "No real numbers yet")
-        a := (op = tk_mod -> a MOD b, a / b)
-      }
-      etype := t_int
-    }
-  } REPEAT
-}
-
-AND expr6() = VALOF                                    // ^
-{ LET a = factor()
-  { UNLESS nextc() = '^' RESULTIS a
-    ptr := ptr + 1
-    a := intval(a)
-    { LET b = intval(factor())
-      LET r = 1
+    RESULTIS op = 1 -> r = 0, op = 2 -> r ~= 0, op = 3 -> r < 0, op = 4 -> r > 0, op = 5 -> r <= 0, r >= 0
+  }
+  IF ta = t_str DO                                     // + -
+  { LET s = 0
+    UNLESS op = '+' & etype = t_str DO error(6, "Type mismatch")
+    IF a%0 + b%0 > 255 DO error(19, "String too long")
+    s := tmpstr(a%0 + b%0)
+    FOR i = 1 TO a%0 DO s%i := a%i
+    FOR i = 1 TO b%0 DO s%(a%0 + i) := b%i
+    etype := t_str
+    RESULTIS s
+  }
+  IF etype = t_str DO error(6, "Type mismatch")
+  etype := t_int
+  SWITCHON op INTO
+  { CASE '+': RESULTIS a + b
+    CASE '-': RESULTIS a - b
+    CASE '**': RESULTIS a * b
+    CASE '/': CASE tk_div: CASE tk_mod:
+      IF b = 0 DO error(18, "Division by zero")
+      IF op = '/' & a MOD b ~= 0 DO error(0, "No real numbers yet")
+      RESULTIS op = tk_mod -> a MOD b, a / b
+    CASE '^':
+    { LET r = 1
       IF b < 0 DO error(0, "No real numbers yet")
       FOR i = 1 TO b DO r := r * a
-      a := r
-      etype := t_int
+      RESULTIS r
     }
-  } REPEAT
+    CASE tk_or: RESULTIS a | b
+    CASE tk_eor: RESULTIS a NEQV b
+    CASE tk_and: RESULTIS a & b
+    CASE 7: RESULTIS b >= 32 -> 0, a << b
+    CASE 9: RESULTIS b >= 32 -> 0, a >> b
+    CASE 8: RESULTIS b >= 32 -> (a < 0 -> -1, 0), a < 0 -> ~((~a) >> b), a >> b
+  }
+  RESULTIS 0
 }
 
 // a number's digits at ptr (after its first, c)
 AND number(c) = VALOF
 { LET v, big = c - '0', FALSE
-  WHILE isdigit(0%ptr) DO
-  { LET d = 0%ptr - '0'
+  WHILE isdigit(!ptr) DO
+  { LET d = !ptr - '0'
     TEST v > (maxint - d) / 10 THEN big := TRUE ELSE v := v * 10 + d
     ptr := ptr + 1
   }
-  IF 0%ptr = '.' | (0%ptr = 'E' & (isdigit(0%(ptr + 1)) | 0%(ptr + 1) = '-')) DO error(0, "No real numbers yet")
+  IF !ptr = '.' | (!ptr = 'E' & (isdigit(!(ptr + 1)) | !(ptr + 1) = '-')) DO error(0, "No real numbers yet")
   IF big DO error(20, "Too big")
   etype := t_int
   RESULTIS v
@@ -690,16 +708,17 @@ AND inkey(cs) = VALOF                                  // a key within cs centis
 }
 
 AND factor() = VALOF
-{ LET c = nextc()
+{ LET c = !ptr
+  IF c = ' ' DO c := nextc()
+  IF (ctab!c & c_namestart) ~= 0 DO                    // a variable (program text is all below 256)
+  { LET a = varref(FALSE)
+    UNLESS a DO error(26, "No such variable")
+    IF vkind = k_int DO { etype := t_int; RESULTIS !a }
+    RESULTIS varvalue(a, vkind)
+  }
   ptr := ptr + 1
   SWITCHON c INTO
   { DEFAULT:
-      ptr := ptr - 1
-      IF isnamestart(c) DO
-      { LET a = varref(FALSE)
-        UNLESS a DO error(26, "No such variable")
-        RESULTIS varvalue(a, vkind)
-      }
       error(16, "Syntax error")
 
     CASE '0': CASE '1': CASE '2': CASE '3': CASE '4':
@@ -713,28 +732,28 @@ AND factor() = VALOF
 
     CASE '&':
     { LET v, n = 0, 0
-      WHILE hexval(0%ptr) >= 0 DO { v := (v << 4) | hexval(0%ptr); ptr := ptr + 1; n := n + 1 }
+      WHILE hexval(!ptr) >= 0 DO { v := (v << 4) | hexval(!ptr); ptr := ptr + 1; n := n + 1 }
       IF n = 0 DO error(28, "Bad hex")
       etype := t_int
       RESULTIS v
     }
     CASE '%':
     { LET v, n = 0, 0
-      WHILE 0%ptr = '0' | 0%ptr = '1' DO { v := (v << 1) | (0%ptr - '0'); ptr := ptr + 1; n := n + 1 }
+      WHILE !ptr = '0' | !ptr = '1' DO { v := (v << 1) | (!ptr - '0'); ptr := ptr + 1; n := n + 1 }
       IF n = 0 DO error(16, "Syntax error")
       etype := t_int
       RESULTIS v
     }
     CASE '"':
     { LET s, n, p = 0, 0, ptr                          // "" in a string is one "
-      { IF 0%p = 13 DO error(9, "Missing *"")
-        IF 0%p = '"' DO { UNLESS 0%(p + 1) = '"' BREAK; p := p + 1 }
+      { IF !p = 13 DO error(9, "Missing *"")
+        IF !p = '"' DO { UNLESS !(p + 1) = '"' BREAK; p := p + 1 }
         n, p := n + 1, p + 1
       } REPEAT
       s := tmpstr(n)
       FOR i = 1 TO n DO
-      { IF 0%ptr = '"' DO ptr := ptr + 1
-        s%i := 0%ptr
+      { IF !ptr = '"' DO ptr := ptr + 1
+        s%i := !ptr
         ptr := ptr + 1
       }
       ptr := ptr + 1
@@ -746,8 +765,8 @@ AND factor() = VALOF
     CASE tk_fn: RESULTIS callproc(tk_fn)
     CASE tk_eval:
     { LET s = strval(factor())
-      LET p, b, v = ptr, evbuf * 4, 0
-      0%(b + tokenise(s, 1, b)) := 13
+      LET p, b, v = ptr, evbuf, 0
+      !(b + tokenise(s, 1, b)) := 13
       ptr := b
       v := expr()
       UNLESS nextc() = 13 DO error(16, "Syntax error")
@@ -760,7 +779,7 @@ AND factor() = VALOF
     CASE tk_sgn: { LET v = intval(factor()); RESULTIS (v < 0 -> -1, v > 0 -> 1, 0) }
     CASE tk_rnd:
       etype := t_int
-      IF 0%ptr = '(' DO
+      IF !ptr = '(' DO
       { LET n = 0
         ptr := ptr + 1
         n := intval(arg1())
@@ -774,14 +793,14 @@ AND factor() = VALOF
     CASE tk_vpos: etype := t_int; RESULTIS 0
     CASE tk_erl: etype := t_int; RESULTIS errline
     CASE tk_err: etype := t_int; RESULTIS errnum
-    CASE tk_page: etype := t_int; RESULTIS page
+    CASE tk_page: etype := t_int; RESULTIS page * 4
     CASE tk_lomem: etype := t_int; RESULTIS lomem * 4
     CASE tk_himem: etype := t_int; RESULTIS himem * 4
     CASE tk_to:                                        // TOP is TO and P
-      UNLESS 0%ptr = 'P' DO error(16, "Syntax error")
+      UNLESS !ptr = 'P' DO error(16, "Syntax error")
       ptr := ptr + 1
       etype := t_int
-      RESULTIS top
+      RESULTIS top * 4
     CASE tk_get: etype := t_int; RESULTIS rdch()
     CASE tk_gets: RESULTIS chrstr(rdch())
     CASE tk_inkey:
@@ -859,12 +878,14 @@ AND factor() = VALOF
 
 // ---------------------------------------------------------------- statements
 AND doassign() BE
-{ LET a, kind, c = 0, 0, 0
-  UNLESS isnamestart(nextc()) DO error(4, "Mistake")
+{ LET a, kind, c = 0, 0, !ptr
+  IF c = ' ' DO c := nextc()
+  UNLESS (ctab!c & c_namestart) ~= 0 DO error(4, "Mistake")
   a := varref(TRUE)
   kind := vkind
-  c := nextc()
-  TEST (c = '+' | c = '-') & 0%(ptr + 1) = '=' THEN    // += and -=
+  c := !ptr
+  IF c = ' ' DO c := nextc()
+  TEST (c = '+' | c = '-') & !(ptr + 1) = '=' THEN    // += and -=
   { LET v = 0
     ptr := ptr + 2
     v := expr()
@@ -970,17 +991,25 @@ AND doif() BE
 { LET v = intexpr()
   IF nextc() = tk_then DO ptr := ptr + 1
   TEST v THEN gotoifline()
-  ELSE
-  { LET q = FALSE                                      // the ELSE, if the line has one
-    { LET c = 0%ptr
-      IF c = 13 RETURN
-      ptr := ptr + 1
-      TEST c = '"' THEN q := ~q
-      ELSE IF ~q DO
-      { IF c = tk_lineno DO ptr := ptr + 3
-        IF c = tk_else DO { gotoifline(); RETURN }
+  ELSE                                                 // on at the line's ELSE, or its end
+  { LET p, h, q = ptr, 0, FALSE
+    TEST page <= p < top & icache!((p & (icsize - 1)) * 2) = p THEN
+      p := icache!((p & (icsize - 1)) * 2 + 1)         // (kept as varref's cache is)
+    ELSE
+    { LET c = !p
+      UNTIL c = 13 | c = tk_else & ~q DO
+      { IF c = '"' DO q := ~q
+        IF c = tk_lineno & ~q DO p := p + 3
+        p := p + 1
+        c := !p
       }
-    } REPEAT
+      IF page <= ptr < top DO
+      { h := icache + (ptr & (icsize - 1)) * 2
+        h!0, h!1 := ptr, p
+      }
+    }
+    ptr := p
+    IF !p = tk_else DO { ptr := p + 1; gotoifline() }
   }
 }
 
@@ -1005,9 +1034,10 @@ AND dofor() BE
 }
 
 AND donext() BE
-{ { LET e, v, c = 0, 0, nextc()
+{ { LET e, v, c = 0, 0, !ptr
+    IF c = ' ' DO c := nextc()
     IF forsp = 0 DO error(32, "No FOR")
-    IF isnamestart(c) DO
+    IF (ctab!c & c_namestart) ~= 0 DO
     { LET a, i = 0, forsp - 1
       a := varref(FALSE)
       UNTIL i < 0 | forstk!(i * forsize) = a DO i := i - 1
@@ -1045,9 +1075,9 @@ AND doon() BE                                          // ON ERROR, ON n GOTO/GO
     IF i = n DO
     { IF c = tk_gosub DO                               // return to after the whole statement
       { LET q = FALSE
-        UNTIL 0%ptr = 13 | ~q & (0%ptr = ':' | 0%ptr = tk_else) DO
-        { IF 0%ptr = '"' DO q := ~q
-          IF 0%ptr = tk_lineno & ~q DO ptr := ptr + 3
+        UNTIL !ptr = 13 | ~q & (!ptr = ':' | !ptr = tk_else) DO
+        { IF !ptr = '"' DO q := ~q
+          IF !ptr = tk_lineno & ~q DO ptr := ptr + 3
           ptr := ptr + 1
         }
         pushsub()
@@ -1080,8 +1110,8 @@ AND doinput() BE
     ELSE TEST c = ';' THEN { ptr := ptr + 1; wantq := FALSE }
     ELSE TEST c = '"' THEN
     { ptr := ptr + 1
-      UNTIL 0%ptr = '"' | 0%ptr = 13 DO { out(0%ptr); ptr := ptr + 1 }
-      IF 0%ptr = '"' DO ptr := ptr + 1
+      UNTIL !ptr = '"' | !ptr = 13 DO { out(!ptr); ptr := ptr + 1 }
+      IF !ptr = '"' DO ptr := ptr + 1
       wantq := TRUE
       IF nextc() = ';' DO { ptr := ptr + 1; wantq := FALSE }
     }
@@ -1148,8 +1178,8 @@ AND dorenumber() BE
   l := page                                            // the references first, by the old numbers
   UNTIL atend(l) DO
   { LET p, q = l + 3, FALSE
-    UNTIL 0%p = 13 DO
-    { LET c = 0%p
+    UNTIL !p = 13 DO
+    { LET c = !p
       TEST c = '"' THEN q := ~q
       ELSE IF c = tk_rem | c = tk_data & ~q DO BREAK
       IF c = tk_lineno & ~q DO
@@ -1166,7 +1196,7 @@ AND dorenumber() BE
   }
   l, n := page, start
   UNTIL atend(l) DO
-  { 0%l, 0%(l + 1) := n >> 8, n & 255
+  { !l, !(l + 1) := n >> 8, n & 255
     n := n + step
     l := l + linelen(l)
   }
@@ -1189,8 +1219,8 @@ AND doauto() BE
     IF n > 32767 RETURN
     outnum5(n); out(' ')
     UNLESS readline() RETURN
-    len := tokenise(lbuf, 1, ibuf * 4)
-    insertline(n, ibuf * 4, len)
+    len := tokenise(lbuf, 1, ibuf)
+    insertline(n, ibuf, len)
     n := n + step
   } REPEAT
 }
@@ -1261,15 +1291,15 @@ AND dodim() BE
 AND nextitem() = VALOF
 { TEST dataptr THEN
   { LET p = dataptr
-    WHILE 0%p = ' ' DO p := p + 1
-    IF 0%p = ',' RESULTIS p + 1
+    WHILE !p = ' ' DO p := p + 1
+    IF !p = ',' RESULTIS p + 1
     dataline := dataline + linelen(dataline)           // this DATA's end: the next line's
   }
   ELSE IF dataline = 0 DO dataline := page
   UNTIL atend(dataline) DO
   { LET p, q = dataline + 3, FALSE
-    UNTIL 0%p = 13 DO
-    { LET c = 0%p
+    UNTIL !p = 13 DO
+    { LET c = !p
       p := p + 1
       TEST c = '"' THEN q := ~q
       ELSE UNLESS q DO
@@ -1286,29 +1316,29 @@ AND nextitem() = VALOF
 AND readitem() = VALOF                                 // the next DATA item as a string
 { LET p = nextitem()
   LET s, n = 0, 0
-  WHILE 0%p = ' ' DO p := p + 1
-  TEST 0%p = '"' THEN
+  WHILE !p = ' ' DO p := p + 1
+  TEST !p = '"' THEN
   { LET q = p + 1
-    { IF 0%q = 13 BREAK
-      IF 0%q = '"' DO { UNLESS 0%(q + 1) = '"' BREAK; q := q + 1 }
+    { IF !q = 13 BREAK
+      IF !q = '"' DO { UNLESS !(q + 1) = '"' BREAK; q := q + 1 }
       n, q := n + 1, q + 1
     } REPEAT
     s := tmpstr(n)
     q := p + 1
     FOR i = 1 TO n DO
-    { IF 0%q = '"' DO q := q + 1
-      s%i := 0%q
+    { IF !q = '"' DO q := q + 1
+      s%i := !q
       q := q + 1
     }
-    IF 0%q = '"' DO q := q + 1
-    UNTIL 0%q = ',' | 0%q = 13 DO q := q + 1
+    IF !q = '"' DO q := q + 1
+    UNTIL !q = ',' | !q = 13 DO q := q + 1
     p := q
   }
   ELSE
   { LET q = p
-    UNTIL 0%q = ',' | 0%q = 13 DO q := q + 1
+    UNTIL !q = ',' | !q = 13 DO q := q + 1
     s := tmpstr(q - p)
-    FOR i = 1 TO q - p DO s%i := 0%(p + i - 1)
+    FOR i = 1 TO q - p DO s%i := !(p + i - 1)
     p := q
   }
   dataptr := p
@@ -1342,26 +1372,26 @@ AND dorestore() BE
 // its name (e!2) and its line (e!3)
 AND finddef(t) = VALOF
 { LET n, e = 1, 0
-  pbuf%1 := t
-  WHILE isalnum(0%ptr) DO
-  { IF n < maxname DO { n := n + 1; pbuf%n := 0%ptr }
+  pbuf!1 := t
+  WHILE isalnum(!ptr) DO
+  { IF n < maxname DO { n := n + 1; pbuf!n := !ptr }
     ptr := ptr + 1
   }
-  pbuf%0 := n
+  pbuf!0 := n
   IF n = 1 DO error(30, "Bad call")
   e := findentry(pbuf, 0, FALSE)
   IF e RESULTIS e
   { LET l = page
     UNTIL atend(l) DO
     { LET p = l + 3
-      WHILE 0%p = ' ' DO p := p + 1
-      IF 0%p = tk_def DO
+      WHILE !p = ' ' DO p := p + 1
+      IF !p = tk_def DO
       { p := p + 1
-        WHILE 0%p = ' ' DO p := p + 1
-        IF 0%p = t DO
+        WHILE !p = ' ' DO p := p + 1
+        IF !p = t DO
         { LET ok = TRUE
-          FOR i = 2 TO n UNLESS 0%(p + i - 1) = pbuf%i DO { ok := FALSE; BREAK }
-          IF ok & ~isalnum(0%(p + n)) DO
+          FOR i = 2 TO n UNLESS !(p + i - 1) = pbuf!i DO { ok := FALSE; BREAK }
+          IF ok & ~isalnum(!(p + n)) DO
           { e := findentry(pbuf, 0, TRUE)
             e!2, e!3 := p + n, l
             RESULTIS e
@@ -1414,7 +1444,7 @@ AND callproc(t) = VALOF
   LET e = finddef(t)
   LET nargs, code, v = 0, 0, 0
   LET rptr, rline, ls, fs, rs, ss, tb = 0, 0, lsp, forsp, repsp, subsp, tmpbase
-  IF 0%ptr = '(' DO
+  IF !ptr = '(' DO
   { ptr := ptr + 1
     { IF nargs >= maxargs DO error(31, "Arguments")
       args!nargs := expr()
@@ -1480,84 +1510,89 @@ AND nextline() = VALOF                                 // to the next program li
 AND execute() = VALOF
 { LET c = 0
   { tmptop := tmpbase
-    c := nextc()
-    ptr := ptr + 1
-    SWITCHON c INTO
-    { DEFAULT:
-        IF c >= #x80 DO error(4, "Mistake")
-        ptr := ptr - 1
-        doassign()
-        ENDCASE
-      CASE ':': LOOP
-      CASE 13: UNLESS nextline() RESULTIS 0
-               LOOP
-      CASE tk_else: CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace: CASE '**':
-        toeol(); LOOP
-      CASE tk_let: doassign(); ENDCASE
-      CASE tk_print: doprint(); ENDCASE
-      CASE tk_dim: dodim(); ENDCASE
-      CASE tk_read: doread(); ENDCASE
-      CASE tk_restore: dorestore(); ENDCASE
-      CASE tk_proc: callproc(tk_proc); ENDCASE
-      CASE tk_local: dolocal(); ENDCASE
-      CASE tk_endproc:
-        IF calldepth = 0 DO error(13, "No PROC")
-        RESULTIS 1
-      CASE '=':
-        IF calldepth = 0 DO error(4, "Mistake")
-        fnval := expr()
-        fntype := etype
-        RESULTIS 2
-      CASE tk_if: doif(); LOOP
-      CASE tk_for: dofor(); ENDCASE
-      CASE tk_next: donext(); ENDCASE
-      CASE tk_repeat:
-        IF repsp >= maxrep DO error(44, "Too many REPEATs")
-        repstk!(2 * repsp), repstk!(2 * repsp + 1) := ptr, curline
-        repsp := repsp + 1
-        LOOP
-      CASE tk_until:
-      { LET v = intexpr()
-        IF repsp = 0 DO error(43, "No REPEAT")
-        TEST v = 0 THEN
-        { ptr, curline := repstk!(2 * repsp - 2), repstk!(2 * repsp - 1)
-          escchk()
+    c := !ptr                                          // (nextc(), inline where it matters)
+    IF c = ' ' DO c := nextc()
+    TEST (ctab!c & c_namestart) ~= 0 THEN doassign()   // an assignment
+    ELSE
+    { ptr := ptr + 1
+      SWITCHON c INTO
+      { DEFAULT:
+          IF c >= #x80 DO error(4, "Mistake")
+          ptr := ptr - 1
+          doassign()
+          ENDCASE
+        CASE ':': LOOP
+        CASE 13: UNLESS nextline() RESULTIS 0
+                 LOOP
+        CASE tk_else: CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace: CASE '**':
+          toeol(); LOOP
+        CASE tk_let: doassign(); ENDCASE
+        CASE tk_print: doprint(); ENDCASE
+        CASE tk_dim: dodim(); ENDCASE
+        CASE tk_read: doread(); ENDCASE
+        CASE tk_restore: dorestore(); ENDCASE
+        CASE tk_proc: callproc(tk_proc); ENDCASE
+        CASE tk_local: dolocal(); ENDCASE
+        CASE tk_endproc:
+          IF calldepth = 0 DO error(13, "No PROC")
+          RESULTIS 1
+        CASE '=':
+          IF calldepth = 0 DO error(4, "Mistake")
+          fnval := expr()
+          fntype := etype
+          RESULTIS 2
+        CASE tk_if: doif(); LOOP
+        CASE tk_for: dofor(); ENDCASE
+        CASE tk_next: donext(); ENDCASE
+        CASE tk_repeat:
+          IF repsp >= maxrep DO error(44, "Too many REPEATs")
+          repstk!(2 * repsp), repstk!(2 * repsp + 1) := ptr, curline
+          repsp := repsp + 1
+          LOOP
+        CASE tk_until:
+        { LET v = intexpr()
+          IF repsp = 0 DO error(43, "No REPEAT")
+          TEST v = 0 THEN
+          { ptr, curline := repstk!(2 * repsp - 2), repstk!(2 * repsp - 1)
+            escchk()
+            LOOP
+          }
+          ELSE repsp := repsp - 1
+          ENDCASE
+        }
+        CASE tk_goto: dogoto(linearg()); LOOP
+        CASE tk_gosub:
+        { LET n = linearg()
+          pushsub()
+          dogoto(n)
           LOOP
         }
-        ELSE repsp := repsp - 1
-        ENDCASE
+        CASE tk_return:
+          IF subsp = 0 DO error(38, "No GOSUB")
+          subsp := subsp - 1
+          ptr, curline := substk!(2 * subsp), substk!(2 * subsp + 1)
+          ENDCASE
+        CASE tk_on: doon(); LOOP
+        CASE tk_end: longjump(errlev, endlab)
+        CASE tk_stop: error(0, "STOP")
+        CASE tk_quit: longjump(errlev, quitlab)
+        CASE tk_cls: plat_cls(); count := 0; ENDCASE
+        CASE tk_clear: clearvars(); ENDCASE
+        CASE tk_report: outs(errmsg); ENDCASE
+        CASE tk_input: doinput(); ENDCASE
+        CASE tk_error: doerror(); ENDCASE
+        CASE tk_time: expect('=', 4, "Mistake"); timeoff := plat_time() - intexpr(); ENDCASE
+        CASE tk_list: dolist(); ENDCASE
+        CASE tk_run: dorun(); LOOP
+        CASE tk_new: donew(); longjump(errlev, endlab)
+        CASE tk_old: doold(); longjump(errlev, endlab)
+        CASE tk_delete: dodelete(); longjump(errlev, endlab)
+        CASE tk_renumber: dorenumber(); longjump(errlev, endlab)
+        CASE tk_auto: doauto(); longjump(errlev, endlab)
       }
-      CASE tk_goto: dogoto(linearg()); LOOP
-      CASE tk_gosub:
-      { LET n = linearg()
-        pushsub()
-        dogoto(n)
-        LOOP
-      }
-      CASE tk_return:
-        IF subsp = 0 DO error(38, "No GOSUB")
-        subsp := subsp - 1
-        ptr, curline := substk!(2 * subsp), substk!(2 * subsp + 1)
-        ENDCASE
-      CASE tk_on: doon(); LOOP
-      CASE tk_end: longjump(errlev, endlab)
-      CASE tk_stop: error(0, "STOP")
-      CASE tk_quit: longjump(errlev, quitlab)
-      CASE tk_cls: plat_cls(); count := 0; ENDCASE
-      CASE tk_clear: clearvars(); ENDCASE
-      CASE tk_report: outs(errmsg); ENDCASE
-      CASE tk_input: doinput(); ENDCASE
-      CASE tk_error: doerror(); ENDCASE
-      CASE tk_time: expect('=', 4, "Mistake"); timeoff := plat_time() - intexpr(); ENDCASE
-      CASE tk_list: dolist(); ENDCASE
-      CASE tk_run: dorun(); LOOP
-      CASE tk_new: donew(); longjump(errlev, endlab)
-      CASE tk_old: doold(); longjump(errlev, endlab)
-      CASE tk_delete: dodelete(); longjump(errlev, endlab)
-      CASE tk_renumber: dorenumber(); longjump(errlev, endlab)
-      CASE tk_auto: doauto(); longjump(errlev, endlab)
     }
-    { LET c = nextc()                                  // the statement's end
+    { LET c = !ptr                                     // the statement's end
+      IF c = ' ' DO c := nextc()
       TEST c = ':' THEN ptr := ptr + 1
       ELSE UNLESS c = 13 | c = tk_else DO error(16, "Syntax error")
     }
@@ -1584,19 +1619,21 @@ LET start() = VALOF
   plat_init()
   kwname, kwflag, kwlist := getvec(255), getvec(255), getvec(255)
   statics, hasht := getvec(26), getvec(hashsize - 1)
-  ibuf, lbuf, nbuf, errbuf := getvec(70), getvec(70), getvec(maxname / 4 + 1), getvec(70)
+  ibuf, lbuf, nbuf, errbuf := getvec(linewords), getvec(70), getvec(maxname + 1), getvec(70)
   forstk, repstk, substk := getvec(maxfor * forsize), getvec(2 * maxrep), getvec(2 * maxsub)
   tmpvec := getvec(tmpwords + 64)
-  localstk, pbuf, evbuf := getvec(maxlocal * localsize), getvec(maxname / 4 + 1), getvec(70)
+  localstk, pbuf, evbuf := getvec(maxlocal * localsize), getvec(maxname + 1), getvec(linewords)
   emptystr := getvec(1)
   emptystr!0 := 0
   kwinit()
+  ctinit()
+  vcache, icache := getvec(vcsize * 4), getvec(icsize * 2)
   FOR i = 0 TO 26 DO statics!i := 0
   statics!0 := #x90A                                   // @%
   words := plat_memsize()
   mem := getvec(words)
   UNLESS mem DO { writes("OPC7 BASIC: no memory*n"); RESULTIS 20 }
-  page := mem * 4
+  page := mem
   himem := mem + words
   tmpbase := tmpvec
   donew()
@@ -1636,15 +1673,15 @@ lab_end:
         }
         WHILE i <= lbuf%0 & lbuf%i = ' ' DO i := i + 1
         curline := 0
-        len := tokenise(lbuf, i, ibuf * 4)
-        insertline(n, ibuf * 4, len)
+        len := tokenise(lbuf, i, ibuf)
+        insertline(n, ibuf, len)
       }
       ELSE
       { LET len = 0
         curline := 0
-        len := tokenise(lbuf, i, ibuf * 4)
-        0%(ibuf * 4 + len) := 13
-        ptr := ibuf * 4
+        len := tokenise(lbuf, i, ibuf)
+        !(ibuf + len) := 13
+        ptr := ibuf
         execute()
       }
     }

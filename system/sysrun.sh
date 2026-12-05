@@ -16,7 +16,7 @@
 # after the loader's echo of the last g (the last run), is compared (sysexp.py) with expected/<prog>.expected
 # (this system's answer, where it isn't the Tube's) or <prog>.expected if there is one, else with
 # <prog>.emu.stdout; with expected/<prog>.vary, the numbers in the lines it matches aren't compared. TIMEOUT seconds (default 3600) stops the simulation. SIMARGS are passed to the
-# simulation (e.g. SIMARGS=+resets=2 or +break_at=N: see sys_tb.v). With SDRAM=1 the system's RAM is the
+# simulation (e.g. SIMARGS=+resets=2, +break_at=N, or +pcsample=N for a profile with pcprof.py: see sys_tb.v). With SDRAM=1 the system's RAM is the
 # SDRAM (sdram_ctrl.v, with the model sdram_model.v), in build/<prog>.sdram/; with RATIO=2 too, the CPU
 # runs at twice the SDRAM's clock (with UNCACHED=1 too, no caches: build/<prog>.sdram.nc...); (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
@@ -26,6 +26,7 @@
 # the program lists more files for that card: "NAME prog addr" puts prog, built for addr, there as NAME
 # (the CLI's tests). HEAPSTART gives sial2opc.py --heapstart (the CLI's heap, below 0x20000). BOOT=badsum spoils the
 # file's checksum: the ROM must refuse it.
+# STDIN=file is typed in place of the program's .stdin (the output then won't match its expected).
 # SIM=icarus simulates with Icarus instead of Verilator (see below). IMAGE=1 builds the image and stops.
 # CG=1 compiles BCPL with the system's own compiler (../compiler: bcplcgopc7.b, the scheduler and its
 # bcpllib) instead of the SIAL route, from the .b sources (../software's streams.b and devices.b too);
@@ -96,7 +97,7 @@ elif [ -n "$LOAD" ]; then
 else
   printf "g${CODESTART:+ ${CODESTART#0x}}\r" > uart.in
 fi
-[ -e $src/$p.stdin ] && cat $src/$p.stdin >> uart.in
+if [ -n "$STDIN" ]; then cat "$STDIN" >> uart.in; elif [ -e $src/$p.stdin ]; then cat $src/$p.stdin >> uart.in; fi
 rm -f ps2.in; [ -e $src/$p.ps2 ] && cp $src/$p.ps2 ps2.in        # keys for sys_tb.v's PS/2 keyboard
 # the SD card's image (sys_tb.v's sdcard_model.v): build/sd16.hex, FAT16 (or SDIMG=fat32: build/sd32.hex),
 # made by mksdimg.py the first time; SDTYPE=1 makes the card an SDSC one, SDTYPE=2 an SDSC version 1
