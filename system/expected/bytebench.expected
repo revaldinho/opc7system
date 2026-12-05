@@ -1,0 +1,8 @@
+empty loop    48184 cycles (x 0)
+v!k 3.87 cycles an access (x 0)
+v%k 7.00 cycles an access (x 4)
+v%3 2.87 cycles an access (x 4)
+(v+k>>2)!0 5.87 cycles an access (x 4)
+v!k := 4.88 cycles an access (x 4)
+v%k := 15.01 cycles an access (x 4)
+v%3 := 10.13 cycles an access (x 4)

@@ -30,10 +30,10 @@ dependencies are done, the one that can issue earliest, ties to the original ord
 '''
 import re
 
-OPS = "mov movt xor and or not cmp sub add bperm ror lsr jsr asr rol mulstep halt rti putpsr getpsr s14 s15 scmp divstep out in sto ld ljsr lmov lsto lld".split()
+OPS = "mov movt xor and or not cmp sub add bperm ror lsr jsr asr rol mulstep halt rti putpsr getpsr bext bdep scmp divstep out in sto ld ljsr lmov lsto lld".split()
 LONG = {"ljsr", "lmov", "lsto", "lld"}
-BARRIER = {"jsr", "ljsr", "halt", "rti", "putpsr", "getpsr", "s14", "s15", "in", "out"}
-READS_D = {"movt", "xor", "and", "or", "cmp", "scmp", "sub", "add", "mulstep", "divstep"}
+BARRIER = {"jsr", "ljsr", "halt", "rti", "putpsr", "getpsr", "in", "out"}
+READS_D = {"movt", "xor", "and", "or", "cmp", "scmp", "sub", "add", "mulstep", "divstep", "bext", "bdep"}
 READS_C = {"rol", "ror", "mulstep", "divstep"}
 NO_FLAGS = {"sto", "lsto", "out"}
 INSN = re.compile(r'^\s+(?:(1|0|z|nz|c|nc|mi|pl)\.)?([a-z]+[0-9]*)\s+(.*)$')

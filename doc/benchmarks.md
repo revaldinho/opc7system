@@ -63,3 +63,25 @@ The compiler is 7-8% faster on these (on the OPC tests overall, -37% of the pipe
 `../compiler/README.md`). Before c0053f3 its `sys()` went through `__sys_regargs` and `__sys`,
 saving r5-r8 on the stack, and the demos were 10-19% slower than on the SIAL route. The SIAL route
 moved within 1% (muldiv's work is now a routine both entries call).
+
+## Byte access: bext and bdep (05/12/2026)
+
+`software/bytebench.b`: cycles an access by the cycle counter (CG build; the board, 81 MHz with the
+SDRAM, agrees within 0.1 cycle except for word stores, 7.1). A string's characters are packed four
+to a word, and BCPL's `v%k` was a call to the syslib's `__gbyt4` (a jump table on the byte number).
+
+| Access | Before | Constant byte number inline (63cba21) | With bext and bdep |
+|---|---|---|---|
+| `v!k`, a word | 3.9 | 3.9 | 3.9 |
+| `v%k` | 20.0 | 20.0 | 7.0 |
+| `v%3` | 20.0 | 2.9 | 2.9 |
+| `v%k := x` | 25.0 | 25.0 | 15.0 |
+| `v%3 := x` | 25.0 | 10.1 | 10.1 |
+
+The constant case is `ld` and `bperm`; the variable one `asr`, `asr`, `add`, `ld`, `bext` (the write:
+`bdep` of 255 for a mask, `bdep` of the byte, `not`, `and`, `or`). BASIC with its program packed
+(centiseconds, simulation at 54 MHz, CG): the loop 21 -> 18, `FNfib(15)` 14 -> 11, the sieve 18 -> 16,
+against 17, 10 and 14 with a word a character, which it had used for speed and now needn't.
+
+The CPU (`-nowidelut`, 15 seeds): Fmax median 97.7 -> 96.7 MHz, within the seeds' spread (88-102),
+1397 -> 1461 LUT4s; the board build at 81 MHz: 91.9 MHz.

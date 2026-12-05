@@ -34,13 +34,14 @@ word here: they need some thought). Possible later: BASIC V's `WHILE`, `CASE` an
 **Memory.** BASIC takes nearly all of the heap as one block (`plat_memsize`). Addresses in BASIC
 (`PAGE`, `TOP`, `LOMEM`, `HIMEM`) are byte addresses, a word address times 4.
 
-- The program from `PAGE` up, one character or token a word (a byte fetch is a call on OPC7; with
-  2.5 MB free the space doesn't matter). Each line is its number (high byte, low byte), its length,
-  its text, and 13. A high byte of #xFF ends the program, as on the BBC Micro. So `TOP-PAGE` is
-  four times what a BBC Micro would say.
+- The program from `PAGE` up, packed, a byte a character or token (`0%a` in BCPL is the byte at
+  `a`). Each line is its number (high byte, low byte), its length, its text, and 13. A high byte
+  of #xFF ends the program, as on the BBC Micro. (For a while it was a word a character, as a byte
+  fetch was a call; with `bext`, below, packed is nearly as fast.)
 - The variables from `LOMEM` (just above `TOP`) up, never freed; any change to the program clears
   them. A hash table of 64 chains; each entry is its next, kind, three value words and the name.
-  `A%`-`Z%` and `@%` are fixed and kept, as on the BBC Micro. Names are a word a character too.
+  `A%`-`Z%` and `@%` are fixed and kept, as on the BBC Micro. The names in the entries (and in
+  `nbuf`, `pbuf`) are a word a character, which makes them quick to compare.
 - A string variable has its string and its room in words; a longer string gets new room.
 - Arrays: the entry points at a block of the number of dimensions, each one's size, then the
   elements (1 word for `A%()`, 3 for `A()`, 2 for `A$()`).
@@ -106,6 +107,11 @@ On the board (81 MHz, SDRAM and caches; centiseconds), before and after, and by 
 whole numbers as integers, where they used floating point.) With the board's SDRAM and caches,
 BASIC takes about 1.5 times the cycles it does with the simulation's plain RAM: its 74 KB of code
 misses in the caches more than the earlier programs did.
+
+The program text was then packed again (05/12/2026): OPC7's new `bext` and `bdep` instructions
+(`opc/docs/opc7spec.md`, `doc/benchmarks.md`) make the compiler's `v%k` 7 cycles, from 20. In
+simulation (CG, 54 MHz) the loop, `FNfib(15)` and the sieve take 18, 11 and 16 cs, packed, against
+17, 10 and 14 a word a character (and 21, 14 and 18 packed without `bext`).
 
 ## Tests
 

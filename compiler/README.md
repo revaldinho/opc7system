@@ -24,7 +24,8 @@ OPC CPUs; this one is for this implementation.
 Code from the SIAL route can't be mixed with it (the calling conventions differ), so `bcpllib` is
 compiled by it too. The runtime it needs is in the OPC repository's syslib
 (`../opc/bcpl/opc7_syslib.s`): `__sys_regargs`, and helpers that keep r5-r8 (`__mul4`, `__div4`,
-`__mod4`, `__gbyt4`, `__pbyt4`).
+`__mod4`; `__gbyt4` and `__pbyt4` are no longer called: byte access is inline, with `bperm` for a
+constant byte number and OPC7's `bext` and `bdep` (05/12/2026) otherwise).
 
 ## What it does
 

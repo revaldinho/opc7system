@@ -12,7 +12,7 @@ SECTION "bcplcgopc7"
 // output are replaced by assembler text: opc7asm.py resolves the labels. opc7sched.py then
 // reorders each basic block for the pipeline, and sial2opc.py -a links the result with the
 // OPC7 syslib (opc/bcpl/opc7_syslib.s), which has this convention's sys() (__sys_regargs) and
-// helpers (__mul4, __div4, __mod4, __gbyt4, __pbyt4). Code from the SIAL route can't be mixed
+// helpers (__mul4, __div4, __mod4; byte access is inline). Code from the SIAL route can't be mixed
 // with it: bcpllib is compiled by this back end too (compiler/Makefile).
 //
 // The calling convention:
@@ -1344,9 +1344,10 @@ AND storevar(n, v) BE
   stack(ssp-1)
 }
 
-// GETBYTE (a := b % a) and PUTBYTE (b % a := c) through syslib's __gbyt and __pbyt, which
-// take the SIAL registers: r2 the address, r1 the byte number and r3 the byte to put; they
-// use r3-r7. A constant byte number (s%0, s%1...) is done here, with a load and bperm.
+// GETBYTE (a := b % a) and PUTBYTE (b % a := c), inline. A constant byte number (s%0, s%1...):
+// a load and bperm. Otherwise, in the registers syslib's __gbyt4 and __pbyt4 use (r2 the address,
+// r1 the byte number, r3 the byte to put; r1-r4 changed), with bext and bdep (05/12/2026), which
+// take the byte number's bottom two bits from their destination register.
 AND cgbyteap(sop) BE
 { cgpendingop()
   IF h1!arg1=k_numb & h2!arg1>=0 & fits16(h2!arg1>>2) DO
@@ -1381,13 +1382,15 @@ AND cgbyteap(sop) BE
   }
   TEST sop=s_getbyte
   THEN { FOR t = tempv TO arg1 BY 3
-           IF h1!t=k_reg & t~=arg1 & t~=arg2 & (m_gbyt>>h2!t & 1)=1 DO storet(t)
+           IF h1!t=k_reg & t~=arg1 & t~=arg2 & (#x0A>>h2!t & 1)=1 DO storet(t)
          movetor(arg2, r2)
          movetor(arg1, r1)
-         helperlink(TRUE)
-         emit("ljsr r13,__gbyt4")
-         helperlink(FALSE)
-         forgetset(m_gbyt)
+         emit("asr r3,r1")            // the word offset (the byte number may be negative)
+         emit("asr r3,r3")
+         emit("add r3,r2")
+         emit("ld r3,r3")
+         emit("bext r1,r3")           // byte r1&3 of the word
+         forgetset(#x0A)
          lose1(k_reg, r1)
        }
   ELSE { LET arg3 = arg2-3
@@ -1397,9 +1400,17 @@ AND cgbyteap(sop) BE
          movetor(arg3, r3)
          movetor(arg2, r2)
          movetor(arg1, r1)
-         helperlink(TRUE)
-         emit("ljsr r13,__pbyt4")
-         helperlink(FALSE)
+         emit("asr r4,r1")
+         emit("asr r4,r4")
+         emit("add r4,r2")            // the word's address
+         emit("mov r2,r1")
+         emit("bdep r2,r0,255")       // the byte's mask
+         emit("bdep r1,r3")           // the new byte in its place
+         emit("not r2,r2")
+         emit("ld r3,r4")
+         emit("and r3,r2")
+         emit("or r3,r1")
+         emit("sto r3,r4")
          forgetset(m_pbyt)
          forgetallvars()          // memory has changed
          stack(ssp-3)
@@ -1594,7 +1605,6 @@ AND scanpass(pass, labpos, loopv, ucount) = VALOF
         rdn()
         ENDCASE
       CASE s_mul: CASE s_div: CASE s_mod: CASE s_lshift: CASE s_rshift:
-      CASE s_getbyte: CASE s_putbyte:
         // operations that call a syslib helper: inside a loop, the function is not made a
         // leaf (each helper call would save and reload r13; once at entry is cheaper there).
         // Not those done inline: * and shifts by a constant, / and MOD by a power of 2 (the
@@ -1605,6 +1615,7 @@ AND scanpass(pass, labpos, loopv, ucount) = VALOF
           scancall := TRUE
         ENDCASE
       CASE s_true: CASE s_false: CASE s_stind: CASE s_rv:
+      CASE s_getbyte: CASE s_putbyte:           // inline (bext, bdep: 05/12/2026)
       CASE s_add: CASE s_sub:
       CASE s_eq: CASE s_ne: CASE s_ls: CASE s_gr: CASE s_le: CASE s_ge:
       CASE s_logand: CASE s_logor:

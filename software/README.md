@@ -27,6 +27,7 @@ the BBC Sphere demo with `drawline` and prints its time (`SIMARGS=+maxcycles=200
 `basic.b` is OPC7 BASIC, a BBC BASIC-like interpreter run from the CLI (`../doc/basic.md`), with its platform
 part `basicplat.h`; its tests are in `basictests/` (`check.sh` compares them with Brandy natively, `check.sh stdin`
 makes `basic.stdin` for `../system/sysrun.sh basic`).
+`bytebench.b` times byte and word access in cycles (`../doc/benchmarks.md`).
 
 The `.sial` files aren't kept in git: they are made from the `.b` files by the `Makefile` here (`cintsys -c
 bcpl2sial`), which `../system/sysrun.sh` runs for a program and the streams modules it needs, when they are out
