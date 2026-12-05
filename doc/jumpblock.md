@@ -35,7 +35,9 @@ documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the sc
 | 0xFFF06 | CLI_RUN: not 0 while a CLI runs a program (its end returns instead of halting) |
 | 0xFFF07 | SD_STATE: the SD card's state (the SD pack) |
 | 0xFFF08-0F | INT_H: a program's handler for each interrupt source (0: none) |
-| 0xFFF10-3F | free, for more variables (the keyboard buffer's pointers, Escape...) |
+| 0xFFF10-24 | the keyboard: its buffer (16), its pointers, decoder state, modifiers, Escape |
+| 0xFFF25-26 | CLI_CWD, CLI_LINE: while CLI_RUN, the CLI's current directory and the command's line (BCPL strings) |
+| 0xFFF27-3F | free, for more variables |
 | 0xFFF40-0xFFF7F | the vectors (64: 48 calls now) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
 

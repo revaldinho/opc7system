@@ -24,6 +24,8 @@ MANIFEST {
   int_uartrx = 0; int_timer1 = 1; int_timer2 = 2; int_uarttx = 3; int_ps2 = 4   // its sources
   io_ps2st = #x70; io_ps2data = #x71          // the PS/2 receiver (the ROM's: read keys by KM or CON)
   sys_ticks = #xFFF01                         // milliseconds since reset (the ROM's 1 kHz tick)
+  cli_run = #xFFF06                           // not 0 while the CLI runs a program (its end returns there)
+  cli_cwd = #xFFF25; cli_line = #xFFF26       // then the CLI's current directory and the command's line (05/12/2026)
   plat_opc7sys = #x700                        // sys(Sys_platform) on this system (opc7sys_plat.s)
   io_frame = #x1000; io_frameb = #x4000       // the frame: 4096 words, 16 a line; 16384 bytes, 64 a line
   vid_blank = #x80000000                      // in io_vidctl: vertical blanking

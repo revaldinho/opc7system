@@ -22,7 +22,7 @@ Decided (05/12/2026):
 | 1 | The editor (`LIST`, `RUN`, `NEW`, `OLD`, `DELETE`, `RENUMBER`, `AUTO`), integers and strings, `PRINT`, `INPUT`, `IF`, `FOR`, `REPEAT`, `GOTO`, `GOSUB`, `ON`, errors (`ON ERROR`, `ERR`, `ERL`, `REPORT`, `ERROR`) | done 05/12/2026 |
 | 2 | Arrays (`DIM`), `DATA`, `READ`, `RESTORE`; the string functions | done 05/12/2026 |
 | 3 | `DEF PROC`, `DEF FN`, parameters, `LOCAL`, recursion; `EVAL` | done 05/12/2026 |
-| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`; star commands | |
+| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `OSCLI` | done 05/12/2026 (not `OPENUP`) |
 | 5 | Graphics and sound-free extras: `CLS`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `VDU`; `TIME`, `RND` | `CLS`, `TIME`, `RND` done |
 | 6 | Real numbers: two words, about BBC BASIC's 40-bit precision; `SIN`, `COS`, `SQR`, `LOG`... | |
 
@@ -65,9 +65,26 @@ program's text and emptied whenever the variables are cleared (any change to the
 end). Text outside the program (the immediate line, `EVAL`'s) is never cached. Errors are a `longjump` to
 the top level, which runs the `ON ERROR` statements, or reports the error and returns to the prompt.
 
+**Files.** A file's name is the card's, from the CLI's current directory (from the root if it starts
+with `/`; `..` works), or a stream's if it has a `:` (`UART:`, `SD:path`). The CLI passes its current
+directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xFFF25-26), so
+`basic prog` in the CLI starts BASIC and `CHAIN`s `prog`. Run by the loader, BASIC is in the root.
+- `SAVE` writes the program as text, as `LIST` shows it but without the line numbers' padding;
+  `LOAD` and `CHAIN` read such text (a line without a number follows the one before it). The files
+  can be read with the CLI's `type`, and written with any editor.
+- `OPENIN` and `OPENOUT` give a channel, 1 to 8 (`OPENIN` 0 if there is no such file). Each is a
+  stream (`streams.b`) with BASIC's own count of its place, a byte read ahead for `EOF#`, and its
+  name, so that `PTR#` can move back (by reading it again from the start) and, where the length isn't
+  known (natively), `EXT#` can find it. `PRINT#` and `INPUT#` use BBC BASIC's format: a number is
+  `&40` and its four bytes, high first; a string 0, its length and its characters, last first.
+  `BPUT#c,string` writes the string and a newline (`;` after it: no newline), as BASIC V does.
+- `*CAT` (or `*.`) lists a directory, `*DELETE` deletes a file; other star commands are "Bad
+  command" (the CLI does the rest). `OSCLI` does the same with a string.
+- Files are closed by `CLOSE#0` and when BASIC ends (`QUIT`, or the end of its input).
+
 **The platform.** `software/basicplat.h` has the few things that differ between the OPC7 system and
 the native test build (`software/basictests/cint/basicplat.h`): memory size, time, Escape, the next
-key, `CLS` and `TAB(x,y)`. Escape is tested every 256 lines and jumps back.
+key, `CLS` and `TAB(x,y)`, and opening, measuring, deleting and listing files. Escape is tested every 256 lines and jumps back.
 
 ## Differences from BBC BASIC so far
 
@@ -75,6 +92,9 @@ key, `CLS` and `TAB(x,y)`. Escape is tested every 256 lines and jumps back.
   numbers yet"; so do `RND(1)`, `^` with a negative power and numbers with a `.` or an exponent.
   Integer overflow wraps (BBC BASIC would change to a real).
 - `QUIT` (as in Brandy) returns to the CLI.
+- Files: no `OPENUP` yet (the card's files are written from their start, not changed in place), and
+  `PTR#` of a file being written can't move. `BGET#` at the end gives `&FE`, then the error "Eof"
+  (223), as BBC BASIC does (Brandy gives 0 first).
 - `PRINT` ends a line unless the last item is followed by `;` (as Brandy does; a trailing `,` pads
   to the next field, then ends the line).
 
@@ -116,13 +136,18 @@ simulation (CG, 54 MHz) the loop, `FNfib(15)` and the sieve take 18, 11 and 16 c
 ## Tests
 
 `software/basictests/`: each `prog.bas` is a program, each `session.txt` lines typed at the prompt.
-`caches.bas` and `rerun.txt` check the caches. `check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
+`caches.bas` and `rerun.txt` check the caches; `files.bas` and `saveload.txt` the files (written in
+`build/` natively, on the card image in simulation), `ours-files.txt` their errors and star commands. `check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
 (`ours-*.txt` use what Brandy lacks, and aren't compared). `check.sh stdin` writes
 `software/basic.stdin`, all of the tests typed in turn, which `system/sysrun.sh basic` runs on the
 simulated system and compares with `software/basic.expected` (CG=1 too).
+
+The CLI's test (`system/sysrun.sh cli`, `BOOT=1`) also runs BASIC from the card: in a directory it
+saves a program there, and `basic name` runs it.
 
 Found on the way (05/12/2026): Brandy gives 0 for `1 DIV 0` (BBC BASIC: "Division by zero"), and it
 mishandles `""` inside a quoted `DATA` item; the tests avoid both. The interpreter found a fault in
 the system's own compiler: since leaf functions keep their return address in r13 (02/12/2026),
 `longjump` (which rewrites its own frame's link) returned to its caller instead. A function that
-takes a local's address is no longer made a leaf.
+takes a local's address is no longer made a leaf. And `RUN` with no program ran what followed the
+program's end marker (now it does nothing).

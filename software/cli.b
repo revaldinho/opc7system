@@ -2,7 +2,8 @@
 // CLI.BIN, at 0x1000 with its heap below 0x20000 (cli.heapstart), it reads commands from the console (the
 // keyboard or the UART, CON RDCH) and runs programs from the card. A program is a .BIN file (mkbin.py)
 // built for 0x20000 or above: it is loaded there, its region cleared and its checksum checked, and called
-// with CLI_RUN set, so that its end returns here (opc7sys_plat.s's __plat_exit).
+// with CLI_RUN set, so that its end returns here (opc7sys_plat.s's __plat_exit), and CLI_CWD and CLI_LINE set
+// to the current directory and the command's line (05/12/2026: BASIC's files, and basic name).
 //
 //   dir [path], ls     the directory's entries        cd [path]      the current directory (cd .., cd /)
 //   type file, cat     a file's text                  cls            clear the screen
@@ -14,7 +15,7 @@ GET "opc7sys"
 GLOBAL { cwd: ug2; line: ug2 + 1; words: ug2 + 2; nwords: ug2 + 3; quitting: ug2 + 4 }
 
 MANIFEST {
-  cli_run = #xFFF06; con_out = #xFFF03                  // the system space (opc7sys_defs.s)
+  con_out = #xFFF03                                     // the system space (opc7sys_defs.s)
   app_lo = #x20000; app_hi = #xFE000                    // a program's words; its heap and stack above
   bin_magic = #x3743504F
   maxline = 160
@@ -165,6 +166,7 @@ AND runprog(name) = VALOF
   UNLESS sum = 0 DO { writef("%s: checksum wrong*n", p); RESULTIS TRUE }
   sys(Sys_ext, KL_FLUSH_CACHES, 3)                   // the instruction cache must see the new code
   out := !con_out
+  !cli_cwd, !cli_line := cwd, line                   // for it to see (BASIC: its files, CHAIN name)
   !cli_run := 1                                      // its end comes back here
   sys(Sys_ext, entry, 0)
   !cli_run := 0

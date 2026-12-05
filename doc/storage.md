@@ -200,6 +200,11 @@ lines from the console (the keyboard or the UART), echoed, with backspace:
 | `help`, `quit` | |
 | *name* | run *name* or *name*`.BIN`, from the current directory, then the root |
 
+While a program runs, `CLI_CWD` and `CLI_LINE` (0xFFF25 and 0xFFF26, `opc7sys.h`'s `cli_cwd` and
+`cli_line`) are the current directory and the command's line, as BCPL strings (05/12/2026). The
+CLI's stack frames, where they are, stay above the program's stack. BASIC uses them for its files'
+names and to `CHAIN` the program named after `basic`.
+
 Names are matched without regard to case, long names included. Running a program: the header
 checked (a program, built for 0x20000 up), 0x20000-0xFDFFF zeroed, the words read, the checksum
 checked, the caches flushed, `CLI_RUN` set and the entry called; afterwards `CON_OUT` is put back.

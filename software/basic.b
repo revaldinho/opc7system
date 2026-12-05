@@ -1,5 +1,6 @@
 // basic.b - OPC7 BASIC (05/12/2026, ../doc/basic.md): a BBC BASIC-like interpreter, written from scratch,
-// run from the CLI. Phase 1: integers, strings, the program editor, control statements and errors.
+// run from the CLI. Phases 1-4: integers, strings, the program editor, control statements and errors;
+// arrays and DATA; PROC and FN; files (SAVE, LOAD, CHAIN as plain text; OPENIN, OPENOUT, BGET#... ; *CAT).
 //
 // Programs are kept tokenised as on the BBC Micro (its token values): from PAGE, each line is its number
 // (high byte, low byte), the line's length and its text, ended by 13; a high byte of #xFF ends the
@@ -26,6 +27,9 @@ MANIFEST {
   vcsize = 256                                      // varref's cache (a power of 2)
   icsize = 64                                       // doif's (where a false IF goes on)
   c_letter = 1; c_digit = 2; c_at = 4; c_alnum = 3; c_namestart = 5   // ctab's classes
+  maxch = 8                                         // open files (channels 1 to maxch)
+  ch_scb = 0; ch_write = 1; ch_ptr = 2; ch_ext = 3; ch_peek = 4; ch_eofrd = 5; ch_name = 6
+  chsize = ch_name + 65
 
   tk_and = #x80; tk_div = #x81; tk_eor = #x82; tk_mod = #x83; tk_or = #x84; tk_error = #x85; tk_line = #x86
   tk_off = #x87; tk_step = #x88; tk_spc = #x89; tk_tab = #x8A; tk_else = #x8B; tk_then = #x8C
@@ -72,6 +76,10 @@ STATIC {
   vcache = 0                                               // varref's cache
   icache = 0                                               // doif's
   optab = 0                                                // each operator's precedence (exprp)
+  chans = 0                                                // the channels (maxch of chsize words)
+  conin = 0; conout = 0                                    // the console's streams
+  loadscb = 0; savescb = 0                                 // LOAD's, SAVE's file (closed by an error)
+  startarg = 0                                             // BASIC name: the program to CHAIN first
 }
 
 // ---------------------------------------------------------------- the keyword table
@@ -358,9 +366,9 @@ AND outnum5(n) BE
   outs(s)
 }
 
-AND listline(l) BE
+AND listline(l, pad) BE                               // (not padded: SAVE's)
 { LET p, q = l + 3, FALSE
-  outnum5(lineno(l))
+  TEST pad THEN outnum5(lineno(l)) ELSE outs(numstr(lineno(l), FALSE))
   { LET c = 0%p
     IF c = 13 BREAK
     p := p + 1
@@ -789,6 +797,17 @@ AND factor() = VALOF
       }
       RESULTIS rnd()
     CASE tk_time: etype := t_int; RESULTIS plat_time() - timeoff
+    CASE tk_openin: CASE tk_openout:
+    { LET s = strval(factor())
+      LET n = chopen(s, c = tk_openout)
+      etype := t_int
+      RESULTIS n
+    }
+    CASE tk_openup: error(0, "OPENUP not supported")
+    CASE tk_bget: { LET r = chanarg(); LET v = chbget(r); etype := t_int; RESULTIS v }
+    CASE tk_eof:  { LET r = chanarg(); LET v = cheof(r); etype := t_int; RESULTIS v }
+    CASE tk_ext:  { LET r = chanarg(); LET v = chext(r); etype := t_int; RESULTIS v }
+    CASE tk_ptr:  { LET r = chanarg(); etype := t_int; RESULTIS r!ch_ptr }
     CASE tk_count: CASE tk_pos: etype := t_int; RESULTIS count
     CASE tk_vpos: etype := t_int; RESULTIS 0
     CASE tk_erl: etype := t_int; RESULTIS errline
@@ -915,6 +934,7 @@ AND doassign() BE
 
 AND doprint() BE
 { LET just, hex, last = TRUE, FALSE, 0
+  IF nextc() = '#' DO { doprintfile(); RETURN }
   { LET c = nextc()
     IF endofstmt(c) BREAK
     ptr := ptr + 1
@@ -1103,6 +1123,7 @@ AND pushsub() BE
 // INPUT [LINE] ["prompt"[,;]] var, ...
 AND doinput() BE
 { LET isline, wantq, i = FALSE, TRUE, 0         // i: the next character in lbuf (0: none read yet)
+  IF nextc() = '#' DO { doinputfile(); RETURN }
   IF nextc() = tk_line DO { ptr := ptr + 1; isline := TRUE }
   { LET c = nextc()
     IF endofstmt(c) RETURN
@@ -1148,7 +1169,7 @@ AND dolist() BE
   UNTIL atend(l) DO
   { LET k = lineno(l)
     IF k > b BREAK
-    IF k >= a DO { listline(l); escchk() }
+    IF k >= a DO { listline(l, TRUE); escchk() }
     l := l + linelen(l)
   }
 }
@@ -1228,6 +1249,7 @@ AND doauto() BE
 AND dorun() BE
 { clearvars()
   onerrptr := 0
+  IF atend(page) DO longjump(errlev, endlab)           // no program
   curline := page
   ptr := page + 3
 }
@@ -1524,8 +1546,43 @@ AND execute() = VALOF
         CASE ':': LOOP
         CASE 13: UNLESS nextline() RESULTIS 0
                  LOOP
-        CASE tk_else: CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace: CASE '**':
+        CASE tk_else: CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace:
           toeol(); LOOP
+        CASE '**':                                      // a star command: the rest of the line
+        { LET s, n = tmpstr(255), 0
+          UNTIL 0%ptr = 13 DO { IF n < 255 DO { n := n + 1; s%n := 0%ptr }; ptr := ptr + 1 }
+          s%0 := n
+          star(s)
+          LOOP
+        }
+        CASE tk_oscli: star(strexpr()); ENDCASE
+        CASE tk_save: dosave(strexpr()); ENDCASE
+        CASE tk_load: doload(strexpr()); longjump(errlev, endlab)
+        CASE tk_chain: doload(strexpr()); dorun(); LOOP
+        CASE tk_close:
+        { LET c = 0
+          expect('#', 45, "Missing #")
+          c := intval(factor())
+          TEST c = 0 THEN chcloseall() ELSE chclose(chan(c))
+          ENDCASE
+        }
+        CASE tk_bput:
+        { LET r, v = chanarg(), 0
+          comma()
+          v := expr()
+          TEST etype = t_str THEN                       // a string, then a newline unless ; follows (BASIC V)
+          { FOR i = 1 TO v%0 DO chbput(r, v%i)
+            TEST nextc() = ';' THEN ptr := ptr + 1 ELSE chbput(r, 10)
+          }
+          ELSE chbput(r, intval(v))
+          ENDCASE
+        }
+        CASE tk_ptr:
+        { LET r = chanarg()
+          expect('=', 4, "Mistake")
+          chsetptr(r, intexpr())
+          ENDCASE
+        }
         CASE tk_let: doassign(); ENDCASE
         CASE tk_print: doprint(); ENDCASE
         CASE tk_dim: dodim(); ENDCASE
@@ -1599,6 +1656,238 @@ AND execute() = VALOF
   } REPEAT
 }
 
+// ---------------------------------------------------------------- files (phase 4, 05/12/2026)
+// A channel (1 to maxch) is a stream (basicplat.h's plat_open) and what BASIC knows of it: its place
+// (PTR#), the length written (EXT#), a byte read ahead (for EOF#; -2: none), whether a BGET# has read
+// past the end, and its name (to open it again, to move PTR# back).
+AND chopen(name, write) = VALOF                        // the new channel's number, or 0
+{ FOR c = 1 TO maxch DO
+  { LET r = chans + (c - 1) * chsize
+    UNLESS r!ch_scb DO
+    { LET scb = plat_open(name, write)
+      UNLESS scb RESULTIS 0
+      r!ch_scb, r!ch_write, r!ch_ptr, r!ch_ext, r!ch_peek, r!ch_eofrd := scb, write, 0, 0, -2, FALSE
+      FOR i = 0 TO name%0 DO (r + ch_name)%i := name%i
+      RESULTIS c
+    }
+  }
+  error(192, "Too many open files")
+  RESULTIS 0
+}
+
+AND chan(c) = VALOF                                    // channel c's record
+{ LET r = chans + (c - 1) * chsize
+  UNLESS 1 <= c <= maxch & r!ch_scb DO error(222, "Channel")
+  RESULTIS r
+}
+
+AND chanarg() = VALOF                                  // #c
+{ expect('#', 45, "Missing #")
+  RESULTIS chan(intval(factor()))
+}
+
+AND chclose(r) BE { endstream(r!ch_scb); r!ch_scb := 0 }
+
+AND chcloseall() BE FOR c = 1 TO maxch DO
+{ LET r = chans + (c - 1) * chsize
+  IF r!ch_scb DO chclose(r)
+}
+
+AND chrd(r) = VALOF                                    // the next byte, or endstreamch at the end
+{ LET c = r!ch_peek
+  IF r!ch_write DO error(0, "Not open for reading")
+  TEST c = -2 THEN
+  { LET old = input()
+    selectinput(r!ch_scb)
+    c := rdch()
+    selectinput(old)
+  }
+  ELSE r!ch_peek := -2
+  TEST c = endstreamch THEN r!ch_peek := c ELSE r!ch_ptr := r!ch_ptr + 1
+  RESULTIS c
+}
+
+AND chrdx(r) = VALOF                                   // the same, but its end an error
+{ LET c = chrd(r)
+  IF c = endstreamch DO error(223, "Eof")
+  RESULTIS c
+}
+
+AND chbget(r) = VALOF                                  // BBC BASIC's: &FE at the end, then an error
+{ LET c = chrd(r)
+  UNLESS c = endstreamch RESULTIS c
+  IF r!ch_eofrd DO error(223, "Eof")
+  r!ch_eofrd := TRUE
+  RESULTIS 254
+}
+
+AND cheof(r) = VALOF
+{ IF r!ch_write RESULTIS TRUE
+  IF r!ch_peek = -2 DO { r!ch_peek := chrd(r); UNLESS r!ch_peek = endstreamch DO r!ch_ptr := r!ch_ptr - 1 }
+  RESULTIS r!ch_peek = endstreamch -> TRUE, FALSE
+}
+
+AND chbput(r, b) BE
+{ LET old = output()
+  UNLESS r!ch_write DO error(0, "Not open for writing")
+  selectoutput(r!ch_scb)
+  wrch(b & 255)
+  selectoutput(old)
+  r!ch_ptr := r!ch_ptr + 1
+  IF r!ch_ptr > r!ch_ext DO r!ch_ext := r!ch_ptr
+}
+
+AND chreopen(r) BE                                     // a file being read, from its start again
+{ endstream(r!ch_scb)
+  r!ch_scb := plat_open(r + ch_name, FALSE)
+  UNLESS r!ch_scb DO error(214, "File not found")
+  r!ch_ptr, r!ch_peek, r!ch_eofrd := 0, -2, FALSE
+}
+
+AND chsetptr(r, n) BE
+{ IF r!ch_write DO
+  { UNLESS n = r!ch_ptr DO error(0, "PTR# can't move when writing")
+    RETURN
+  }
+  IF n < r!ch_ptr DO chreopen(r)
+  r!ch_eofrd := FALSE
+  WHILE r!ch_ptr < n DO IF chrd(r) = endstreamch BREAK
+}
+
+AND chext(r) = VALOF
+{ LET n, p = 0, r!ch_ptr
+  IF r!ch_write RESULTIS r!ch_ext
+  n := plat_ext(r!ch_scb)
+  IF n >= 0 RESULTIS n
+  chreopen(r)                                          // not known (cintsys): read to the end, then back
+  n := 0
+  UNTIL chrd(r) = endstreamch DO n := n + 1
+  chsetptr(r, p)
+  RESULTIS n
+}
+
+// PRINT#: each item as BBC BASIC writes it: a number &40 and its 4 bytes, high first; a string 0, its
+// length and its characters, last first
+AND doprintfile() BE
+{ LET r = chanarg()
+  { LET c = nextc()
+    IF endofstmt(c) RETURN
+    TEST c = ',' | c = ';' THEN ptr := ptr + 1
+    ELSE
+    { LET v = expr()
+      TEST etype = t_str THEN
+      { chbput(r, 0); chbput(r, v%0)
+        FOR i = v%0 TO 1 BY -1 DO chbput(r, v%i)
+      }
+      ELSE
+      { v := intval(v)
+        chbput(r, #x40)
+        FOR s = 24 TO 0 BY -8 DO chbput(r, v >> s)
+      }
+    }
+  } REPEAT
+}
+
+AND doinputfile() BE
+{ LET r = chanarg()
+  { LET c = nextc()
+    IF endofstmt(c) RETURN
+    TEST c = ',' | c = ';' THEN ptr := ptr + 1
+    ELSE
+    { LET a = varref(TRUE)
+      LET kind = vkind
+      LET t = chrdx(r)
+      TEST t = 0 THEN
+      { LET n = chrdx(r)
+        LET s = tmpstr(n)
+        FOR i = n TO 1 BY -1 DO s%i := chrdx(r)
+        UNLESS kind = k_str DO error(6, "Type mismatch")
+        etype := t_str
+        store(a, kind, s)
+      }
+      ELSE TEST t = #x40 THEN
+      { LET v = 0
+        FOR i = 1 TO 4 DO v := v << 8 | chrdx(r)
+        IF kind = k_str DO error(6, "Type mismatch")
+        etype := t_int
+        store(a, kind, v)
+      }
+      ELSE TEST t = #xFF THEN error(0, "No real numbers yet")
+      ELSE error(0, "Bad data")
+    }
+  } REPEAT
+}
+
+// SAVE: the program as text, as LIST shows it but for the line numbers' padding
+AND dosave(name) BE
+{ LET l, old, oc, t0 = page, output(), count, tmptop
+  savescb := plat_open(name, TRUE)
+  UNLESS savescb DO error(0, "Can't open the file")
+  selectoutput(savescb)
+  UNTIL atend(l) DO
+  { listline(l, FALSE)
+    tmptop := t0
+    l := l + linelen(l)
+  }
+  selectoutput(old)
+  endstream(savescb)
+  savescb := 0
+  count := oc
+}
+
+// LOAD (and CHAIN): a program as text. A line without a number follows the one before it
+AND doload(name) BE
+{ LET n, old, ch, t0 = 0, input(), 0, tmptop
+  loadscb := plat_open(name, FALSE)
+  UNLESS loadscb DO error(214, "File not found")
+  donew()
+  curline := 0
+  { LET k = 0
+    selectinput(loadscb)
+    { ch := rdch()
+      IF ch = endstreamch | ch = '*n' BREAK
+      IF ch = '*c' LOOP
+      IF ch = 9 DO ch := ' '
+      IF k >= 250 DO { selectinput(old); error(0, "Line too long") }
+      k := k + 1
+      lbuf%k := ch
+    } REPEAT
+    selectinput(old)
+    lbuf%0 := k
+    { LET i = 1
+      WHILE i <= k & lbuf%i = ' ' DO i := i + 1
+      IF i <= k DO n := progline(i, n + 1)
+    }
+    tmptop := t0
+  } REPEATUNTIL ch = endstreamch
+  endstream(loadscb)
+  loadscb := 0
+}
+
+// *command and OSCLI: *CAT (or *.) [directory], *DELETE file; the CLI does the rest
+AND star(s) BE
+{ LET i, j = 1, 0
+  LET w = VEC 3
+  LET arg = VEC 64
+  WHILE i <= s%0 & (s%i = ' ' | s%i = '**') DO i := i + 1
+  j := 0
+  TEST i <= s%0 & s%i = '.' THEN { j := 1; w%1 := '.'; i := i + 1 }
+  ELSE WHILE i <= s%0 & isletter(s%i) DO { IF j < 12 DO { j := j + 1; w%j := capitalch(s%i) }; i := i + 1 }
+  w%0 := j
+  WHILE i <= s%0 & s%i = ' ' DO i := i + 1
+  j := 0
+  WHILE i <= s%0 & s%i ~= ' ' DO { IF s%i ~= '"' DO { j := j + 1; arg%j := s%i }; i := i + 1 }
+  arg%0 := j
+  TEST compstring(w, ".") = 0 | compstring(w, "CAT") = 0 THEN
+  { IF count DO newl()
+    UNLESS plat_cat(arg) DO error(214, "File not found")
+    count := 0
+  }
+  ELSE TEST compstring(w, "DELETE") = 0 THEN
+  { UNLESS plat_delete(arg) DO error(214, "File not found") }
+  ELSE error(254, "Bad command")
+}
+
 // a line from the console into lbuf, echoed: FALSE at the input's end or Escape
 AND readline() = VALOF
 { LET n = 0
@@ -1614,9 +1903,29 @@ AND readline() = VALOF
   RESULTIS TRUE
 }
 
+// lbuf's line from i, a program line: put in the program. Its number, or n if it has none
+AND progline(i, n) = VALOF
+{ IF isdigit(lbuf%i) DO
+  { n := 0
+    WHILE i <= lbuf%0 & isdigit(lbuf%i) DO
+    { n := n * 10 + lbuf%i - '0'
+      IF n > 32767 DO error(0, "Line number too big")
+      i := i + 1
+    }
+    WHILE i <= lbuf%0 & lbuf%i = ' ' DO i := i + 1
+  }
+  IF n > 32767 DO error(0, "Line number too big")
+  insertline(n, ibuf * 4, tokenise(lbuf, i, ibuf * 4))
+  RESULTIS n
+}
+
 LET start() = VALOF
 { LET mem, words = 0, 0
   plat_init()
+  conin, conout := input(), output()
+  chans := getvec(maxch * chsize)
+  FOR i = 0 TO maxch * chsize DO chans!i := 0
+  startarg := plat_arg()
   kwname, kwflag, kwlist := getvec(255), getvec(255), getvec(255)
   statics, hasht := getvec(26), getvec(hashsize - 1)
   ibuf, lbuf, nbuf, errbuf := getvec(linewords), getvec(70), getvec(maxname + 1), getvec(70)
@@ -1645,6 +1954,9 @@ LET start() = VALOF
 
 lab_err:
   tmpbase, calldepth, lsp := tmpvec, 0, 0
+  selectinput(conin); selectoutput(conout)
+  IF loadscb DO { endstream(loadscb); loadscb := 0 }
+  IF savescb DO { endstream(savescb); savescb := 0 }
   IF onerrptr DO                                       // ON ERROR: its statements, the stacks emptied
   { forsp, repsp, subsp := 0, 0, 0
     ptr, curline := onerrptr, onerrline
@@ -1658,24 +1970,22 @@ lab_err:
 
 lab_end:
   tmpbase, calldepth, lsp := tmpvec, 0, 0
+  IF startarg DO                                       // BASIC name: CHAIN name
+  { LET s = startarg
+    startarg := 0
+    curline := 0
+    doload(s)
+    dorun()
+    execute()
+  }
   { IF count DO newl()
     out('>')
     UNLESS readline() BREAK
     { LET i = 1
       WHILE i <= lbuf%0 & lbuf%i = ' ' DO i := i + 1
       IF i > lbuf%0 LOOP
-      TEST isdigit(lbuf%i) THEN                        // a program line
-      { LET n, len = 0, 0
-        WHILE i <= lbuf%0 & isdigit(lbuf%i) DO
-        { n := n * 10 + lbuf%i - '0'
-          IF n > 32767 DO { curline := 0; error(0, "Line number too big") }
-          i := i + 1
-        }
-        WHILE i <= lbuf%0 & lbuf%i = ' ' DO i := i + 1
-        curline := 0
-        len := tokenise(lbuf, i, ibuf * 4)
-        insertline(n, ibuf * 4, len)
-      }
+      curline := 0
+      TEST isdigit(lbuf%i) THEN progline(i, -1)       // a program line
       ELSE
       { LET len = 0
         curline := 0
@@ -1688,5 +1998,6 @@ lab_end:
   } REPEAT
 
 lab_quit:
+  chcloseall()
   RESULTIS 0
 }

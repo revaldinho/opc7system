@@ -47,6 +47,8 @@
         EQU     KM_STATE, 0xFFF22      # the decoder's prefixes
         EQU     KM_MODS, 0xFFF23       # Shift, Ctrl, Alt (left, right) and Caps Lock (KMOD_ in opc7sys_km.s)
         EQU     KM_ESC, 0xFFF24        # 1 if Esc was pressed (KM TEST ESCAPE clears it)
+        EQU     CLI_CWD, 0xFFF25       # while CLI_RUN: the CLI's current directory, a BCPL string's word address
+        EQU     CLI_LINE, 0xFFF26      # and the command's line (cli.b sets them; the ROM doesn't use them)
         EQU     JV, 0xFFF40            # the jump block's vectors (64)
         EQU     PROG_START, 0x01000
         EQU     SYS_STACK, 0xFFFFF

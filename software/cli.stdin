@@ -20,6 +20,19 @@ cd hello.txt
 ls /subdir/deeper
 type f05.txt
 sddir
+cd subdir
+basic
+10 PRINT "bprog in ";
+20 PRINT "subdir"
+SAVE "bprog"
+*CAT
+QUIT
+type bprog
+basic bprog
+QUIT
+cd /
+basic subdir/bprog
+QUIT
 dir
 mem
 quit

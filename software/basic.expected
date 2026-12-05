@@ -55,6 +55,63 @@ OPC7 BASIC
          7
 >RUN
          1
+>F%=OPENOUT "fe"
+>BPUT#F%,1
+>PRINT EOF#F%, BGET#F%
+        -1
+Not open for reading
+>CLOSE#F%
+>F%=OPENIN "fe"
+>PRINT BGET#F%, BGET#F%
+         1       254
+>PRINT BGET#F%
+
+Eof
+>PRINT ERR
+       223
+>BPUT#F%,2
+
+Not open for writing
+>PTR#F%=0: PRINT BGET#F%
+         1
+>CLOSE#F%
+>PRINT BGET#F%
+
+Channel
+>CLOSE#9
+
+Channel
+>F%=OPENUP "fe"
+
+OPENUP not supported
+>LOAD "nosuch"
+
+File not found
+>FOR I%=1 TO 9: F%=OPENIN "fe": PRINT F%;: NEXT
+         1         2         3         4         5         6         7         8
+Too many open files
+>CLOSE#0
+>*DELETE fe
+>PRINT OPENIN "fe"
+         0
+>*DELETE fe
+
+File not found
+>*FX 0
+
+Bad command
+>OSCLI "DELETE nosuch"
+
+File not found
+>NEW
+>10 PRINT "x"
+>SAVE "fs2"
+>NEW
+>CHAIN "fs2"
+x
+>*DELETE fs2
+>NEW
+>RUN
 >NEW
 >10 PRINT "kept"
 >NEW
@@ -80,6 +137,43 @@ kept
 >RUN
         154
          4
+>10 REM save and load
+>20 PRINT "hello from ";
+>30 A$="the saved program": PRINT A$
+>40 FOR I%=1 TO 3: PRINT I%;: NEXT: PRINT
+>50 IF I%>3 THEN GOTO 70 ELSE PRINT "no"
+>60 PRINT "skipped"
+>70 PRINT "done"
+>SAVE "fsaved"
+>NEW
+>LIST
+>LOAD "fsaved"
+>LIST
+    5DIM X(2)
+   10REM save and load
+   15B%=5:C=4
+   20PRINT "hello from ";
+   25X(1)=C:PRINT X(1)
+   30A$="the saved program": PRINT A$
+   40FOR I%=1 TO 3: PRINT I%;: NEXT: PRINT
+   50IF I%>3 THEN GOTO 70 ELSE PRINT "no"
+   60PRINT "skipped"
+   70PRINT "done"
+>RUN
+hello from          4
+the saved program
+         1         2         3
+done
+>NEW
+>CHAIN "fsaved"
+hello from          4
+the saved program
+         1         2         3
+done
+>LIST 30,50
+   30A$="the saved program": PRINT A$
+   40FOR I%=1 TO 3: PRINT I%;: NEXT: PRINT
+   50IF I%>3 THEN GOTO 70 ELSE PRINT "no"
 >NEW
 >10 REM arrays and DATA
 >20 DIM A%(10), B(3,4), C$(5)
@@ -208,6 +302,67 @@ Error 99 at 180
 done
 
 STOP at line 230
+>NEW
+>10 REM files: PRINT#, INPUT#, BPUT#, BGET#, EOF#, PTR#, EXT#, CLOSE#
+>20 F%=OPENOUT "fdata"
+>30 PRINT F%>0
+>40 PRINT#F%, 258, "AB", -1, "", 123456789
+>50 BPUT#F%, 65: BPUT#F%, "xy": BPUT#F%, "z";
+>60 PRINT PTR#F%, EXT#F%
+>70 CLOSE#F%
+>80 F%=OPENIN "fdata"
+>90 PRINT EXT#F%, EOF#F%, PTR#F%
+>100 REPEAT A%=BGET#F%: PRINT A%;" ";: UNTIL EOF#F%
+>110 PRINT
+>120 PRINT PTR#F%, EOF#F%
+>130 PTR#F%=0: INPUT#F%, X%, S$, Y%, T$, Z%: PRINT X%, S$, Y%, "["T$"]", Z%
+>140 PRINT PTR#F%, BGET#F%
+>150 PTR#F%=3: PRINT BGET#F%, PTR#F%
+>160 PTR#F%=EXT#F%: PRINT EOF#F%
+>170 CLOSE#0
+>180 PRINT OPENIN "nosuch"
+>190 REM a text file, line by line
+>200 F%=OPENOUT "ftext"
+>210 FOR I%=1 TO 5: BPUT#F%, "line "+STR$(I%*I%): NEXT
+>220 CLOSE#F%
+>230 F%=OPENIN "ftext": N%=0
+>240 REPEAT L$="": REPEAT C%=BGET#F%: IF C%<>10 L$=L$+CHR$(C%)
+>250 UNTIL C%=10: N%=N%+1: PRINT N%;": ";L$: UNTIL EOF#F%
+>260 CLOSE#F%
+>270 REM two files at once
+>280 A%=OPENOUT "fa": B%=OPENOUT "fb"
+>290 FOR I%=1 TO 10: BPUT#A%, I%: BPUT#B%, 100+I%: NEXT
+>300 CLOSE#A%: CLOSE#B%
+>310 A%=OPENIN "fa": B%=OPENIN "fb": S%=0
+>320 REPEAT S%=S%+BGET#A%*BGET#B%: UNTIL EOF#A%
+>330 PRINT S%, A%<>B%
+>340 CLOSE#A%: CLOSE#B%
+>350 REM a program written as text, then CHAINed
+>360 F%=OPENOUT "fprog"
+>370 BPUT#F%, "10 PRINT ""chained"""
+>380 BPUT#F%, "20 FOR I%=1 TO 3: PRINT I%*7;: NEXT: PRINT"
+>390 BPUT#F%, "30 END"
+>400 CLOSE#F%
+>410 CHAIN "fprog"
+>RUN
+        -1
+        26        26
+        26         0         0
+        64          0          0          1          2          0          2         66         65         64        255        255        255        255          0          0         64          7         91        205         21         65        120        121         10        122 
+        26        -1
+       258AB                -1[]         123456789
+        21        65
+         1         4
+        -1
+         0
+         1: line 1
+         2: line 4
+         3: line 9
+         4: line 16
+         5: line 25
+      5885        -1
+chained
+         7        14        21
 >NEW
 >10 PRINT "HI"
 >20PRINT 2

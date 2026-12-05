@@ -9,7 +9,7 @@ mem          the CLI's free memory
 name         run name or name.BIN
 quit         end the CLI
 /> mem
-83521 words free, the largest block 83520
+82636 words free, the largest block 82635
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -56,16 +56,17 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    46108
-HELLO.BIN                  12828
-SDDIR.BIN                  40104
-OUTTEST.BIN                39440
-49 entries
+CLI.BIN                    50824
+HELLO.BIN                  13532
+SDDIR.BIN                  43500
+OUTTEST.BIN                42744
+BASIC.BIN                 115488
+50 entries
 /> cd subdir
 /subdir> dir
 Deeper/
 INNER.TXT                     15
-CMP.BIN                    14140
+CMP.BIN                    14844
 3 entries
 /subdir> type inner.txt
 Inside SUBDIR.
@@ -167,16 +168,45 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 46108
-  HELLO.BIN 12828
-  SDDIR.BIN 40104
-  OUTTEST.BIN 39440
-49 entries
+  CLI.BIN 50824
+  HELLO.BIN 13532
+  SDDIR.BIN 43500
+  OUTTEST.BIN 42744
+  BASIC.BIN 115488
+50 entries
 SUBDIR:
     Deeper/
     INNER.TXT 15
-    CMP.BIN 14140
+    CMP.BIN 14844
   3 entries
+/> cd subdir
+/subdir> basic
+OPC7 BASIC
+
+>10 PRINT "bprog in ";
+>20 PRINT "subdir"
+>SAVE "bprog"
+>*CAT
+Deeper/
+INNER.TXT                     15
+CMP.BIN                    14844
+bprog                         38
+4 entries
+>QUIT
+/subdir> type bprog
+10PRINT "bprog in ";
+20PRINT "subdir"
+/subdir> basic bprog
+OPC7 BASIC
+
+bprog in subdir
+>QUIT
+/subdir> cd /
+/> basic subdir/bprog
+OPC7 BASIC
+
+bprog in subdir
+>QUIT
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -223,12 +253,13 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    46108
-HELLO.BIN                  12828
-SDDIR.BIN                  40104
-OUTTEST.BIN                39440
-49 entries
+CLI.BIN                    50824
+HELLO.BIN                  13532
+SDDIR.BIN                  43500
+OUTTEST.BIN                42744
+BASIC.BIN                 115488
+50 entries
 /> mem
-83521 words free, the largest block 83520
+82636 words free, the largest block 82635
 /> quit
 bye

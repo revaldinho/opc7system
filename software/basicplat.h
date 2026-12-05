@@ -9,3 +9,66 @@ AND plat_escape() = sys(Sys_ext, KM_TEST_ESCAPE, 0) = 1
 AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is waiting
 AND plat_cls() BE scrclear()
 AND plat_tab(x, y) BE scrgoto(x, y)
+
+// files (05/12/2026): a name with a : is a stream's as it is (UART:, SD:path...); any other is a file on the
+// card, from the CLI's current directory (the root if BASIC wasn't run by the CLI), or from the root if it
+// starts with / (. and .. as in the CLI)
+AND plat_path(name, r) BE                     // the card's path for name, into r
+{ LET n, i = 0, 1
+  TEST name%0 > 0 & (name%1 = '/' | name%1 = '\') THEN i := 2
+  ELSE IF !cli_run DO { LET cwd = !cli_cwd; FOR k = 1 TO cwd%0 DO { n := n + 1; r%n := cwd%k } }
+  WHILE i <= name%0 DO
+  { LET s = i
+    WHILE i <= name%0 & name%i ~= '/' & name%i ~= '\' DO i := i + 1
+    TEST i - s = 1 & name%s = '.' THEN {}
+    ELSE TEST i - s = 2 & name%s = '.' & name%(s + 1) = '.'
+    THEN { WHILE n > 0 & r%n ~= '/' DO n := n - 1
+           IF n > 0 DO n := n - 1
+         }
+    ELSE IF i > s & n < 248 DO
+    { IF n > 0 DO { n := n + 1; r%n := '/' }
+      FOR k = s TO i - 1 IF n < 251 DO { n := n + 1; r%n := name%k }
+    }
+    i := i + 1
+  }
+  r%0 := n
+}
+AND plat_open(name, write) = VALOF            // a stream for the file, or 0
+{ LET p = VEC 64
+  AND q = VEC 64
+  FOR i = 1 TO name%0 IF name%i = ':' RESULTIS write -> findoutput(name), findinput(name)
+  plat_path(name, p)
+  q%1, q%2, q%3 := 'S', 'D', ':'
+  FOR i = 1 TO p%0 DO q%(i + 3) := p%i
+  q%0 := p%0 + 3
+  RESULTIS write -> findoutput(q), findinput(q)
+}
+AND plat_ext(scb) = scb!scb_endfn -> fatsize(scb!(scb_endfn + 1)), -1   // a file's length (devices.b's sd_h), or -1
+AND plat_delete(name) = VALOF { LET p = VEC 64; plat_path(name, p); RESULTIS fatdelete(p) }
+AND plat_cat(name) = VALOF                    // *CAT: the directory's entries, as the CLI's dir; FALSE if none
+{ LET p = VEC 64
+  LET n = 0
+  plat_path(name, p)
+  n := fatdir(p, plat_catent)
+  IF n < 0 RESULTIS FALSE
+  writef("%n %s*n", n, (n = 1 -> "entry", "entries"))
+  RESULTIS TRUE
+}
+AND plat_catent(name, attr, size) BE
+{ writes(name)
+  TEST (attr & #x10) ~= 0 THEN writes("/") ELSE { FOR i = name%0 TO 22 DO wrch(' '); writef(" %i8", size) }
+  newline()
+}
+AND plat_arg() = VALOF                        // the CLI command's second word (BASIC name: CHAIN it), or 0
+{ LET l, i, s = 0, 1, 0
+  UNLESS !cli_run RESULTIS 0
+  l := !cli_line
+  WHILE i <= l%0 & l%i = ' ' DO i := i + 1
+  WHILE i <= l%0 & l%i ~= ' ' DO i := i + 1
+  WHILE i <= l%0 & l%i = ' ' DO i := i + 1
+  IF i > l%0 RESULTIS 0
+  s := getvec(64)
+  s%0 := 0
+  WHILE i <= l%0 & l%i ~= ' ' DO { s%0 := s%0 + 1; s%(s%0) := l%i; i := i + 1 }
+  RESULTIS s
+}

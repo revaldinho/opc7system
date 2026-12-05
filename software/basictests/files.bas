@@ -1,0 +1,41 @@
+10 REM files: PRINT#, INPUT#, BPUT#, BGET#, EOF#, PTR#, EXT#, CLOSE#
+20 F%=OPENOUT "fdata"
+30 PRINT F%>0
+40 PRINT#F%, 258, "AB", -1, "", 123456789
+50 BPUT#F%, 65: BPUT#F%, "xy": BPUT#F%, "z";
+60 PRINT PTR#F%, EXT#F%
+70 CLOSE#F%
+80 F%=OPENIN "fdata"
+90 PRINT EXT#F%, EOF#F%, PTR#F%
+100 REPEAT A%=BGET#F%: PRINT A%;" ";: UNTIL EOF#F%
+110 PRINT
+120 PRINT PTR#F%, EOF#F%
+130 PTR#F%=0: INPUT#F%, X%, S$, Y%, T$, Z%: PRINT X%, S$, Y%, "["T$"]", Z%
+140 PRINT PTR#F%, BGET#F%
+150 PTR#F%=3: PRINT BGET#F%, PTR#F%
+160 PTR#F%=EXT#F%: PRINT EOF#F%
+170 CLOSE#0
+180 PRINT OPENIN "nosuch"
+190 REM a text file, line by line
+200 F%=OPENOUT "ftext"
+210 FOR I%=1 TO 5: BPUT#F%, "line "+STR$(I%*I%): NEXT
+220 CLOSE#F%
+230 F%=OPENIN "ftext": N%=0
+240 REPEAT L$="": REPEAT C%=BGET#F%: IF C%<>10 L$=L$+CHR$(C%)
+250 UNTIL C%=10: N%=N%+1: PRINT N%;": ";L$: UNTIL EOF#F%
+260 CLOSE#F%
+270 REM two files at once
+280 A%=OPENOUT "fa": B%=OPENOUT "fb"
+290 FOR I%=1 TO 10: BPUT#A%, I%: BPUT#B%, 100+I%: NEXT
+300 CLOSE#A%: CLOSE#B%
+310 A%=OPENIN "fa": B%=OPENIN "fb": S%=0
+320 REPEAT S%=S%+BGET#A%*BGET#B%: UNTIL EOF#A%
+330 PRINT S%, A%<>B%
+340 CLOSE#A%: CLOSE#B%
+350 REM a program written as text, then CHAINed
+360 F%=OPENOUT "fprog"
+370 BPUT#F%, "10 PRINT ""chained"""
+380 BPUT#F%, "20 FOR I%=1 TO 3: PRINT I%*7;: NEXT: PRINT"
+390 BPUT#F%, "30 END"
+400 CLOSE#F%
+410 CHAIN "fprog"

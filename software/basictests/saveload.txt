@@ -1,0 +1,16 @@
+10 REM save and load
+20 PRINT "hello from ";
+30 A$="the saved program": PRINT A$
+40 FOR I%=1 TO 3: PRINT I%;: NEXT: PRINT
+50 IF I%>3 THEN GOTO 70 ELSE PRINT "no"
+60 PRINT "skipped"
+70 PRINT "done"
+SAVE "fsaved"
+NEW
+LIST
+LOAD "fsaved"
+LIST
+RUN
+NEW
+CHAIN "fsaved"
+LIST 30,50
