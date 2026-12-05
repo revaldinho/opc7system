@@ -6,12 +6,12 @@ sysload.py - load a program into the OPC7 system (opc7hsys.v) through its boot l
   sysload.py prog.hex [options]
 
 prog.hex is the program's opc7asm.py image (e.g. build/<prog>/<prog>.hex from sysrun.sh). Its words
-from 0x01000 up are sent; the ROM part is the loader's. The steps:
+from 0x02000 up are sent; the ROM part is the loader's. The steps:
   1. a break on the line, which resets the system into the loader (unless --no-reset; S1 also does).
      The Tang Nano 20K's USB bridge (a BL616) doesn't pass on a real break, so the break is made by
      sending a zero byte at 9600 baud: the line is low for about 0.94 ms, over 100 bit times at
      115200, then the port goes back to its speed and a CR brings up a fresh prompt
-  2. z: zero the RAM from 0x01000 to below its top 256 words (--ram-aw), as the emulator's memory
+  2. z: zero the RAM from 0x02000 to below its top 256 words (--ram-aw), as the emulator's memory
      starts at zero: the image leaves out blocks of zeros, and programs may read memory they never
      set. The top 256 words are the system space (the jump block's vectors, the loader's stack): not
      zeroed, since the loader's screen output goes through the vectors
@@ -25,9 +25,9 @@ Options:
   --baud B        default 115200
   --ram-aw N      the system's RAM is 2**N words (default 20: the Tang Nano 20K's SDRAM system; 14
                   for its block RAM system, built with BRAM=1): an image that
-                  doesn't fit between 0x01000 and the RAM's end is refused, as the RAM repeats
+                  doesn't fit between 0x02000 and the RAM's end is refused, as the RAM repeats
                   through the address space
-  --go ADDR       start the program at ADDR (hex; default 0x01000, the loader's g alone), for a
+  --go ADDR       start the program at ADDR (hex; default 0x02000, the loader's g alone), for a
                   program built for another address (sial2opc.py --codestart)
   --no-reset      no break: the loader must already be at its prompt
   --stdin F       send F's bytes to the program once it is running (a few ms apart)
@@ -48,14 +48,14 @@ PROMPT = b'> '
 WORDS_PER_RECORD = 32
 
 def read_image(f):
-    '''{address: word} for the non-zero words of a $readmemh image, from 0x01000 up'''
+    '''{address: word} for the non-zero words of a $readmemh image, from 0x02000 up'''
     words, adr = {}, 0
     for x in open(f).read().split():
         if x[0] == '@':
             adr = int(x[1:], 16)
             continue
         w = int(x, 16) & 0xFFFFFFFF
-        if w and adr >= 0x1000:
+        if w and adr >= 0x2000:
             words[adr] = w
         adr += 1
     return words
@@ -63,8 +63,8 @@ def read_image(f):
 def commands(words, ram_aw):
     '''the loader commands for an image: [lines], (range start, length, sum)'''
     if not words:
-        sys.exit('sysload.py: no words from 0x01000 up in the image')
-    lo, hi = 0x1000, max(words) + 1
+        sys.exit('sysload.py: no words from 0x02000 up in the image')
+    lo, hi = 0x2000, max(words) + 1
     # all the RAM above the ROM but its top 256 words, the system space (0xFFF00 up, where a smaller RAM
     # repeats): the jump block's vectors, through which the loader writes to the screen, are there
     lines = ['z %05x %x' % (lo, (1 << ram_aw) - 0x100 - lo)]
@@ -98,7 +98,7 @@ def main():
         else:
             sys.exit('sysload.py: unknown option %s' % a)
     lines, (lo, n, total) = commands(read_image(hexf), int(opt['--ram-aw']))
-    go = 'g %X\r' % int(opt['--go'], 16) if opt['--go'] else 'g\r'     # the loader's g: 0x01000 by default
+    go = 'g %X\r' % int(opt['--go'], 16) if opt['--go'] else 'g\r'     # the loader's g: 0x02000 by default
     if lo + n > 1 << int(opt['--ram-aw']):
         sys.exit('sysload.py: the image ends at 0x%05x, beyond a %d word RAM' % (lo + n - 1, 1 << int(opt['--ram-aw'])))
 

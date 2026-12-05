@@ -112,7 +112,7 @@ bytes, the lowest first, so a file read into memory gives the words:
 | Word | |
 |---|---|
 | 0 | "OPC7" (0x3743504F) |
-| 1 | the load address (0x01000 or above) |
+| 1 | the load address (0x02000 or above; 0x01000 before the 8K ROM, 05/12/2026) |
 | 2 | the number of words |
 | 3 | the entry address (the load address for sial2opc.py's programs) |
 | 4 | the checksum: the words and it sum to 0 (mod 2^32) |
@@ -127,7 +127,7 @@ program, beside the `.hex`.
 messages a character a word). After power-on
 or the button S1 it starts the card, finds the FAT filesystem (FAT16 or FAT32; the first FAT
 partition, or from block 0), and looks in the root directory for `CLI.BIN` (its 8.3 name). Found,
-with a good header: it prints `boot: CLI.BIN`, zeroes RAM from 0x01000 (as the loader's `z`),
+with a good header: it prints `boot: CLI.BIN`, zeroes RAM from 0x02000 (as the loader's `z`),
 loads the words, checks the checksum, and runs it as the loader's `g` does, but with its output
 (`CON_OUT`) to the screen as well as the UART when there is a display: it is the console. Otherwise it prints
 why (`boot: no SD card`, `no FAT filesystem`, `no CLI.BIN`, `CLI.BIN is not a program`, `is too
@@ -147,13 +147,13 @@ checksum, which must be refused; `SIMARGS=+break_at=N` and `+resets=1` with BOOT
 (the loader) and the button (booted again). On the board: copy a program's `build/<prog>/<prog>.bin`
 to the card as `CLI.BIN`.
 
-**A resident CLI.** The CLI is loaded at 0x1000 as programs are now, and applications are built
+**A resident CLI.** The CLI is loaded at 0x2000 (0x1000 until the ROM became 8K words, 05/12/2026) as programs are now, and applications are built
 for a higher address, so the CLI stays in memory while one runs and resumes when it ends:
 
 | Words | Use |
 |---|---|
-| 0x00000-0x00FFF | the boot ROM |
-| 0x01000-0x1FFFF | the CLI: its code and globals, its frames, its heap (getvec) and its stack |
+| 0x00000-0x01FFF | the boot ROM (8K words since 05/12/2026) |
+| 0x02000-0x1FFFF | the CLI: its code and globals, its frames, its heap (getvec) and its stack |
 | 0x20000-0xFFEFF | an application: its code from 0x20000, its frames, its heap from 0xFEFFF down, its stack from 0xFFEFF down (as programs have now) |
 | 0xFFF00-0xFFFFF | the system space |
 
@@ -185,7 +185,7 @@ loader's `g 20000`; `sysload.py --go 20000` on the board), and an assembler prog
 at 0x20000 twice as the CLI will, with `CLI_RUN` set, and checks that it comes back each time with
 the registers and the stack as they were.
 
-**The CLI itself (done 04/12/2026).** `software/cli.b`, built for 0x1000 with its heap below
+**The CLI itself (done 04/12/2026).** `software/cli.b`, built for 0x2000 with its heap below
 0x20000 (`cli.heapstart`, which `sysrun.sh` reads as `HEAPSTART`; its stack is the system's, at
 0xFFEFF down, shared with the programs it runs). It prints `OPC7 CLI`, mounts the card and reads
 lines from the console (the keyboard or the UART), echoed, with backspace:

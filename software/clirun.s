@@ -4,7 +4,7 @@
         # halting. Checks that each call comes back with the registers and the stack as they were.
         # sysrun-with: hello 0x20000
         EQU     PROG, 0x20000
-        ORG     0x1000
+        ORG     0x2000
         mov     r6, r0, s_title
         jsr     r12, r0, puts
         mov     r1, r0, 1

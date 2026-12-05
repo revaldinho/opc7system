@@ -4,10 +4,10 @@
         #   0xFFF00-0xFFFFF  the system space: variables at 0xFFF00-0xFFF3F, the jump block's vectors at
         #                    0xFFF40-0xFFF7F, the loader's stack from 0xFFFFF down
         #   0xFFEFF down     a program's stack (r14 at the loader's g)
-        #   0x01000 up       the program and its data
-        #   0x00000-0x00FFF  the boot ROM: reset and the interrupt vectors at 0-5, the loader at 0x0200,
-        #                    the font at 0x0600, the jump block at 0x0800 (../doc/jumpblock.md), the
-        #                    routines from 0x0A00 (opc7sys_rom.s, opc7sys_screen.s)
+        #   0x02000 up       the program and its data (0x01000 until 05/12/2026)
+        #   0x00000-0x01FFF  the boot ROM (8K words; 4K until 05/12/2026): reset and the interrupt vectors at
+        #                    0-5, the loader at 0x0200, the font at 0x0600, the jump block at 0x0800
+        #                    (../doc/jumpblock.md), the routines from 0x0A00 (opc7sys_rom.s, opc7sys_screen.s)
 
         # I/O
         EQU     UART_ST, 0x00          # read: bit 0 room in the TX FIFO, bit 1 data in the RX FIFO; write: empty both
@@ -54,7 +54,7 @@
         EQU     GRA_ACT, 0xFFF29       # and its action: 0 store, 1 OR, 2 AND, 3 EOR, 4 invert, else none
         EQU     GRA_OP, 0xFFF2A        # what the pen does to a pixel here: 0 clear, 1 set, 2 invert, 5 nothing
         EQU     JV, 0xFFF40            # the jump block's vectors (64)
-        EQU     PROG_START, 0x01000
+        EQU     PROG_START, 0x02000
         EQU     SYS_STACK, 0xFFFFF
         EQU     PROG_STACK, 0xFFEFF
         EQU     KL_VERSION_NO, 0x0100  # KL VERSION's r1: the jump block's version, 1.0

@@ -7,14 +7,14 @@
         #                          the words (8 hex digits each), and a checksum such that address +
         #                          count + words + checksum = 0 (mod 2**32). The words are stored as
         #                          they arrive, so a record that fails is sent again.
-        #   g [addr]               run from addr (default 0x01000), with r14 (the stack) 0xFFEFF, after
+        #   g [addr]               run from addr (default PROG_START, 0x02000), with r14 (the stack) 0xFFEFF, after
         #                          invalidating the caches
         #   r addr [n]             print n words (default 1) from addr, one a line
         #   z addr n               zero n words from addr
         #   c addr n               print the sum of n words from addr (mod 2**32)
         #   ?                      list the commands
         #
-        # Numbers are hex. Programs start at 0x01000, as sial2opc.py's start-up code does; the host
+        # Numbers are hex. Programs start at 0x02000 (sial2opc.py --codestart 0x2000, as sysrun.sh builds); the host
         # (sysload.py) zeroes the program's range first, since its image leaves out blocks of zeros.
         # With a display (opc7_video.v; read back from its control register) it is also the loader's screen:
         # cleared at reset, the cursor shown, and everything the loader prints or echoes goes to it as
@@ -421,6 +421,6 @@ s_crlf:
         WORD    0
 s_help:
         STRING  ":AAAAANNW..WCCCCCCCC  store NN words at AAAAA (sum with C..C = 0)\r\n"
-        STRING  "g [addr]   run (from 01000)\r\nr addr [n] read\r\n"
+        STRING  "g [addr]   run (from 02000)\r\nr addr [n] read\r\n"
         STRING  "z addr n   zero\r\nc addr n   sum\r\n"
         WORD    0

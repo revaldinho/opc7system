@@ -34,7 +34,7 @@ loader, zeroes the RAM, sends the image as checked records, runs it and shows it
 runs a list of programs (or every one sysrun.sh has built) that way and checks each one.
 
 At the loader's `> ` prompt in a terminal (115200 baud), `?` lists its commands: `g [addr]` runs a
-program (from 0x01000), `r addr [n]` reads memory, `z addr n` zeroes it, `c addr n` sums it, and
+program (from 0x02000), `r addr [n]` reads memory, `z addr n` zeroes it, `c addr n` sums it, and
 `:` lines are records. S1 resets into the loader at any time. So does a break on the UART line, but
 the board's USB bridge (a BL616) doesn't pass on real breaks: sysload.py makes one by sending a zero
 byte at 9600 baud, which holds the line low for 0.94 ms.
@@ -54,7 +54,7 @@ an access: closed page (ACTIVATE, then READ or WRITE with auto precharge), CAS l
 every 13 us. Its clock is the system clock inverted, from an ODDR in the clock pin's I/O cell
 (`GOWIN` defined), so the SDRAM samples each command half a cycle after it is set, and the phase
 doesn't depend on routing. The system (`../../system/hardware/opc7hsys.v` with `SDRAM` 1) puts all the RAM,
-0x01000-0xFFFFF, in it: an access holds the CPU port's wait input high for about 6 cycles, the two
+0x02000-0xFFFFF, in it: an access holds the CPU port's wait input high for about 6 cycles, the two
 ports sharing the SDRAM. Without caches yet, programs run several times slower than from block RAM.
 
 `sdram_test/` is the bring-up test: a tester that writes a pattern to all 2M words (the address, in

@@ -1,7 +1,7 @@
         # vidpat.s - a test pattern for the display (24/11/2026; needs VIDEO 1): a border on the frame's edges,
         # a grid (lines every 16, and every 32 pixels across), the diagonal x = 2y, a solid block, a one pixel
         # checkerboard block and an F drawn by bytes, white on black. Prints PATTERN and halts: the picture stays.
-        ORG     0x1000
+        ORG     0x2000
         mov     r2, r0, 0x0071
         out     r2, r0, 0x40
         mov     r1, r0                          # y

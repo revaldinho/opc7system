@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 '''mkbin.py prog.hex out.bin [--entry ADDR] [--bad-sum] - a program file for the SD card (04/12/2026,
-../doc/storage.md section 5): from an opc7asm.py image (sparse $readmemh), its words from 0x01000 up,
+../doc/storage.md section 5): from an opc7asm.py image (sparse $readmemh), its words from 0x02000 up,
 lowest to highest (gaps as zeros), after an 8-word header, each word 4 bytes, the lowest first:
 
   0 "OPC7" (0x3743504F)  1 load address  2 words  3 entry (default: the load address; hex)

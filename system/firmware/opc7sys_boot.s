@@ -2,8 +2,8 @@
         # gap at 0x0010-0x01FF. At reset the loader calls boot: after power-on or the button (not after a
         # break on the UART, RESET_ST, which is how sysload.py resets the system), it starts the card, finds
         # its FAT filesystem (FAT16 or FAT32; the first FAT partition, or from block 0), looks in the root
-        # directory for CLI.BIN, checks its header and loads it: RAM zeroed from 0x01000 below these
-        # buffers (as the loader's z), the words at the header's load address, their checksum checked;
+        # directory for CLI.BIN, checks its header and loads it: RAM zeroed from PROG_START below these
+        # buffers (0x02000 up: as the loader's z), the words at the header's load address, their checksum checked;
         # then it runs it as the loader's g does (the stack at PROG_STACK, the caches invalidated), but with
         # CON_OUT the UART and the screen (if there is one), as the system's console. If any
         # of it fails boot returns, r3 the reason (a string for the loader to print), or 0 after a break.
@@ -165,9 +165,9 @@ bt_found:                              # the first cluster: bytes 20-21 (high), 
         ld      r1, r0, BUFL + 5       # version 1
         cmp     r1, r0, 1
         nz.mov  pc, r0, f_bad
-        ld      r4, r0, BUFL + 1       # load address: from 0x01000
+        ld      r4, r0, BUFL + 1       # load address: from PROG_START
         lsto    r4, B_LOAD
-        cmp     r4, r0, 0x1000
+        cmp     r4, r0, PROG_START
         nc.mov  pc, r0, f_bad
         ld      r5, r0, BUFL + 2       # words: at least 1, and below BV
         lsto    r5, B_N
@@ -185,7 +185,7 @@ bt_found:                              # the first cluster: bytes 20-21 (high), 
 
         mov     r3, r0, s_boot         # "boot: CLI.BIN"
         jsr     r11, r0, puts
-        mov     r1, r0, 0x1000         # RAM zeroed, 0x01000 to below BV
+        mov     r1, r0, PROG_START     # RAM zeroed, PROG_START to below BV
         lmov    r2, BV
         movt    r2, r0, 0x000F
 bt_z:   sto     r0, r1

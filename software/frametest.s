@@ -3,7 +3,7 @@
         # predicates. Needs a system with VIDEO 1 (VIDEO=1 sysrun.sh frametest). Prints PASS, or F and the
         # letter of the part that failed. An IN is used at once wherever it can be, as it makes the pipeline
         # wait. The frame is left as the last part wrote it.
-        ORG     0x1000
+        ORG     0x2000
         mov     r1, r0
         lmov    r2, 0x12345
         lmov    r3, 0x54321

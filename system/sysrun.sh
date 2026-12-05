@@ -70,9 +70,9 @@ elif [ -n "$CG" ]; then                                 # the compiler (../compi
     python3 $cg/opc7sched.py $m.cg.s $m.sched.s || exit 1
     [ $m = heap ] || asm="$asm -a $m.sched.s"
   done
-  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} $asm -a $cg/build/bcpllib.sched.s ${heap:+-a heap.sched.s} -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 --codestart ${CODESTART:-0x2000} ${HEAPSTART:+--heapstart $HEAPSTART} $asm -a $cg/build/bcpllib.sched.s ${heap:+-a heap.sched.s} -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
 else
-  python3 $opc/bcpl/sial2opc.py --opc7 ${CODESTART:+--codestart $CODESTART} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib $heap -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 --codestart ${CODESTART:-0x2000} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib $heap -s $opc/bcpl/opc7_syslib.s -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }

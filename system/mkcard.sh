@@ -1,6 +1,6 @@
 #!/bin/bash
 # mkcard.sh [dir] - the files for an SD card with the CLI (04/12/2026, ../doc/storage.md section 5), in dir
-# (default build/card): CLI.BIN (software/cli.b, at 0x1000) and programs built for 0x20000, to run from
+# (default build/card): CLI.BIN (software/cli.b, at 0x2000) and programs built for 0x20000, to run from
 # it by name. Copy dir's files to the card's root. CG=1 builds them with the system's own compiler.
 # SIAL/ and CG/ hold the programs built both ways, for comparisons (05/12/2026): at the CLI,
 # sial/basic or cg/basic (a name with a directory isn't looked for in the root).

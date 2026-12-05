@@ -2,7 +2,7 @@
         # for timer 2 (source 2), called by the ROM's interrupt handler with r1 the source. Sets it, runs
         # timer 2 every 2000 cycles until the handler has counted 5 calls, then removes it; checks the
         # mask each time, and that source 1 (the tick) is refused. Prints PASS (or FAIL n) and halts.
-        ORG     0x1000
+        ORG     0x2000
         mov     r9, r0, 1                       # the check that failed
         mov     r1, r0, 2
         mov     r2, r0, handler

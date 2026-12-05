@@ -2,9 +2,9 @@
 // or without), and I/O. Board independent; a board top adds the clock, reset and pins.
 //
 // Memory (word addresses, both CPU ports):
-//   0x00000-0x00FFF  boot ROM, 4K words: ROM_FILE (with caches, behind them: lines are filled from it;
+//   0x00000-0x01FFF  boot ROM, 2**ROM_AW words (8K since 05/12/2026; 4K before): ROM_FILE (with caches, behind them: lines are filled from it;
 //                    else two read ports, instruction and data)
-//   0x01000-0xFFFFF  RAM. With SDRAM 0: block RAM, 2**RAM_AW words repeated through the space, loaded
+//   0x02000-0xFFFFF  RAM. With SDRAM 0: block RAM, 2**RAM_AW words repeated through the space, loaded
 //                    from RAM_FILE. With SDRAM 1 (added 22/11/2026): the SDRAM, through sdram_ctrl.v,
 //                    all of it (the low 1M words of a 2M word part). The RAM words under the ROM are
 //                    not reachable. Writes to the ROM are ignored.
@@ -49,7 +49,7 @@
 // in the controller, so with 2 the CPU can run at twice the SDRAM's clock (added 23/11/2026).
 // SDRAM_CAP_T is the read capture in cycles of clk (sdram_ctrl.v's CAP_T): it depends on the SDRAM's
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
-module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", UART_DIV = 469,
+module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", UART_DIV = 469,
                   BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, IC_WAYS = 2, DC_AW = 12, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
                   SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1,
                   TIMER_KHZ = CLK_KHZ) (
@@ -97,7 +97,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
   // requests taken at this clock edge, and where they go
   wire        i_take = ird && !iwait && !halted_q;
   wire        d_take = (vda || vio) && !dwait && !halted_q;
-  wire        d_rom = address[19:12] == 8'h0, i_rom = iaddr[19:12] == 8'h0;
+  wire        d_rom = address[19:ROM_AW] == 0, i_rom = iaddr[19:ROM_AW] == 0;
   localparam  SRC_RAM = 2'd0, SRC_ROM = 2'd1, SRC_IO = 2'd2;
   reg  [1:0]  d_src = SRC_ROM;
   reg         i_src_rom = 1'b1;
@@ -108,15 +108,15 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
 
   // the boot ROM: read by the memory side's line fills with caches (rom_fa), else by the two ports
   localparam  CACHED = SDRAM && CACHE;
-  wire [11:0] rom_fa;
-  reg  [31:0] rom [0:4095];
+  wire [ROM_AW-1:0] rom_fa;
+  reg  [31:0] rom [0:(1 << ROM_AW) - 1];
   initial $readmemh(ROM_FILE, rom);
   // read at every edge (the takes come late in the cycle, too late for a block RAM's enable); the
   // word read just after a take is kept (rom_dh, rom_ih) for a reply that a wait delays
   reg  [31:0] rom_d = 0, rom_i = 0, rom_dh = 0, rom_ih = 0;
   reg         d_new = 1'b0, i_new = 1'b0;      // the cycle after a take
-  always @(posedge clk) rom_d <= rom[CACHED ? rom_fa : address[11:0]];
-  always @(posedge clk) rom_i <= rom[iaddr[11:0]];
+  always @(posedge clk) rom_d <= rom[CACHED ? rom_fa : address[ROM_AW-1:0]];
+  always @(posedge clk) rom_i <= rom[iaddr[ROM_AW-1:0]];
   always @(posedge clk) begin
     {d_new, i_new} <= {d_take, i_take};
     if (d_new) rom_dh <= rom_d;
@@ -146,15 +146,15 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_FILE = "rom.hex", RAM_FILE = "ram.h
     wire        i_freq, d_freq, i_fv, i_fd, d_fv, d_fd, w_push, w_full, w_empty;
     wire [19:0] i_fa, d_fa, w_a;
     wire [31:0] f_data, w_d;
-    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .WRITE(0), .HIT2(IC_HIT2)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .WRITE(0), .HIT2(IC_HIT2), .RO_AW(ROM_AW)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
       .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take), .addr(iaddr), .we(1'b0), .wdata(32'h0),
       .wait_o(iwait), .rdata(ram_ri), .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd),
       .f_data(f_data), .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
-    opc7_cache #(.SIZE_AW(DC_AW), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+    opc7_cache #(.SIZE_AW(DC_AW), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM), .RO_AW(ROM_AW)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
       .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda), .addr(address), .we(!rnw), .wdata(dout),
       .wait_o(dwait), .rdata(ram_rd), .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd),
       .f_data(f_data), .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));
-    opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US)) mem(
+    opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US), .ROM_AW(ROM_AW)) mem(
       .clk(clk), .rst_n(rst_n), .i_req(i_freq), .i_addr(i_fa), .i_valid(i_fv), .i_done(i_fd),
       .d_req(d_freq), .d_addr(d_fa), .d_valid(d_fv), .d_done(d_fd), .rdata(f_data),
       .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full), .w_empty(w_empty), .rom_addr(rom_fa), .rom_data(rom_d), .ready(),

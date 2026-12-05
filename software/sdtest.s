@@ -5,7 +5,7 @@
         # the reads (SD READ BLOCK's r2), 8 SD STATUS not as SD INIT said.
         #
         # Registers: r9 the step for FAIL, r10 a block number; links r13 (putc), r12 (the print routines).
-        ORG     0x1000
+        ORG     0x2000
         mov     r6, r0, s_title
         jsr     r12, r0, puts
         ljsr    r13, SD_INIT

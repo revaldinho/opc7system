@@ -228,7 +228,8 @@ That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, 
 | 0xFFF00-0xFFFFF | the system space, as above |
 
 Everything else may move: the loader at 0x0200, the font at 0x0600 and the routines from 0x0A00
-(to 0x0F05 now, 04/12/2026; 0x0400-0x05FF is free too). sysimg.py fails a ROM in which
+(to 0x0FE4 now, 05/12/2026; the ROM is 8K words since 05/12/2026, to 0x1FFF, so programs start at
+0x2000; 0x0400-0x05FF is free too). sysimg.py fails a ROM in which
 two parts were assembled over each other. The font's address can be had from a call (TXT GET FONT,
 if a program wants it).
 

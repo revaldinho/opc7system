@@ -1,5 +1,5 @@
 // cli.b - the OPC7 system's command line (04/12/2026, ../doc/storage.md section 5): booted from the SD card as
-// CLI.BIN, at 0x1000 with its heap below 0x20000 (cli.heapstart), it reads commands from the console (the
+// CLI.BIN, at 0x2000 with its heap below 0x20000 (cli.heapstart), it reads commands from the console (the
 // keyboard or the UART, CON RDCH) and runs programs from the card. A program is a .BIN file (mkbin.py)
 // built for 0x20000 or above: it is loaded there, its region cleared and its checksum checked, and called
 // with CLI_RUN set, so that its end returns here (opc7sys_plat.s's __plat_exit), and CLI_CWD and CLI_LINE set
