@@ -357,3 +357,38 @@ access of about 6 SDRAM cycles. So:
 - On the board: sysboard 77 pass with both compilers (13 skipped; basic needs a longer limit, now its
   default). ClockSP5 average 141.6 -> 170.1 MHz (procedure call 73.8 -> 110.7); RSelpBM 9.55 -> 7.63 s;
   RStextBM 0.33 -> 0.27 s.
+
+### Taking a cache miss a cycle later: timing mock-ups, 06/12/2026 (parked for the ECP5)
+
+The idea (above): the caches answer every access as a hit and report a miss a cycle later from a register;
+the CPU replays (a wrong instruction word is cancelled as it enters EA and fetched again; a load whose data
+was wrong holds in EX until the fill gives the word; a store, in or out right after a load waits a cycle, so
+that it can't reach the write buffer before the load's fill), the 2-way instruction cache predicts its way
+(a bit stored with the tags, so read with them), and a jump taken in EX redirects the fetch a cycle later.
+Mock-ups (functionally wrong, the paths cut by registers: the CPU's iwait and dwait, EX's redirect, the way
+chosen by a tag RAM output bit, the MRU update) built with 16 seeds each, the clock MHz:
+
+| Build | Median | Slowest | Best | Seeds >= 81 |
+|---|---|---|---|---|
+| 36dfc24, as it is | 82.7 | 79.3 | 87.3 | 15 |
+| mock-up, prediction read through the fetch address (a mistake) | 74.4 | 67.2 | 78.0 | 0 |
+| prediction from the tag RAM | 83.6 | 76.6 | 87.9 | 12 |
+| and the MRU update registered | 86.2 | 80.0 | 91.3 | 15 |
+| the same, direct mapped instruction cache | 88.6 | 84.5 | 92.3 | 16 |
+| 2-way, with the SDRAM controller's path fixed (below) | 85.0 | 76.2 | 93.0 | 12 |
+| direct mapped, the same | 88.4 | 85.4 | 94.1 | 16 |
+
+- With the misses cut, the limit is the instruction word: the cache's block RAM output (2.26 ns), the 2-way
+  multiplexer (about 1.5 ns) and some 7 LUTs of the CPU's FD decode (EA's control, a stage ahead). The
+  earlier estimate of about 95 MHz (25/11, direct mapped, a smaller CPU and ROM) doesn't hold now.
+- Direct mapped, the next limit was the SDRAM controller: the write buffer's head (distributed RAM), then
+  the open-row table (distributed RAM) by its bank, the row compare, into the state and dq_out's enable.
+  Fixed by a registered head word (loaded a cycle ahead, or straight from a push into the head's slot) and
+  the table in flip-flops (`ram_style = "logic"`): no cycles lost (the same count in simulation). In the
+  design as it is, it isn't critical: built with the fix, median 79.2, best 84.2 (the placement moved), so
+  it waits for the late miss.
+- The PLL's next clock above 81 is 94.5 MHz (90 could be added: 27 x 10 / 3); no median reaches either.
+  So on the Tang Nano the late miss would buy margin, not a faster clock, for a fair amount of CPU and cache
+  work: parked for the ECP5, where a direct mapped or larger instruction cache with it could run faster.
+  Meanwhile: check the seed spread of each build, and back out changes that place badly.
+
