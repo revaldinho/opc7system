@@ -76,7 +76,7 @@ is delayed 8 ns in the testbenches (`T_CLK`) to put its window in the same place
 The default system (23/11/2026) has an instruction cache of 4K words (8K until 25/11/2026: see below) and a data cache of 4K words in
 front of the SDRAM (`../../system/hardware/opc7_cache.v`): direct mapped, 8 word lines, tags and data in block
 RAM, a hit answering in one cycle. The data cache is write-through, without allocation on a store
-(a store hit updates its word), with an 8 word write buffer (4 until 06/12/2026; `../../system/hardware/opc7_memsys.v`, which also
+(a store hit updates its word), with a 4 word write buffer (8 for a3b5a00 only, 06/12/2026: see below; `../../system/hardware/opc7_memsys.v`, which also
 shares the SDRAM between the two caches' line fills and the buffer's writes: the buffer is emptied
 before a fill, so a fill reads every earlier store). A fill is one SDRAM burst: a READ in each of 8
 SDRAM cycles, after a PRECHARGE and an ACTIVATE if its row isn't open. The caches are invalidated by a system
@@ -347,8 +347,13 @@ access of about 6 SDRAM cycles. So:
   artefact of its delay handling, not in Icarus. 54 MHz at ratio 1 with caches fails before and after (its
   capture can't be at 2.5 cycles, as above).
 - Built: 81.49 MHz (16 seeds, 75.3-81.5; 85.2 for the last build before): the critical path is the
-  instruction cache's tag to the CPU's operand address, as before, not the new logic. The cause of the drop
-  is still to be found.
+  instruction cache's tag to the CPU's operand address, as before, not the new logic.
+- The drop, by builds with one change each (16 seeds; median, best, seeds meeting 81): before 80.0, 85.2, 5;
+  the 8 word buffer alone 83.0, 88.2, 10; open page and back-to-back writes alone 82.7, 87.3, 15; both 79.2,
+  81.5, 3 (the same again in a clean copy: the builds are deterministic). Neither change costs Fmax by
+  itself: the cache-to-CPU path sits near 81 MHz, and the placement of the combination fell badly. So the
+  buffer is back to 4 words: 87.27 MHz; on the board 7 programs pass, ClockSP5 164.0 (170.1 with 8). The
+  lasting fix is the CPU taking a miss a cycle later (above).
 - On the board: sysboard 77 pass with both compilers (13 skipped; basic needs a longer limit, now its
   default). ClockSP5 average 141.6 -> 170.1 MHz (procedure call 73.8 -> 110.7); RSelpBM 9.55 -> 7.63 s;
   RStextBM 0.33 -> 0.27 s.

@@ -19,7 +19,7 @@
 // Nothing here is reset by a system reset (a break), only by rst_n: what has been started finishes,
 // and what is in the write buffer is still written.
 module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, INIT_US = 200,
-                     LINE = 8, WB_DEPTH = 8, ROM_AW = 12) (
+                     LINE = 8, WB_DEPTH = 4, ROM_AW = 12) (
   input clk, input rst_n,
   input i_req, input [19:0] i_addr, output i_valid, output i_done,
   input d_req, input [19:0] d_addr, output d_valid, output d_done,
