@@ -19,7 +19,7 @@ CLOSE#0
 PRINT OPENIN "fe"
 *DELETE fe
 *FX 0
-*CAT
+*CAT nosuchdir
 OSCLI "DELETE nosuch"
 NEW
 10 PRINT "x"

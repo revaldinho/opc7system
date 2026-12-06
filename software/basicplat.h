@@ -2,13 +2,24 @@
 // cintsys version of it lets the interpreter be built and tested natively.
 MANIFEST { plat_reserve = 8192 }              // words of heap left free beside BASIC's memory
 
-LET plat_init() BE initstreams()
+LET plat_init() BE { initstreams(); setpen(1, 0) }
 AND plat_memsize() = maxvec() - plat_reserve  // the words BASIC can have, after its other vectors
 AND plat_time() = sys(Sys_cputime) / 10       // centiseconds
 AND plat_escape() = sys(Sys_ext, KM_TEST_ESCAPE, 0) = 1
 AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is waiting
 AND plat_cls() BE scrclear()
 AND plat_tab(x, y) BE scrgoto(x, y)
+// graphics (05/12/2026): pixels, the ROM's calls (devices.b; ../doc/jumpblock.md)
+AND plat_getmode() = scrgetmode()
+AND plat_modeinfo(n, v) = scrmodeinfo(n, v)    // v!0, v!1: width, height
+AND plat_setmode(n) BE scrsetmode(n)
+AND plat_pen(c, a) BE setpen(c, a)
+AND plat_plot(x, y, m) BE plot(x, y, m)
+AND plat_line(x0, y0, x1, y1, m) BE drawline(x0, y0, x1, y1, m)
+AND plat_rect(x, y, w, h, m) BE fillrect(x, y, w, h, m)
+AND plat_tri(v, m) BE filltri(v, m)
+AND plat_point(x, y) = point(x, y)
+AND plat_colours(fg, bg) BE scrcolours(fg, bg, bg)
 
 // files (05/12/2026): a name with a : is a stream's as it is (UART:, SD:path...); any other is a file on the
 // card, from the CLI's current directory (the root if BASIC wasn't run by the CLI), or from the root if it

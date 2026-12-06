@@ -7,6 +7,17 @@ AND plat_escape() = FALSE
 AND plat_readkey() = -1
 AND plat_cls() BE RETURN
 AND plat_tab(x, y) BE RETURN
+// graphics: each call written out (the tests check what BASIC asks for); no pixels, so POINT gives 0
+AND plat_getmode() = 0
+AND plat_modeinfo(n, v) = VALOF { UNLESS n = 0 RESULTIS FALSE; v!0, v!1, v!2 := 512, 256, 1; RESULTIS TRUE }
+AND plat_setmode(n) BE writef("{mode %n}*n", n)
+AND plat_pen(c, a) BE writef("{pen %n,%n}*n", c, a)
+AND plat_plot(x, y, m) BE writef("{plot %n,%n %n}*n", x, y, m)
+AND plat_line(x0, y0, x1, y1, m) BE writef("{line %n,%n %n,%n %n}*n", x0, y0, x1, y1, m)
+AND plat_rect(x, y, w, h, m) BE writef("{rect %n,%n %nx%n %n}*n", x, y, w, h, m)
+AND plat_tri(v, m) BE writef("{tri %n,%n %n,%n %n,%n %n}*n", v!0, v!1, v!2, v!3, v!4, v!5, m)
+AND plat_point(x, y) = VALOF { writef("{point %n,%n}*n", x, y); RESULTIS 0 }
+AND plat_colours(fg, bg) BE writef("{colours %n,%n}*n", fg, bg)
 AND plat_open(name, write) = write -> findoutput(name), findinput(name)
 AND plat_ext(scb) = -1                        // not known: BASIC reads the file to find it
 AND plat_delete(name) = deletefile(name)

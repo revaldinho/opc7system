@@ -80,6 +80,12 @@ STATIC {
   conin = 0; conout = 0                                    // the console's streams
   loadscb = 0; savescb = 0                                 // LOAD's, SAVE's file (closed by an error)
   startarg = 0                                             // BASIC name: the program to CHAIN first
+  gw = 512; gh = 256                                       // graphics (phase 5): the mode's pixels
+  gox = 0; goy = 0                                         // the origin (VDU 29), in BBC units
+  gx = 0; gy = 0; gpx = 0; gpy = 0                         // the last point and the one before it
+  fgcol = 1; fgact = 0; bgcol = 0; bgact = 0               // GCOL's colours and actions
+  vduq = 0; vducode = 0; vduneed = 0; vdui = 0             // VDU: the code and its parameters so far
+  pal0 = 0; pal1 = 7                                       // VDU 19: the two colours (the system's 0-7)
 }
 
 // ---------------------------------------------------------------- the keyword table
@@ -808,6 +814,13 @@ AND factor() = VALOF
     CASE tk_eof:  { LET r = chanarg(); LET v = cheof(r); etype := t_int; RESULTIS v }
     CASE tk_ext:  { LET r = chanarg(); LET v = chext(r); etype := t_int; RESULTIS v }
     CASE tk_ptr:  { LET r = chanarg(); etype := t_int; RESULTIS r!ch_ptr }
+    CASE tk_point:
+    { LET x, y = intexpr(), 0
+      comma(); y := intexpr()
+      expect(')', 27, "Missing )")
+      etype := t_int
+      RESULTIS gpoint(x, y)
+    }
     CASE tk_count: CASE tk_pos: etype := t_int; RESULTIS count
     CASE tk_vpos: etype := t_int; RESULTIS 0
     CASE tk_erl: etype := t_int; RESULTIS errline
@@ -1634,6 +1647,19 @@ AND execute() = VALOF
         CASE tk_stop: error(0, "STOP")
         CASE tk_quit: longjump(errlev, quitlab)
         CASE tk_cls: plat_cls(); count := 0; ENDCASE
+        CASE tk_mode: domode(intexpr()); ENDCASE
+        CASE tk_clg: doclg(); ENDCASE
+        CASE tk_gcol: dogcol(); ENDCASE
+        CASE tk_colour: intexpr(); ENDCASE                // text colours: one pair here (VDU 19)
+        CASE tk_move: { LET x = intexpr(); comma(); gplot(4, x, intexpr()); ENDCASE }
+        CASE tk_draw: { LET x = intexpr(); comma(); gplot(5, x, intexpr()); ENDCASE }
+        CASE tk_plot:
+        { LET k, x = intexpr(), 0
+          comma(); x := intexpr(); comma()
+          gplot(k, x, intexpr())
+          ENDCASE
+        }
+        CASE tk_vdu: dovdu(); ENDCASE
         CASE tk_clear: clearvars(); ENDCASE
         CASE tk_report: outs(errmsg); ENDCASE
         CASE tk_input: doinput(); ENDCASE
@@ -1654,6 +1680,139 @@ AND execute() = VALOF
       ELSE UNLESS c = 13 | c = tk_else DO error(16, "Syntax error")
     }
   } REPEAT
+}
+
+// ---------------------------------------------------------------- graphics (phase 5, 05/12/2026)
+// BBC BASIC's: coordinates 0-1279 across and 0-1023 up the screen, whatever the mode, scaled to its
+// pixels; the origin (VDU 29) added to absolute ones. The drawing is the ROM's (basicplat.h's plat_
+// calls, devices.b's functions): the pen (GRA SET PEN) is GCOL's foreground colour and action, and
+// PLOT's k & 3 chooses the pen (1), invert (2), or the background colour and action (3).
+AND gfxinit() BE
+{ LET v = VEC 2
+  IF plat_modeinfo(plat_getmode(), v) DO gw, gh := v!0, v!1
+  gox, goy, gx, gy, gpx, gpy := 0, 0, 0, 0, 0, 0
+  fgcol, fgact, bgcol, bgact := 1, 0, 0, 0             // (the pen: reset by plat_init and MODE)
+}
+
+AND fdiv(a, b) = a >= 0 -> a / b, -((b - 1 - a) / b)    // rounded down (b > 0)
+AND pxx(x) = fdiv(x * gw, 1280)                        // a BBC x (the origin added) as a pixel's
+AND pxy(y) = gh - 1 - fdiv(y * gh, 1024)
+
+AND domode(n) BE
+{ LET v = VEC 2
+  UNLESS plat_modeinfo(n, v) DO error(25, "Bad MODE")
+  plat_setmode(n)
+  count := 0
+  gfxinit()
+  gw, gh := v!0, v!1
+}
+
+AND doclg() BE                                          // the screen in the background colour
+{ plat_pen(bgcol, 0)
+  plat_rect(0, 0, gw, gh, 4)
+  plat_pen(fgcol, fgact)
+}
+
+AND dogcol() BE                                         // GCOL action, colour (or GCOL colour)
+{ LET a, c = intexpr(), 0
+  TEST nextc() = ',' THEN { ptr := ptr + 1; c := intexpr() } ELSE c, a := a, 0
+  setgcol(a, c)
+}
+AND setgcol(a, c) BE
+  TEST (c & 128) ~= 0 THEN bgcol, bgact := c & 127, a
+  ELSE { fgcol, fgact := c, a; plat_pen(c, a) }
+
+// PLOT k, x, y: k & 4 absolute (else from the last point), k & 3 as above (0 a move), k >> 3 the
+// shape: 0-3 a line from the last point (dotted ones solid; 8-15, BBC BASIC's "without its last
+// point", draw it too), 8 a point, 10 a triangle (with the last two points), 12 a rectangle (from the
+// last point's corner). Other shapes only move.
+AND gplot(k, x, y) BE
+{ LET m, ax, ay = k & 3, gox + x, goy + y
+  IF (k & 4) = 0 DO ax, ay := gx + x, gy + y
+  UNLESS m = 0 DO
+  { LET pm = m = 2 -> 2, 4
+    IF m = 3 DO plat_pen(bgcol, bgact)
+    SWITCHON k >> 3 INTO
+    { CASE 0: CASE 1: CASE 2: CASE 3:
+        plat_line(pxx(gx), pxy(gy), pxx(ax), pxy(ay), pm); ENDCASE
+      CASE 8:
+        plat_plot(pxx(ax), pxy(ay), pm); ENDCASE
+      CASE 10:
+      { LET v = VEC 5
+        v!0, v!1, v!2, v!3 := pxx(gpx), pxy(gpy), pxx(gx), pxy(gy)
+        v!4, v!5 := pxx(ax), pxy(ay)
+        plat_tri(v, pm)
+        ENDCASE
+      }
+      CASE 12:
+      { LET x0, y0, x1, y1 = pxx(gx), pxy(gy), pxx(ax), pxy(ay)
+        IF x0 > x1 DO { LET t = x0; x0 := x1; x1 := t }
+        IF y0 > y1 DO { LET t = y0; y0 := y1; y1 := t }
+        plat_rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1, pm)
+        ENDCASE
+      }
+      DEFAULT: ENDCASE
+    }
+    IF m = 3 DO plat_pen(fgcol, fgact)
+  }
+  gpx, gpy, gx, gy := gx, gy, ax, ay
+}
+
+AND gpoint(x, y) = VALOF                                // POINT: the pixel's colour, -1 off the screen
+{ LET px, py = pxx(gox + x), pxy(goy + y)
+  IF px < 0 | px >= gw | py < 0 | py >= gh RESULTIS -1
+  RESULTIS plat_point(px, py)
+}
+
+// VDU: each item a byte (followed by ;, two: its low byte, then its high), to the VDU codes here: the
+// characters are printed; 12 CLS, 16 CLG, 17 COLOUR, 18 GCOL, 19 the palette, 22 MODE, 25 PLOT, 26 the
+// origin reset, 29 the origin, 30 home, 31 TAB; the rest are taken with their parameters and ignored.
+AND dovdu() BE
+{ LET c = nextc()
+  UNTIL c = ':' | c = 13 | c = tk_else DO
+  { LET n = intexpr()
+    c := nextc()
+    vdu(n & 255)
+    TEST c = ';' THEN { vdu((n >> 8) & 255); ptr := ptr + 1; c := nextc() }
+    ELSE IF c = ',' DO { ptr := ptr + 1; c := nextc() }
+  }
+}
+
+AND vdulen(c) = c = 1 | c = 17 | c = 22 -> 1, c = 18 | c = 31 -> 2, c = 28 | c = 29 -> 4,
+                c = 19 | c = 25 -> 5, c = 24 -> 8, c = 23 -> 9, 0
+
+AND vdu(b) BE
+{ IF vduneed > 0 DO
+  { vduq!vdui := b
+    vdui := vdui + 1
+    IF vdui = vduneed DO { vduneed := 0; vducmd() }
+    RETURN
+  }
+  vducode, vdui, vduneed := b, 0, vdulen(b)
+  IF vduneed = 0 DO vducmd()
+}
+
+AND w16(i) = VALOF { LET v = vduq!i | vduq!(i + 1) << 8; RESULTIS v >= 32768 -> v - 65536, v }
+
+AND vducmd() BE SWITCHON vducode INTO
+{ CASE 12: plat_cls(); count := 0; ENDCASE
+  CASE 16: doclg(); ENDCASE
+  CASE 18: setgcol(vduq!0, vduq!1); ENDCASE
+  CASE 19:                                              // logical colour, BBC physical colour (1 red, 2 green, 4 blue)
+  { LET p = vduq!1 & 7
+    p := (p & 1) << 2 | p & 2 | (p & 4) >> 2
+    TEST (vduq!0 & 1) = 0 THEN pal0 := p ELSE pal1 := p
+    plat_colours(pal1, pal0)
+    ENDCASE
+  }
+  CASE 22: domode(vduq!0); ENDCASE
+  CASE 25: gplot(vduq!0, w16(1), w16(3)); ENDCASE
+  CASE 26: gox, goy := 0, 0; ENDCASE
+  CASE 29: gox, goy := w16(0), w16(2); ENDCASE
+  CASE 30: plat_tab(0, 0); count := 0; ENDCASE
+  CASE 31: plat_tab(vduq!0, vduq!1); count := vduq!0; ENDCASE
+  CASE 8: CASE 9: CASE 10: CASE 11: CASE 13: out(vducode); ENDCASE
+  DEFAULT: IF vducode >= 32 DO out(vducode); ENDCASE
 }
 
 // ---------------------------------------------------------------- files (phase 4, 05/12/2026)
@@ -1933,6 +2092,8 @@ LET start() = VALOF
   tmpvec := getvec(tmpwords + 64)
   localstk, pbuf, evbuf := getvec(maxlocal * localsize), getvec(maxname + 1), getvec(linewords)
   emptystr := getvec(1)
+  vduq := getvec(9)
+  gfxinit()
   emptystr!0 := 0
   kwinit()
   ctinit()

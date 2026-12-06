@@ -23,7 +23,7 @@ Decided (05/12/2026):
 | 2 | Arrays (`DIM`), `DATA`, `READ`, `RESTORE`; the string functions | done 05/12/2026 |
 | 3 | `DEF PROC`, `DEF FN`, parameters, `LOCAL`, recursion; `EVAL` | done 05/12/2026 |
 | 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `OSCLI` | done 05/12/2026 (not `OPENUP`) |
-| 5 | Graphics and sound-free extras: `CLS`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `VDU`; `TIME`, `RND` | `CLS`, `TIME`, `RND` done |
+| 5 | Graphics and sound-free extras: `CLS`, `MODE`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `CLG`, `VDU`; `TIME`, `RND` | done 05/12/2026 |
 | 6 | Real numbers: two words, about BBC BASIC's 40-bit precision; `SIN`, `COS`, `SQR`, `LOG`... | |
 
 Left out for now: the inline assembler, and the `?` and `!` memory operators (memory is addressed by
@@ -82,9 +82,29 @@ directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xF
   command" (the CLI does the rest). `OSCLI` does the same with a string.
 - Files are closed by `CLOSE#0` and when BASIC ends (`QUIT`, or the end of its input).
 
+**Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
+scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a wide ellipse). The
+drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
+MODE, MODE INFO), so BCPL programs have the same.
+- `MODE n`: a mode the build has (SCR MODE INFO; only 0 on the Tang Nano), else "Bad MODE". It
+  clears the screen, and resets the colours, the pen and the origin.
+- `GCOL a,c` (or `GCOL c`): c < 128 the foreground, else the background (c - 128); a BBC BASIC's
+  action (0 store, 1 OR, 2 AND, 3 EOR, 4 invert). With one bit a pixel, a colour's bit 0 is the pixel.
+- `PLOT k,x,y`: k & 4 absolute (else from the last point), k & 3 nothing (a move), the foreground,
+  invert, the background. The shapes: k 0-31 lines (dotted ones solid; 8-15, "without the last point",
+  draw it), 64-71 a point, 80-87 a triangle with the last two points, 96-103 a rectangle from the
+  last point. Other shapes only move. `MOVE` is `PLOT 4`, `DRAW` `PLOT 5`.
+- `POINT(x,y)`: the pixel's colour, -1 off the screen. `CLG`: the screen in the background colour.
+- `VDU`: each item a byte (`;` after it: two, low first), to the codes here: characters are printed;
+  12 `CLS`, 16 `CLG`, 18 `GCOL`, 19 the palette (logical 0 or 1, BBC physical colour 0-7, as the
+  display's two colours), 22 `MODE`, 25 `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
+  taken with their parameters and ignored. `COLOUR` is accepted and ignored: text has one pair of
+  colours (`VDU 19`).
+- `software/basicdemos/shapes.bas` draws some of it.
+
 **The platform.** `software/basicplat.h` has the few things that differ between the OPC7 system and
 the native test build (`software/basictests/cint/basicplat.h`): memory size, time, Escape, the next
-key, `CLS` and `TAB(x,y)`, and opening, measuring, deleting and listing files. Escape is tested every 256 lines and jumps back.
+key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and `POINT` gives 0), and opening, measuring, deleting and listing files. Escape is tested every 256 lines and jumps back.
 
 ## Differences from BBC BASIC so far
 
@@ -137,7 +157,7 @@ simulation (CG, 54 MHz) the loop, `FNfib(15)` and the sieve take 18, 11 and 16 c
 
 `software/basictests/`: each `prog.bas` is a program, each `session.txt` lines typed at the prompt.
 `caches.bas` and `rerun.txt` check the caches; `files.bas` and `saveload.txt` the files (written in
-`build/` natively, on the card image in simulation), `ours-files.txt` their errors and star commands. `check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
+`build/` natively, on the card image in simulation), `ours-files.txt` their errors and star commands, `ours-graphics.txt` the graphics (the calls BASIC makes, natively; on the system, `POINT`'s answers). `check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
 (`ours-*.txt` use what Brandy lacks, and aren't compared). `check.sh stdin` writes
 `software/basic.stdin`, all of the tests typed in turn, which `system/sysrun.sh basic` runs on the
 simulated system and compares with `software/basic.expected` (CG=1 too).
