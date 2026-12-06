@@ -26,6 +26,16 @@ Decided (05/12/2026):
 | 5 | Graphics and sound-free extras: `CLS`, `MODE`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `CLG`, `VDU`; `TIME`, `RND` | done 05/12/2026 |
 | 6 | Real numbers: two words, BBC BASIC's 32-bit mantissa; `SIN`, `COS`, `SQR`, `LOG`... | done 06/12/2026 |
 
+Added 06/12/2026: `WIDTH n` (a new line after n printed characters, as on the BBC Micro; Brandy
+ignores it; `WIDTH 0` none; not the echo of a typed line), `ADVAL` (0: no analogue inputs or buffers),
+`SOUND` and `ENVELOPE` (no sound: the arguments are checked, then ignored), and `CALL` and `USR`:
+machine code at a byte address that is a word's, called as a jump block call
+(`jumpblock.md`) whichever compiler built BASIC: `A%`, `X%`, `Y%` in r1-r3, the result (`USR`) r1, return
+by `mov pc, r13`, keeping r8-r12 and r14. The instruction cache is flushed first, so code just stored
+with `!` runs. `CALL`'s parameter list isn't supported. An `ON ERROR` handler now ends when BASIC
+returns to the prompt (as Brandy). Tests: `sound.bas`, `onerror.txt` (against Brandy); `ours-width.txt`,
+`ours-call.txt` (the system only: natively `CALL` just prints its address).
+
 Left out for now: the inline assembler. The `?` and `!` memory operators (06/12/2026) use byte
 addresses, as `PAGE`, `TOP` and `DIM X% n` do; `!` is 4 bytes, low first, at any address. Possible later: BASIC V's `WHILE`, `CASE` and multi-line `IF`.
 

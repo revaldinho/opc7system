@@ -19,6 +19,10 @@ AND plat_line(x0, y0, x1, y1, m) BE drawline(x0, y0, x1, y1, m)
 AND plat_rect(x, y, w, h, m) BE fillrect(x, y, w, h, m)
 AND plat_tri(v, m) BE filltri(v, m)
 AND plat_point(x, y) = point(x, y)
+// CALL and USR: machine code at word address a, called as a jump block call (../doc/jumpblock.md): r1-r3
+// x, y, z, the result r1, return by mov pc, r13, r8-r12 and r14 kept. The instruction cache is flushed
+// first, as the code may just have been stored (the data cache writes through)
+AND plat_call(a, x, y, z) = VALOF { sys(Sys_ext, KL_FLUSH_CACHES, 1); RESULTIS callrom(a, x, y, z, 0, 0) }
 AND plat_colours(fg, bg) BE scrcolours(fg, bg, bg)
 
 // files (05/12/2026): a name with a : is a stream's as it is (UART:, SD:path...); any other is a file on the

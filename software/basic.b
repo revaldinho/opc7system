@@ -60,7 +60,7 @@ MANIFEST {
 
 STATIC {
   page = 0; top = 0; himem = 0; lomem = 0; vartop = 0     // page, top: bytes; himem, lomem, vartop: words
-  ptr = 0; curline = 0; count = 0                          // curline 0: the immediate line
+  ptr = 0; curline = 0; count = 0; prwidth = 0               // curline 0: the immediate line; width: WIDTH (0 none)
   errnum = 0; errline = 0; errmsg = 0; errbuf = 0
   errlev = 0; errlab = 0; endlab = 0; quitlab = 0
   onerrptr = 0; onerrline = 0
@@ -160,11 +160,18 @@ AND ctinit() BE
 AND hexval(c) = '0' <= c <= '9' -> c - '0', 'A' <= c <= 'F' -> c - 'A' + 10, -1
 
 AND out(c) BE
-{ wrch(c)
+{ IF prwidth > 0 & c ~= '*n' & count >= prwidth DO { wrch('*n'); count := 0 }   // WIDTH, as on the BBC Micro
+  wrch(c)
   TEST c = '*n' THEN count := 0 ELSE count := count + 1
 }
 
 AND outs(s) BE FOR i = 1 TO s%0 DO out(s%i)
+
+// CALL and USR: machine code at byte address a (a word's: OPC7 code is words), given A%, X% and Y%
+AND mcall(a) = VALOF
+{ IF (a & 3) ~= 0 | a < 0 DO error(0, "Bad address")
+  RESULTIS plat_call(a / 4, statics!('A' - '@'), statics!('X' - '@'), statics!('Y' - '@'))
+}
 
 AND newl() BE out('*n')
 
@@ -1322,6 +1329,8 @@ AND factor() = VALOF
     }
     CASE tk_count: CASE tk_pos: etype := t_int; RESULTIS count
     CASE tk_vpos: etype := t_int; RESULTIS 0
+    CASE tk_adval: intval(factor()); etype := t_int; RESULTIS 0   // no analogue inputs or buffers to report
+    CASE tk_usr: { LET a = intval(factor()); LET r = mcall(a); etype := t_int; RESULTIS r }
     CASE tk_erl: etype := t_int; RESULTIS errline
     CASE tk_err: etype := t_int; RESULTIS errnum
     CASE tk_page: etype := t_int; RESULTIS page
@@ -2224,6 +2233,19 @@ AND execute() = VALOF
           ENDCASE
         }
         CASE tk_clg: doclg(); ENDCASE
+        CASE tk_width: prwidth := intexpr(); ENDCASE
+        CASE tk_call:
+        { LET a = intexpr()
+          IF nextc() = ',' DO error(0, "CALL parameters not supported")
+          mcall(a)
+          ENDCASE
+        }
+        CASE tk_sound: CASE tk_envelope:                  // no sound: the arguments are checked, nothing else
+        { intexpr()
+          UNLESS nextc() = ',' BREAK
+          ptr := ptr + 1
+        } REPEAT
+        ENDCASE
         CASE tk_gcol: dogcol(); ENDCASE
         CASE tk_colour: intexpr(); ENDCASE                // text colours: one pair here (VDU 19)
         CASE tk_move: { LET x = intexpr(); comma(); gplot(4, x, intexpr()); ENDCASE }
@@ -2644,7 +2666,7 @@ AND readline() = VALOF
     IF ch = '*n' | ch = '*c' BREAK
     TEST (ch = 8 | ch = 127) THEN
     { IF n > 0 DO { n := n - 1; wrch(8); wrch(' '); wrch(8); count := count - 1 } }
-    ELSE IF ch >= 32 & n < 238 DO { n := n + 1; lbuf%n := ch; out(ch) }
+    ELSE IF ch >= 32 & n < 238 DO { n := n + 1; lbuf%n := ch; wrch(ch); count := count + 1 }   // (not out: WIDTH doesn't wrap the echo)
   } REPEAT
   lbuf%0 := n
   newl()
@@ -2722,6 +2744,7 @@ lab_err:
 
 lab_end:
   tmpbase, calldepth, lsp := tmpvec, 0, 0
+  onerrptr := 0                                        // back at the prompt: the default handler (as Brandy)
   IF startarg DO                                       // BASIC name: CHAIN name
   { LET s = startarg
     startarg := 0
