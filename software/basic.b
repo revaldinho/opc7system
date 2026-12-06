@@ -28,6 +28,7 @@ MANIFEST {
   vcsize = 256                                      // varref's cache (a power of 2)
   icsize = 64                                       // doif's (where a false IF goes on)
   lcsize = 64                                       // dogoto's (a line number's line)
+  ncsize = 64                                       // number literals' (factor)
   c_letter = 1; c_digit = 2; c_at = 4; c_alnum = 3; c_namestart = 5   // ctab's classes
   maxch = 8                                         // open files (channels 1 to maxch)
   ch_scb = 0; ch_write = 1; ch_ptr = 2; ch_ext = 3; ch_peek = 4; ch_eofrd = 5; ch_name = 6
@@ -78,6 +79,7 @@ STATIC {
   vcache = 0                                               // varref's cache
   icache = 0                                               // doif's
   lcache = 0                                               // dogoto's
+  ncache = 0                                               // factor's, for number literals
   optab = 0                                                // each operator's precedence (exprp)
   chans = 0                                                // the channels (maxch of chsize words)
   conin = 0; conout = 0                                    // the console's streams
@@ -429,6 +431,7 @@ AND clearvars() BE
   FOR i = 0 TO vcsize - 1 DO vcache!(i * 4) := 0
   FOR i = 0 TO icsize - 1 DO icache!(i * 2) := 0
   FOR i = 0 TO lcsize - 1 DO lcache!(i * 2) := -1
+  FOR i = 0 TO ncsize - 1 DO ncache!(i * 5) := 0
   lomem := (top + 3) / 4 + 1
   vartop := lomem
   forsp, repsp, subsp := 0, 0, 0
@@ -747,7 +750,12 @@ AND dig10(d) BE                                        // dh:dl := dh:dl * 10 + 
   dh := dh * 10 + (q >> 16)
 }
 AND parsenum(s, i, lim) = VALOF
-{ LET nd, k, real = 0, 0, FALSE
+{ LET nd, k, real, j, n = 0, 0, FALSE, i, 0
+  WHILE j < lim & '0' <= s%j <= '9' & j - i < 9 DO n, j := n * 10 + s%j - '0', j + 1   // a plain integer:
+  UNLESS j < lim & ('0' <= s%j <= '9' | s%j = '.' | s%j = 'E') DO             // quickly
+  { pend, etype := j, t_int
+    RESULTIS n
+  }
   dh, dl := 0, 0
   WHILE i < lim & isdigit(s%i) DO
   { TEST nd < 18 THEN { dig10(s%i - '0'); IF dh | dl DO nd := nd + 1 } ELSE k := k + 1
@@ -1137,7 +1145,21 @@ AND factor() = VALOF
 { LET c = 0%ptr
   IF c = ' ' DO c := nextc()
   IF (ctab!c & c_namestart) ~= 0 DO                    // a variable (program text is all below 256)
-  { LET a = varref(FALSE)
+  { LET p = ptr
+    LET a = 0
+    IF page <= p < top DO                              // varref's cache, here for a simple variable
+    { LET h = vcache + (p & (vcsize - 1)) * 4
+      IF h!0 = p DO
+      { LET k = h!2
+        IF k = k_int DO { ptr, etype := h!1, t_int; RESULTIS !(h!3) }
+        IF k = k_num DO
+        { a := h!3
+          ptr, etype := h!1, a!0
+          RESULTIS etype = t_real -> a + 1, a!1
+        }
+      }
+    }
+    a := varref(FALSE)
     UNLESS a DO error(26, "No such variable")
     IF vkind = k_int DO { etype := t_int; RESULTIS !a }
     RESULTIS varvalue(a, vkind)
@@ -1149,9 +1171,22 @@ AND factor() = VALOF
 
     CASE '0': CASE '1': CASE '2': CASE '3': CASE '4':
     CASE '5': CASE '6': CASE '7': CASE '8': CASE '9':
-    CASE '.':
-    { LET v = parsenum(0, ptr - 1, maxint)
+    CASE '.':                                          // a number in the program is read once: ncache
+    { LET p = ptr - 1                                  // keeps, by its place, the place after it, its
+      LET h, v = 0, 0                                  // type and its value (a real's two words)
+      IF page <= p < top DO
+      { h := ncache + (p & (ncsize - 1)) * 5
+        IF h!0 = p DO
+        { ptr, etype := h!1, h!2
+          RESULTIS etype = t_int -> h!3, h + 3
+        }
+      }
+      v := parsenum(0, p, maxint)
       ptr := pend
+      IF h DO
+      { h!0, h!1, h!2 := p, ptr, etype
+        TEST etype = t_int THEN h!3 := v ELSE h!3, h!4 := v!0, v!1
+      }
       RESULTIS v
     }
 
@@ -2616,6 +2651,7 @@ LET start() = VALOF
   kwinit()
   ctinit()
   vcache, icache, lcache := getvec(vcsize * 4), getvec(icsize * 2), getvec(lcsize * 2)
+  ncache := getvec(ncsize * 5)
   FOR i = 0 TO 26 DO statics!i := 0
   statics!0 := #x90A                                   // @%
   words := plat_memsize()
