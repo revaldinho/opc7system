@@ -1,0 +1,59 @@
+10 REM WHILE, CASE and multi-line IF (BASIC V)
+20 I%=0:WHILE I%<3:PRINT "w";I%:I%+=1:ENDWHILE
+30 WHILE FALSE:PRINT "never":ENDWHILE:PRINT "after"
+40 I%=0
+50 WHILE I%<3
+60   J%=0
+70   WHILE J%<2:PRINT I%;J%;" ";:J%+=1:ENDWHILE
+80   PRINT
+90   I%+=1
+100 ENDWHILE
+110 FOR K%=1 TO 6
+120   CASE K% OF
+130     WHEN 1:PRINT "one"
+140     WHEN 2,3
+150       PRINT "two or three"
+160       IF K%=3 THEN PRINT "  three"
+170     WHEN 4:PRINT "four":PRINT "  still four"
+180     OTHERWISE PRINT "other ";K%
+190   ENDCASE
+200 NEXT
+210 A$="b"
+220 CASE A$ OF
+230   WHEN "a":PRINT "A"
+240   WHEN "b","c":PRINT "B or C"
+250 ENDCASE
+260 CASE 9 OF
+270   WHEN 1:PRINT "no"
+280 ENDCASE
+290 PRINT "no match ok"
+300 FOR K%=0 TO 2
+310   IF K%=1 THEN
+320     PRINT "is one"
+330     IF K%>0 THEN
+340       PRINT "  nested true"
+350     ELSE
+360       PRINT "  nested false"
+370     ENDIF
+380   ELSE
+390     PRINT "not one ";K%
+400   ENDIF
+410 NEXT
+420 IF TRUE THEN
+430   PRINT "no else"
+440 ENDIF
+450 IF FALSE THEN
+460   PRINT "skipped"
+470 ENDIF
+480 PROCp(2)
+490 PRINT FNf(5)
+500 END
+510 DEFPROCp(n)
+520 WHILE n>0:PRINT "p";n:n-=1:ENDWHILE
+530 ENDPROC
+540 DEFFNf(x)
+550 CASE TRUE OF
+560   WHEN x<3:=1
+570   WHEN x<10:=2
+580 ENDCASE
+590 =3

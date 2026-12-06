@@ -24,6 +24,7 @@ NEW
 215 NEXT
 220 PRINT ~start, ~sub2, ~P%, ~O%-code% DIV 4
 RUN
+P%=code% DIV 4
 [OPT 2: ljsr r13, nowhere ]
 [OPT 0: foo r1 ]
 [OPT 2: mov r1, r2, 40000 ]

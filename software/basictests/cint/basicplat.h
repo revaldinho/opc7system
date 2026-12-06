@@ -1,48 +1,7 @@
 // The native build only: BASIC's code is over 32K bytes, beyond Cintcode's reach (+-32K) for calls between
-// a section's functions, so the early ones, called from all over, are globals here (not in the OPC7 builds)
-GLOBAL {
-  kw: ug + 0
-  kwinit: ug + 1
-  isletter: ug + 2
-  isdigit: ug + 3
-  isalnum: ug + 4
-  ctinit: ug + 5
-  hexval: ug + 6
-  out: ug + 7
-  outs: ug + 8
-  mcall: ug + 9
-  newl: ug + 10
-  numstr: ug + 11
-  width: ug + 12
-  error: ug + 13
-  escchk: ug + 14
-  newtmp: ug + 15
-  tmpstr: ug + 16
-  lineno: ug + 17
-  linelen: ug + 18
-  atend: ug + 19
-  findline: ug + 20
-  moveup: ug + 21
-  movedown: ug + 22
-  insertline: ug + 23
-  donew: ug + 24
-  doold: ug + 25
-  putlineno: ug + 26
-  getlineno: ug + 27
-  matchkw: ug + 28
-  tokenise: ug + 29
-  outnum5: ug + 30
-  listline: ug + 31
-  skipsp: ug + 32
-  nextc: ug + 33
-  endofstmt: ug + 34
-  expect: ug + 35
-  toeol: ug + 36
-  readnum: ug + 37
-  clearvars: ug + 38
-  varalloc: ug + 39
-  isnamestart: ug + 40
-}
+// a section's functions, so all of them are globals here (basicglobals.h, made by check.sh from basic.b's
+// definitions; the OPC7 builds don't see it)
+GET "basicglobals"
 // basicplat.h for cintsys: input from basic.in, so BASIC can be tested natively
 MANIFEST { plat_reserve = 0 }
 LET plat_init() BE { LET s = findinput("basic.in"); IF s DO selectinput(s) }

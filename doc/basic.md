@@ -53,9 +53,21 @@ a missing register is an error, not a warning. Code in SDRAM is above 0x7FFF: ju
 listing at &3000, the errors).
 
 The native build (Cintcode, for the tests) can't reach more than 32K bytes for calls within a section,
-which BASIC's code now exceeds: `cint/basicplat.h` makes its early functions globals (the OPC7 builds are
-unchanged) and `start()` sits mid-file. The `?` and `!` memory operators (06/12/2026) use byte
-addresses, as `PAGE`, `TOP` and `DIM X% n` do; `!` is 4 bytes, low first, at any address. Possible later: BASIC V's `WHILE`, `CASE` and multi-line `IF`.
+which BASIC's code now exceeds: `check.sh` makes all its functions globals in `basicglobals.h` (the OPC7
+builds are unchanged) and `start()` sits mid-file. The `?` and `!` memory operators (06/12/2026) use byte
+addresses, as `PAGE`, `TOP` and `DIM X% n` do; `!` is 4 bytes, low first, at any address.
+
+**BASIC V's structures** (06/12/2026), as in Brandy and RISC OS: `WHILE cond ... ENDWHILE` (tested at the top;
+a false start skips to the matching `ENDWHILE`, nesting counted); `CASE v OF` ending its line, then lines
+starting `WHEN a, b...` (the first match runs, from its `:` or the next line, up to the next `WHEN`), an
+optional `OTHERWISE`, and `ENDCASE` (numbers or strings; a mixed pair is "Type mismatch"); a multi-line
+`IF cond THEN` ending its line, an optional line starting `ELSE`, and a line starting `ENDIF`. Single-line
+`IF ... THEN ... ELSE` is unchanged. The new keywords are two bytes in a program, `&CF` (`tk_bv`) and 1-8 (BASIC II
+has no free single bytes left for them); a program using them won't load on a BBC. Where a skipped block
+ends is cached by its start, as `IF`'s `ELSE` is. Errors as Brandy's: 46 Not in a 'WHILE' loop, 47 Cannot
+find 'ENDCASE', 48 'OF' missing, 49 Cannot find 'ENDWHILE' matching this 'WHILE' / Cannot find matching
+'ENDIF' for this 'IF' or 'ELSE'. Tests: `basicv.bas`, `basicv2.bas` (against Brandy), `ours-basicv.txt`.
+The native build now makes every function a global (`check.sh` writes `basicglobals.h` from `basic.b`).
 
 ## How it works
 

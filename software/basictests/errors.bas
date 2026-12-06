@@ -1,4 +1,5 @@
 10 REM errors
+15 N%=0
 20 ON ERROR PRINT "Error ";ERR;" at ";ERL:GOTO 100
 30 PRINT 1/0
 100 N%=N%+1:IF N%=1 THEN PRINT Q

@@ -16,7 +16,7 @@ MANIFEST {
   t_int = 1; t_real = 2; t_str = 3                  // a value's type (etype)
   k_int = 1; k_num = 2; k_str = 3                   // a variable's kind: A%, A, A$
   f_cond = 1; f_line = 2; f_rest = 4; f_name = 8    // keyword flags (the tokeniser's)
-  maxfor = 32; maxrep = 32; maxsub = 64             // control stack depths
+  maxfor = 32; maxrep = 32; maxsub = 64; maxwhile = 32   // control stack depths
   forsize = 11                                      // a FOR: var, kind, lim, step, place, line, real?, real lim, step
   signbit = #x80000000
   tmpwords = 8192                                   // the temporary strings' space, per statement
@@ -27,6 +27,7 @@ MANIFEST {
   maxargs = 16
   vcsize = 256                                      // varref's cache (a power of 2)
   icsize = 64                                       // doif's (where a false IF goes on)
+  bcsize = 64                                       // blockskip's (where a WHILE, IF, CASE block goes on)
   lcsize = 64                                       // dogoto's (a line number's line)
   ncsize = 64                                       // number literals' (factor)
   c_letter = 1; c_digit = 2; c_at = 4; c_alnum = 3; c_namestart = 5   // ctab's classes
@@ -48,6 +49,9 @@ MANIFEST {
   tk_strs = #xC3; tk_strings = #xC4; tk_eof = #xC5; tk_auto = #xC6; tk_delete = #xC7; tk_load = #xC8
   tk_list = #xC9; tk_new = #xCA; tk_old = #xCB; tk_renumber = #xCC; tk_save = #xCD
   tk_quit = #xCE                                    // (this BASIC's own)
+  tk_bv = #xCF                                     // BASIC V's keywords: tk_bv then x_..., a byte from 1 (as kw: 256 + x)
+  x_while = 1; x_endwhile = 2; x_case = 3; x_of = 4; x_when = 5; x_otherwise = 6; x_endcase = 7; x_endif = 8
+  b_wend = 0; b_ifelse = 1; b_endif = 2; b_endcase = 3; b_when = 4   // blockskip's searches
   tk_sound = #xD4; tk_bput = #xD5; tk_call = #xD6; tk_chain = #xD7; tk_clear = #xD8; tk_close = #xD9
   tk_clg = #xDA; tk_cls = #xDB; tk_data = #xDC; tk_def = #xDD; tk_dim = #xDE; tk_draw = #xDF
   tk_end = #xE0; tk_endproc = #xE1; tk_envelope = #xE2; tk_for = #xE3; tk_gosub = #xE4; tk_goto = #xE5
@@ -64,7 +68,7 @@ STATIC {
   errnum = 0; errline = 0; errmsg = 0; errbuf = 0
   errlev = 0; errlab = 0; endlab = 0; quitlab = 0
   onerrptr = 0; onerrline = 0
-  forstk = 0; forsp = 0; repstk = 0; repsp = 0; substk = 0; subsp = 0
+  forstk = 0; forsp = 0; repstk = 0; repsp = 0; substk = 0; subsp = 0; whilestk = 0; whilesp = 0; bcache = 0
   statics = 0; hasht = 0
   ibuf = 0; lbuf = 0; nbuf = 0
   kwname = 0; kwflag = 0; kwlist = 0; nkw = 0; kwlen = 0
@@ -106,7 +110,10 @@ LET kw(name, tok, flags) BE
 }
 
 AND kwinit() BE
-{ FOR i = 0 TO 255 DO kwname!i, kwflag!i := 0, 0
+{ FOR i = 0 TO 255 + 16 DO kwname!i, kwflag!i := 0, 0
+  kw("WHILE", 256 + x_while, 0); kw("ENDWHILE", 256 + x_endwhile, f_cond); kw("CASE", 256 + x_case, 0)
+  kw("OF", 256 + x_of, f_cond); kw("WHEN", 256 + x_when, 0); kw("OTHERWISE", 256 + x_otherwise, f_cond)
+  kw("ENDCASE", 256 + x_endcase, f_cond); kw("ENDIF", 256 + x_endif, f_cond)
   kw("AND", tk_and, 0); kw("ABS", tk_abs, 0); kw("ACS", tk_acs, 0); kw("ADVAL", tk_adval, 0)
   kw("ASC", tk_asc, 0); kw("ASN", tk_asn, 0); kw("ATN", tk_atn, 0); kw("AUTO", tk_auto, 0)
   kw("BGET", tk_bget, f_cond); kw("BPUT", tk_bput, f_cond); kw("COLOUR", tk_colour, 0)
@@ -359,7 +366,9 @@ AND tokenise(s, i, ob) = VALOF
     ELSE TEST isletter(c) THEN
     { LET t = 'A' <= c <= 'Z' -> matchkw(s, i), 0
       TEST t THEN
-      { 0%(ob + o) := t; o := o + 1; i := i + kwlen
+      { TEST t > 255 THEN { 0%(ob + o) := tk_bv; 0%(ob + o + 1) := t - 256; o := o + 2 }
+        ELSE { 0%(ob + o) := t; o := o + 1 }
+        i := i + kwlen
         linemode := (kwflag!t & f_line) ~= 0
         start := t = tk_then | t = tk_else
         IF (kwflag!t & f_rest) ~= 0 DO
@@ -399,6 +408,8 @@ AND listline(l, pad) BE                               // (not padded: SAVE's)
     { out(c); IF c = '"' DO q := ~q }
     ELSE TEST c = tk_lineno THEN
     { outs(numstr(getlineno(p), FALSE)); p := p + 3 }
+    ELSE TEST c = tk_bv THEN
+    { outs(kwname!(256 + 0%p)); p := p + 1 }
     ELSE
     { TEST kwname!c THEN outs(kwname!c) ELSE out('?')
       IF c = tk_rem | c = tk_data DO
@@ -438,11 +449,12 @@ AND clearvars() BE
 { FOR i = 0 TO hashsize - 1 DO hasht!i := 0
   FOR i = 0 TO vcsize - 1 DO vcache!(i * 4) := 0
   FOR i = 0 TO icsize - 1 DO icache!(i * 2) := 0
+  FOR i = 0 TO bcsize - 1 DO bcache!(i * 3) := 0
   FOR i = 0 TO lcsize - 1 DO lcache!(i * 2) := -1
   FOR i = 0 TO ncsize - 1 DO ncache!(i * 5) := 0
   lomem := (top + 3) / 4 + 1
   vartop := lomem
-  forsp, repsp, subsp := 0, 0, 0
+  forsp, repsp, subsp, whilesp := 0, 0, 0, 0
   dataline, dataptr := 0, 0
 }
 
@@ -1495,10 +1507,11 @@ AND start() = VALOF                                  // (mid-file: the native bu
   chans := getvec(maxch * chsize)
   FOR i = 0 TO maxch * chsize DO chans!i := 0
   startarg := plat_arg()
-  kwname, kwflag, kwlist := getvec(255), getvec(255), getvec(255)
+  kwname, kwflag, kwlist := getvec(255 + 16), getvec(255 + 16), getvec(255)
   statics, hasht := getvec(26), getvec(hashsize - 1)
   ibuf, lbuf, nbuf, errbuf := getvec(linewords), getvec(70), getvec(maxname + 1), getvec(70)
   forstk, repstk, substk := getvec(maxfor * forsize), getvec(2 * maxrep), getvec(2 * maxsub)
+  whilestk, bcache := getvec(2 * maxwhile), getvec(bcsize * 3)
   tmpvec := getvec(tmpwords + 64)
   localstk, pbuf, evbuf := getvec(maxlocal * localsize), getvec(maxname + 1), getvec(linewords)
   emptystr := getvec(1)
@@ -1532,7 +1545,7 @@ lab_err:
   IF loadscb DO { endstream(loadscb); loadscb := 0 }
   IF savescb DO { endstream(savescb); savescb := 0 }
   IF onerrptr DO                                       // ON ERROR: its statements, the stacks emptied
-  { forsp, repsp, subsp := 0, 0, 0
+  { forsp, repsp, subsp, whilesp := 0, 0, 0, 0
     ptr, curline := onerrptr, onerrline
     execute()
     GOTO lab_end
@@ -1661,7 +1674,13 @@ AND gotoifline() = VALOF
 
 AND doif() BE
 { LET v = intexpr()
-  IF nextc() = tk_then DO ptr := ptr + 1
+  IF nextc() = tk_then DO
+  { ptr := ptr + 1
+    IF nextc() = 13 & curline DO                       // THEN ends the line: a multi-line IF (BASIC V)
+    { UNLESS v DO blockskip(b_ifelse)                  // false: on after its ELSE or ENDIF
+      RETURN
+    }
+  }
   TEST v THEN gotoifline()
   ELSE                                                 // on at the line's ELSE, or its end
   { LET p, h, q = ptr, 0, FALSE
@@ -1686,6 +1705,128 @@ AND doif() BE
 }
 
 AND numcell(a, kind) = kind = k_int -> a, a + 1        // where a numeric variable's value is
+
+// ---------------------------------------------------------------- WHILE, CASE and multi-line IF (BASIC V)
+AND linestart(p) = VALOF                              // is the token at p the first on its line?
+{ LET q = curline + 3
+  WHILE q < p & 0%q = ' ' DO q := q + 1
+  RESULTIS q = p
+}
+
+AND tokv(p) = 0%p = tk_bv -> 256 + 0%(p + 1), 0%p   // the token (or character) at p
+
+AND tokend(p) = VALOF                                 // after the token at p (a string whole; REM, DATA: the line's end)
+{ LET c = 0%p
+  IF c = '"' DO { p := p + 1; UNTIL 0%p = '"' | 0%p = 13 DO p := p + 1; RESULTIS 0%p = 13 -> p, p + 1 }
+  IF c = tk_rem | c = tk_data DO { UNTIL 0%p = 13 DO p := p + 1; RESULTIS p }
+  IF c = tk_lineno RESULTIS p + 4
+  IF c = tk_bv RESULTIS p + 2
+  RESULTIS c = 13 -> p, p + 1
+}
+
+AND lasttok(l) = VALOF                                // line l's last token (not a space), or 13
+{ LET p, t = l + 3, 13
+  UNTIL 0%p = 13 DO { UNLESS 0%p = ' ' DO t := tokv(p); p := tokend(p) }
+  RESULTIS t
+}
+
+// From ptr, the end of the block being skipped: kind b_wend (the matching ENDWHILE, anywhere), b_ifelse (a
+// line starting ELSE or ENDIF), b_endif (ENDIF), b_endcase (ENDCASE), b_when (a line starting WHEN, OTHERWISE
+// or ENDCASE: for docase, which is left at the token). Nested blocks are counted: WHILE and ENDWHILE
+// anywhere; an IF line ending THEN and a line starting ENDIF; a line ending OF and a line starting ENDCASE.
+// ptr and curline are left after the token found (at it for b_when). Kept in bcache by where it started.
+AND blockskip(kind) BE
+{ LET k, h, d, l, p = ptr, 0, 0, curline, ptr
+  IF page <= k < top DO
+  { h := bcache + ((k + kind) & (bcsize - 1)) * 3
+    IF h!0 = k + kind DO { ptr, curline := h!1, h!2; RETURN }   // (k + kind: an ELSE's two searches apart)
+  }
+  UNLESS kind = b_wend DO p := l + 3 + 0%(l + 2) - 4  // the line's 13: the search starts at the next
+  { LET found = 0
+    TEST 0%p = 13 THEN
+    { IF l = 0 DO blockerr(kind)
+      l := l + linelen(l)
+      IF atend(l) DO blockerr(kind)
+      p := l + 3
+      UNLESS kind = b_wend DO                         // a line: its first token, then its last
+      { LET f, t = 0, 0
+        WHILE 0%p = ' ' DO p := p + 1
+        f := tokv(p)
+        TEST kind = b_ifelse | kind = b_endif THEN
+        { IF f = 256 + x_endif DO TEST d = 0 THEN found := tokend(p) ELSE d := d - 1
+          IF f = tk_else & d = 0 & kind = b_ifelse DO found := tokend(p)
+          IF ~found & lasttok(l) = tk_then DO d := d + 1
+        }
+        ELSE
+        { IF f = 256 + x_endcase DO TEST d = 0 THEN found := tokend(p) ELSE d := d - 1
+          IF (f = 256 + x_when | f = 256 + x_otherwise) & d = 0 & kind = b_when DO found := p
+          IF found & kind = b_when & f = 256 + x_endcase DO found := p
+          IF ~found & lasttok(l) = 256 + x_of DO d := d + 1
+        }
+        p := l + 3 + 0%(l + 2) - 4                    // on to the line's end
+      }
+    }
+    ELSE
+    { LET t = tokv(p)                                 // b_wend: each token
+      IF t = 256 + x_while DO d := d + 1
+      IF t = 256 + x_endwhile DO TEST d = 0 THEN found := tokend(p) ELSE d := d - 1
+      p := tokend(p)
+    }
+    IF found DO
+    { ptr, curline := found, l
+      IF h DO h!0, h!1, h!2 := k + kind, found, l
+      RETURN
+    }
+  } REPEAT
+}
+
+AND blockerr(kind) BE
+{ IF kind = b_wend DO error(49, "Cannot find 'ENDWHILE' matching this 'WHILE'")
+  IF kind = b_ifelse | kind = b_endif DO error(49, "Cannot find matching 'ENDIF' for this 'IF' or 'ELSE'")
+  error(47, "Cannot find 'ENDCASE'")
+}
+
+AND dowhile() BE                                      // WHILE cond: the loop's entry kept, or skipped
+{ LET p, l = ptr, curline
+  TEST intexpr() THEN
+  { IF whilesp >= maxwhile DO error(0, "Too many WHILEs")
+    whilestk!(2 * whilesp), whilestk!(2 * whilesp + 1) := p, l
+    whilesp := whilesp + 1
+  }
+  ELSE blockskip(b_wend)
+}
+
+AND doendwhile() BE                                   // the condition again: back into the loop, or on
+{ LET p, l = ptr, curline
+  IF whilesp = 0 DO error(46, "Not in a 'WHILE' loop")
+  ptr, curline := whilestk!(2 * whilesp - 2), whilestk!(2 * whilesp - 1)
+  UNLESS intexpr() DO { whilesp := whilesp - 1; ptr, curline := p, l }
+}
+
+AND docase() BE                                       // CASE v OF: the first WHEN that matches, else OTHERWISE
+{ LET v = expr()
+  LET t = etype                                       // (after: a LET's values come in any order)
+  TEST t = t_str THEN { LET s = tmpstr(v%0); FOR i = 0 TO v%0 DO s%i := v%i; v := s }   // a copy: v may be a variable's
+  ELSE IF t = t_real DO v := rcopy(v)
+  UNLESS nextc() = tk_bv & 0%(ptr + 1) = x_of DO error(48, "'OF' missing")
+  ptr := ptr + 2
+  UNLESS nextc() = 13 DO error(16, "Syntax error")
+  { blockskip(b_when)                                 // at the next WHEN, OTHERWISE or ENDCASE line
+    IF 0%(ptr + 1) = x_endcase | 0%(ptr + 1) = x_otherwise DO { ptr := ptr + 2; RETURN }
+    ptr := ptr + 2
+    { LET w = expr()                                  // WHEN a, b...: does one match?
+      IF compare(v, t, w) = 0 DO                                         // run from the colon (or the next line)
+      { UNTIL endofstmt(nextc()) DO { ptr := tokend(ptr) }
+        IF 0%ptr = ':' DO ptr := ptr + 1
+        RETURN
+      }
+      UNLESS nextc() = ',' BREAK
+      ptr := ptr + 1
+    } REPEAT
+    ptr := curline + 3 + 0%(curline + 2) - 4          // no: on to the next WHEN
+  } REPEAT
+}
+
 
 AND dofor() BE
 { LET kind, a, e, lim, step = 0, 0, 0, 0, 1
@@ -2315,7 +2456,7 @@ AND callproc(t) = VALOF
   LET types = VEC maxargs
   LET e = finddef(t)
   LET nargs, code, v = 0, 0, 0
-  LET rptr, rline, ls, fs, rs, ss, tb = 0, 0, lsp, forsp, repsp, subsp, tmpbase
+  LET rptr, rline, ls, fs, rs, ss, tb, ws = 0, 0, lsp, forsp, repsp, subsp, tmpbase, whilesp
   IF 0%ptr = '(' DO
   { ptr := ptr + 1
     { IF nargs >= maxargs DO error(31, "Arguments")
@@ -2355,7 +2496,7 @@ AND callproc(t) = VALOF
   IF t = tk_fn & code ~= 2 DO error(7, "No FN")
   IF t = tk_proc & code ~= 1 DO error(13, "No PROC")
   poplocals(ls)
-  forsp, repsp, subsp := fs, rs, ss
+  forsp, repsp, subsp, whilesp := fs, rs, ss, ws
   tmpbase := tb
   ptr, curline := rptr, rline
   v := fnval
@@ -2397,7 +2538,22 @@ AND execute() = VALOF
         CASE ':': LOOP
         CASE 13: UNLESS nextline() RESULTIS 0
                  LOOP
-        CASE tk_else: CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace:
+        CASE tk_else:                                   // at a line's start: a multi-line IF's true part ends
+          IF curline & linestart(ptr - 1) DO { blockskip(b_endif); LOOP }
+          toeol(); LOOP
+        CASE tk_bv:
+        { LET x = 0%ptr
+          ptr := ptr + 1
+          SWITCHON x INTO
+          { CASE x_while: dowhile(); LOOP
+            CASE x_endwhile: doendwhile(); LOOP
+            CASE x_case: docase(); LOOP
+            CASE x_when: CASE x_otherwise: blockskip(b_endcase); LOOP   // the branch run has ended
+            CASE x_endcase: CASE x_endif: LOOP
+            DEFAULT: error(16, "Syntax error")
+          }
+        }
+        CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace:
           toeol(); LOOP
         CASE '**':                                      // a star command: the rest of the line
         { LET s, n = tmpstr(255), 0

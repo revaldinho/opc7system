@@ -20,6 +20,8 @@ if [ "$1" = stdin ]; then
 fi
 mkdir -p build; cd build
 ln -sf ../../${BASIC:-basic}.b basic.b; cp ../cint/*.h .   # BASIC=name: ../name.b instead
+# every function of basic.b but start (libhdr's G1) a global in the native build (cint/basicplat.h): beyond Cintcode's +-32K
+{ echo "GLOBAL {"; grep -oE '^(LET|AND) [a-z][a-z0-9_]*' basic.b | grep -v ' start$' | awk '{printf "  %s: ug + %d\n", $2, NR - 1}'; echo "}"; } > basicglobals.h
 cintsys -c "bcpl basic.b to basic" > bcpl.log 2>&1 && [ -s basic ] || { cat bcpl.log; exit 1; }
 # ours: the native interpreter on file f's lines (it reads basic.in), the banner and prompt lines left out
 ours() { cp $1 basic.in; cintsys -c basic 2>&1 | tr -d '\r' | sed -e '1,/^Estimated/d' -e 's/^[0-9.]*> //' \

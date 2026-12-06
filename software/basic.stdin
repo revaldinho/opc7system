@@ -58,6 +58,7 @@ NEW
 215 NEXT
 220 PRINT ~start, ~sub2, ~P%, ~O%-code% DIV 4
 RUN
+P%=code% DIV 4
 [OPT 2: ljsr r13, nowhere ]
 [OPT 0: foo r1 ]
 [OPT 2: mov r1, r2, 40000 ]
@@ -65,6 +66,37 @@ RUN
 [OPT 0: add r1, 5 ]
 [OPT 0: add r1, r2, r3 ]
 [OPT 0: q.add r1, r2 ]
+NEW
+10 ON ERROR PRINT ERR;" ";:REPORT:PRINT:END
+20 ENDWHILE
+RUN
+20 CASE 1
+RUN
+20 CASE 2 OF
+30 WHEN 1:PRINT "one"
+RUN
+20 WHEN 1:PRINT "x"
+30
+RUN
+20 ENDCASE:ENDIF:PRINT "ok"
+RUN
+20 WHILE FALSE
+RUN
+20 IF FALSE THEN
+RUN
+NEW
+10 WHILE A%<3:A%+=1
+20 CASE A% OF:WHEN 1:PRINT 1
+30 IF A%>1 THEN
+40 PRINT "big"
+50 ELSE
+60 PRINT "small"
+70 ENDIF:ENDCASE
+80 ENDWHILE
+LIST
+NEW
+10 PRINT EXT#F%:WHILE 0:ENDWHILE
+LIST
 NEW
 10 DIM C% 15
 20 C%!0=&08120000:C%!4=&08130000:C%!8=&00FD0000
@@ -223,6 +255,125 @@ NEW
 1010 DATA 42, 8, -50
 RUN
 NEW
+10 REM BASIC V: nesting, loops through the caches, reals, PROC/FN
+20 FOR I%=1 TO 3
+30   CASE I% OF
+40     WHEN 1
+50       CASE I%*10 OF
+60         WHEN 10:PRINT "inner ten"
+70         OTHERWISE PRINT "inner other"
+80       ENDCASE
+90       PRINT "after inner"
+100     WHEN 2
+110       J%=0:WHILE J%<I%:PRINT "j";J%;:J%+=1:ENDWHILE:PRINT
+120     OTHERWISE
+130       IF I%=3 THEN
+140         CASE "x" OF
+150           WHEN "y":PRINT "no"
+160           WHEN "x":PRINT "x matched"
+170         ENDCASE
+180       ENDIF
+190   ENDCASE
+200 NEXT
+210 X=1.5
+220 CASE X OF
+230   WHEN 1:PRINT "int one"
+240   WHEN 1.5:PRINT "one and a half"
+250 ENDCASE
+260 N%=0:T%=0
+270 WHILE N%<1000:T%+=N%:N%+=1:ENDWHILE
+280 PRINT T%
+290 PRINT FNfirst(7)
+300 PROCcount(3)
+310 K%=0
+320 REPEAT
+330   IF K% MOD 2=0 THEN
+340     PRINT "even ";K%
+350   ELSE
+360     PRINT "odd ";K%
+370   ENDIF
+380   K%+=1
+390 UNTIL K%=4
+400 IF 1 THEN PRINT "single" ELSE PRINT "no"
+410 IF 0 THEN PRINT "no" ELSE PRINT "single else"
+420 END
+430 DEFFNfirst(n)
+440 LOCAL i%
+450 i%=1
+460 WHILE TRUE
+470   IF i%*i%>n THEN =i%
+480   i%+=1
+490 ENDWHILE
+500 DEFPROCcount(n)
+510 LOCAL i%
+520 WHILE n>0
+530   i%=n:WHILE i%>0:PRINT "*";:i%-=1:ENDWHILE:PRINT
+540   PROCcount(n-1):n=0
+550 ENDWHILE
+560 ENDPROC
+RUN
+NEW
+10 REM WHILE, CASE and multi-line IF (BASIC V)
+20 I%=0:WHILE I%<3:PRINT "w";I%:I%+=1:ENDWHILE
+30 WHILE FALSE:PRINT "never":ENDWHILE:PRINT "after"
+40 I%=0
+50 WHILE I%<3
+60   J%=0
+70   WHILE J%<2:PRINT I%;J%;" ";:J%+=1:ENDWHILE
+80   PRINT
+90   I%+=1
+100 ENDWHILE
+110 FOR K%=1 TO 6
+120   CASE K% OF
+130     WHEN 1:PRINT "one"
+140     WHEN 2,3
+150       PRINT "two or three"
+160       IF K%=3 THEN PRINT "  three"
+170     WHEN 4:PRINT "four":PRINT "  still four"
+180     OTHERWISE PRINT "other ";K%
+190   ENDCASE
+200 NEXT
+210 A$="b"
+220 CASE A$ OF
+230   WHEN "a":PRINT "A"
+240   WHEN "b","c":PRINT "B or C"
+250 ENDCASE
+260 CASE 9 OF
+270   WHEN 1:PRINT "no"
+280 ENDCASE
+290 PRINT "no match ok"
+300 FOR K%=0 TO 2
+310   IF K%=1 THEN
+320     PRINT "is one"
+330     IF K%>0 THEN
+340       PRINT "  nested true"
+350     ELSE
+360       PRINT "  nested false"
+370     ENDIF
+380   ELSE
+390     PRINT "not one ";K%
+400   ENDIF
+410 NEXT
+420 IF TRUE THEN
+430   PRINT "no else"
+440 ENDIF
+450 IF FALSE THEN
+460   PRINT "skipped"
+470 ENDIF
+480 PROCp(2)
+490 PRINT FNf(5)
+500 END
+510 DEFPROCp(n)
+520 WHILE n>0:PRINT "p";n:n-=1:ENDWHILE
+530 ENDPROC
+540 DEFFNf(x)
+550 CASE TRUE OF
+560   WHEN x<3:=1
+570   WHEN x<10:=2
+580 ENDCASE
+590 =3
+RUN
+NEW
 10 REM the interpreter's caches: names and where a false IF goes on
 20 FOR I%=1 TO 6
 30 IF I% MOD 2 THEN PRINT "odd ";I%; ELSE PRINT "even ";I%;
@@ -261,6 +412,7 @@ NEW
 RUN
 NEW
 10 REM errors
+15 N%=0
 20 ON ERROR PRINT "Error ";ERR;" at ";ERL:GOTO 100
 30 PRINT 1/0
 100 N%=N%+1:IF N%=1 THEN PRINT Q
