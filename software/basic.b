@@ -2124,6 +2124,21 @@ AND execute() = VALOF
         CASE tk_quit: longjump(errlev, quitlab)
         CASE tk_cls: plat_cls(); count := 0; ENDCASE
         CASE tk_mode: domode(intexpr()); ENDCASE
+        CASE tk_lomem: CASE tk_himem:                     // LOMEM= (the variables move: all are cleared), HIMEM=
+        { LET w = 0
+          expect('=', 4, "Mistake")
+          w := (intexpr() + 3) / 4
+          TEST c = tk_lomem THEN
+          { IF w <= (top + 3) / 4 | w >= himem DO error(0, "Bad LOMEM")
+            clearvars()
+            lomem, vartop := w, w
+          }
+          ELSE
+          { IF w <= vartop | w > page / 4 + plat_memsize() DO error(0, "Bad HIMEM")
+            himem := w
+          }
+          ENDCASE
+        }
         CASE tk_clg: doclg(); ENDCASE
         CASE tk_gcol: dogcol(); ENDCASE
         CASE tk_colour: intexpr(); ENDCASE                // text colours: one pair here (VDU 19)
@@ -2533,6 +2548,7 @@ AND star(s) BE
   }
   ELSE TEST compstring(w, "DELETE") = 0 THEN
   { UNLESS plat_delete(arg) DO error(214, "File not found") }
+  ELSE TEST compstring(w, "FX") = 0 THEN RETURN        // the BBC Micro's OS settings: none here
   ELSE error(254, "Bad command")
 }
 

@@ -104,6 +104,12 @@ set one at a time.
 - `basicdemos/sphere.bas` (the program used to compare piTubeDirect and Beeb816 in BBC BASIC; with
   `MODE 0` for `MODE 4`) takes 0.52 s on the simulated system (54 MHz, CG).
 
+**ClockSP5** (github.com/dp111/ClockSP5, GPL-3.0, kept outside this repository), the BBC BASIC
+timing program, compares a BASIC with a 2 MHz BBC Model B. On the board (06/12/2026, CG): on
+average 120 MHz-equivalent (60 times the BBC B); real loops 135-295, trig/log 166, integer loops
+82-105, strings 106, procedure calls 84, `GOSUB` 54 (it searches the program each time). The
+targets for speeding BASIC up come from it.
+
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
 scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a wide ellipse). The
 drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
@@ -136,6 +142,8 @@ key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and 
   this BASIC follows BBC BASIC II (`0.05` prints as `5E-2`, exponents aren't padded, `STR$` uses 9
   digits unless `@%`'s top byte is set).
 - `QUIT` (as in Brandy) returns to the CLI.
+- `LOMEM=` moves the variables (and clears them), `HIMEM=` lowers the top of memory; `*FX` is
+  accepted and does nothing.
 - Files: no `OPENUP` yet (the card's files are written from their start, not changed in place), and
   `PTR#` of a file being written can't move. `BGET#` at the end gives `&FE`, then the error "Eof"
   (223), as BBC BASIC does (Brandy gives 0 first).

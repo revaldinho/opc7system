@@ -97,7 +97,7 @@ Too many open files
 >*DELETE fe
 
 File not found
->*FX 0
+>*NOSUCH
 
 Bad command
 >*CAT nosuchdir

@@ -18,7 +18,7 @@ CLOSE#0
 *DELETE fe
 PRINT OPENIN "fe"
 *DELETE fe
-*FX 0
+*NOSUCH
 *CAT nosuchdir
 OSCLI "DELETE nosuch"
 NEW
