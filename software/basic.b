@@ -619,13 +619,15 @@ AND rscale2(r, k) = VALOF { rm, re, rs := r!0, rex(r) + k, rsg(r); RESULTIS mkre
 
 // (hi + lo / 2^32) * 2^(e - 32), sign s, normalised and rounded (half up) into rm, re, rs
 AND rnorm(hi, lo, e, s) BE
-{ IF hi = 0 DO
-  { IF lo = 0 DO { rm, re, rs := 0, 0, 0; RETURN }
-    hi, lo, e := lo, 0, e - 32
+{ IF hi >= 0 DO                                        // (usually its top bit is set already)
+  { IF hi = 0 DO
+    { IF lo = 0 DO { rm, re, rs := 0, 0, 0; RETURN }
+      hi, lo, e := lo, 0, e - 32
+    }
+    IF (hi >> 16) = 0 DO hi, lo, e := hi << 16 | lo >> 16, lo << 16, e - 16
+    IF (hi >> 24) = 0 DO hi, lo, e := hi << 8 | lo >> 24, lo << 8, e - 8
+    WHILE hi >= 0 DO hi, lo, e := hi << 1 | lo >> 31, lo << 1, e - 1
   }
-  IF (hi >> 16) = 0 DO hi, lo, e := hi << 16 | lo >> 16, lo << 16, e - 16
-  IF (hi >> 24) = 0 DO hi, lo, e := hi << 8 | lo >> 24, lo << 8, e - 8
-  WHILE hi >= 0 DO hi, lo, e := hi << 1 | lo >> 31, lo << 1, e - 1
   IF lo < 0 DO
   { hi := hi + 1
     IF hi = 0 DO hi, e := signbit, e + 1
@@ -634,11 +636,11 @@ AND rnorm(hi, lo, e, s) BE
 }
 
 AND radd(a, b, neg) = VALOF                            // a + b, or a - b if neg is 1
-{ LET ma, ea, sa = a!0, rex(a), rsg(a)
-  LET mb, eb, sb = b!0, rex(b), rsg(b) NEQV neg
+{ LET ma, ea, sa = a!0, (a!1 >> 1) - 1024, a!1 & 1  // (rex and rsg, in place: this is the hot one)
+  LET mb, eb, sb = b!0, (b!1 >> 1) - 1024, b!1 & 1 NEQV neg
   IF mb = 0 DO { rm, re, rs := ma, ea, sa; RESULTIS mkreal() }
   IF ma = 0 DO { rm, re, rs := mb, eb, sb; RESULTIS mkreal() }
-  IF ea < eb | ea = eb & ult(ma, mb) DO                // a the larger
+  IF ea < eb | ea = eb & (ma NEQV signbit) < (mb NEQV signbit) DO   // a the larger
   { LET t = ma
     ma, mb := mb, t
     t := ea; ea, eb := eb, t
@@ -650,7 +652,7 @@ AND radd(a, b, neg) = VALOF                            // a + b, or a - b if neg
     ELSE IF d < 64 DO bl := mb >> (d - 32)
     TEST sa = sb THEN
     { LET h = ma + bh
-      TEST ult(h, ma) THEN rnorm(h >> 1 | signbit, bl >> 1 | h << 31, ea + 1, sa)
+      TEST (h NEQV signbit) < (ma NEQV signbit) THEN rnorm(h >> 1 | signbit, bl >> 1 | h << 31, ea + 1, sa)
       ELSE rnorm(h, bl, ea, sa)
     }
     ELSE rnorm(ma - bh - (bl ~= 0 -> 1, 0), -bl, ea, sa)
@@ -690,13 +692,13 @@ AND rdiv(a, b) = VALOF                                 // 34 bits of quotient, o
 }
 
 AND rcmp(a, b) = VALOF                                 // <0, 0 or >0
-{ LET ma, mb, sa, sb = a!0, b!0, rsg(a), rsg(b)
+{ LET ma, mb, sa, sb = a!0, b!0, a!1 & 1, b!1 & 1
   LET c = 0
   IF ma = 0 RESULTIS mb = 0 -> 0, sb -> 1, -1
   IF mb = 0 RESULTIS sa -> -1, 1
   UNLESS sa = sb RESULTIS sa -> -1, 1
-  { LET ea, eb = rex(a), rex(b)
-    c := ea > eb -> 1, ea < eb -> -1, ma = mb -> 0, ult(ma, mb) -> -1, 1
+  { LET ea, eb = a!1 >> 1, b!1 >> 1                    // (biased: compared alike)
+    c := ea > eb -> 1, ea < eb -> -1, ma = mb -> 0, (ma NEQV signbit) < (mb NEQV signbit) -> -1, 1
   }
   RESULTIS sa -> -c, c
 }
