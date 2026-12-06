@@ -52,6 +52,7 @@ LET start() = VALOF {
   scrgoto(0,30)
   selectoutput(both)
   showtimestr( sys(Sys_cputime) - timenow )
+  newline()
 }
 
 AND dragon( size, split, d ) BE {
