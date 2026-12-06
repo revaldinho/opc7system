@@ -392,3 +392,22 @@ chosen by a tag RAM output bit, the MRU update) built with 16 seeds each, the cl
   work: parked for the ECP5, where a direct mapped or larger instruction cache with it could run faster.
   Meanwhile: check the seed spread of each build, and back out changes that place badly.
 
+### Data cache collisions and a 2-way data cache, 06/12/2026 (for the ECP5)
+
+`sys_tb.v`'s `+memstats` now also counts each cache's fills, those of the line after its last fill, and the
+cycles spent filling; `+dfills` writes each data fill's address and the PC in EX to `dfills.txt`. A fill
+costs about 34 cycles. In ClockSP5's procedure call loop (BASIC, CG) 14% of the cycles were data fills,
+62,000 of them, almost none sequential: two pairs of words 0 modulo 4K words apart taking each other's line
+on every call (global 16, `longjump`, which `callproc` loads, against a word in BASIC's first heap block;
+and two words 0x3000 apart in BASIC's `mem`, used by `findentry` and `execute`). The integer loop's
+instruction fills were 11% (two thirds of them the next line: a next-line prefetch could save some 5%
+there); sphere7 and dragoncurves hardly miss at all.
+
+`opc7hsys.v`'s DC_WAYS (default 1; `sysrun.sh DCWAYS=2`, `build_sys.sh SYSPARAMS="-set DC_WAYS 2"`) makes
+the data cache 2-way. The procedure call loop: 15.0M -> 12.7M cycles (-15%, 244 data fills); the integer
+loop -0.4%, sphere7 and dragoncurves the same. sysall 59/59 with both compilers and basic pass. But built
+(16 seeds): median 77.5 MHz, best 82.6, 4 seeds meeting 81 (now 82.7, 87.3, 15), the data cache's tag
+compare choosing the load's word and the wait; 43 block RAMs. So it stays direct mapped on the Tang Nano;
+on the ECP5, with the late miss above, a 2-way data cache is the way to remove such collisions. A fix in
+BASIC's layout (padding a getvec) was left alone: the next change to BASIC or the library would move them.
+

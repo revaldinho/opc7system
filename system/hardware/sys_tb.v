@@ -24,6 +24,7 @@ module sys_tb;
   parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
   parameter TICK_KHZ = CLK_KHZ;                  // the clock the timers report: lower for a faster tick
   parameter SD_MB = 8;                           // the SD card image's size (sd.hex)
+  parameter DC_WAYS = 1;                         // the data cache's ways
   parameter IC_WAYS = 2;                         // the instruction cache's ways (1: direct mapped, as before 05/12/2026)
   parameter SD_TYPE = 0;                         // the card: 0 SDHC, 1 SDSC, 2 SDSC version 1 (sdcard_model.v)
   reg clk = 0, rst_n = 0;
@@ -41,7 +42,7 @@ module sys_tb;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
-             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_WAYS(IC_WAYS)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
+             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
@@ -160,14 +161,30 @@ module sys_tb;
   always @(negedge clk) if (pcs_n > 0 && cycles % pcs_n == 0) $fwrite(pcs_f, "%h\n", sys.cpu.ex_pc_q - 20'd1);
   // +memstats (06/12/2026): with SDRAM and caches, where the cycles go, at the end: the cycles each CPU
   // port waited, the line fills, the words written and the cycles a store waited for a full buffer
-  integer ms_iw = 0, ms_dw = 0, ms_bw = 0, ms_if = 0, ms_df = 0, ms_wr = 0, ms_wf = 0, ms_rd = 0;
+  integer ms_iw = 0, ms_dw = 0, ms_bw = 0, ms_if = 0, ms_df = 0, ms_wr = 0, ms_wf = 0, ms_rd = 0,
+          ms_ifc = 0, ms_dfc = 0, ms_iseq = 0, ms_dseq = 0, ms_irom = 0;
+  reg [16:0] ms_il = 0, ms_dl = 0;   // the last fill's line, each cache
+  integer ms_dlog = 0;   // +dfills: each data fill's address and the PC in EX to dfills.txt
+  initial if ($test$plusargs("dfills")) ms_dlog = $fopen("dfills.txt", "w");
   generate if (SDRAM && CACHE) begin : memstats
     always @(negedge clk) if (!halted) begin
       if (sys.iwait) ms_iw = ms_iw + 1;
       if (sys.dwait) ms_dw = ms_dw + 1;
       if (sys.iwait && sys.dwait) ms_bw = ms_bw + 1;
-      if (sys.cached_ram.i_fd) ms_if = ms_if + 1;
-      if (sys.cached_ram.d_fd) ms_df = ms_df + 1;
+      if (sys.cached_ram.i_freq) ms_ifc = ms_ifc + 1;
+      if (sys.cached_ram.d_freq) ms_dfc = ms_dfc + 1;
+      if (sys.cached_ram.i_fd) begin
+        ms_if = ms_if + 1;
+        if (sys.cached_ram.i_fa[19:3] == ms_il + 1) ms_iseq = ms_iseq + 1;
+        if (sys.cached_ram.i_fa[19:13] == 0) ms_irom = ms_irom + 1;
+        ms_il = sys.cached_ram.i_fa[19:3];
+      end
+      if (sys.cached_ram.d_fd) begin
+        if (ms_dlog != 0) $fwrite(ms_dlog, "%h %h\n", sys.cached_ram.d_fa, sys.cpu.ex_pc_q - 20'd1);
+        ms_df = ms_df + 1;
+        if (sys.cached_ram.d_fa[19:3] == ms_dl + 1) ms_dseq = ms_dseq + 1;
+        ms_dl = sys.cached_ram.d_fa[19:3];
+      end
       if (sys.cached_ram.w_push) ms_wr = ms_wr + 1;
       if (sys.cached_ram.w_full && sys.dwait) ms_wf = ms_wf + 1;
     end
@@ -186,6 +203,8 @@ module sys_tb;
       if (VIDEO && $test$plusargs("frame")) begin -> dump_frame; #1; end
       $display("");
       if ($test$plusargs("memstats"))
+        $display("sys_tb memstats: I fills %0d (from the ROM %0d), the line after the last I fill %0d, cycles filling %0d; D fills %0d, the line after the last %0d, cycles filling %0d",
+                 ms_if, ms_irom, ms_iseq, ms_ifc, ms_df, ms_dseq, ms_dfc);
         $display("sys_tb memstats: cycles %0d; I waits %0d, D waits %0d (both %0d); I fills %0d, D fills %0d; words written %0d, waits on a full buffer %0d",
                  cycles, ms_iw, ms_dw, ms_bw, ms_if, ms_df, ms_wr, ms_wf);
       $display("sys_tb: %0s at cycle %0d, %0d characters sent, PC 0x%05x", halted ? "halted" : "stopped (maxcycles)", halt_cycle, nchars, sys.cpu.PC_q);
