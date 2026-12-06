@@ -1151,18 +1151,23 @@ AND factor() = VALOF
     { LET h = vcache + (p & (vcsize - 1)) * 4
       IF h!0 = p DO
       { LET k = h!2
-        IF k = k_int DO { ptr, etype := h!1, t_int; RESULTIS !(h!3) }
+        IF k = k_int DO
+        { LET v = !(h!3)
+          ptr, etype := h!1, t_int
+          RESULTIS 0%ptr = '?' | 0%ptr = '!' -> indirect(v), v
+        }
         IF k = k_num DO
         { a := h!3
           ptr, etype := h!1, a!0
-          RESULTIS etype = t_real -> a + 1, a!1
+          a := etype = t_real -> a + 1, a!1
+          RESULTIS 0%ptr = '?' | 0%ptr = '!' -> indirect(a), a
         }
       }
     }
     a := varref(FALSE)
     UNLESS a DO error(26, "No such variable")
-    IF vkind = k_int DO { etype := t_int; RESULTIS !a }
-    RESULTIS varvalue(a, vkind)
+    TEST vkind = k_int THEN { etype := t_int; a := !a } ELSE a := varvalue(a, vkind)
+    RESULTIS 0%ptr = '?' | 0%ptr = '!' -> indirect(a), a
   }
   ptr := ptr + 1
   SWITCHON c INTO
@@ -1198,6 +1203,11 @@ AND factor() = VALOF
       RESULTIS -v
     }
     CASE '+': { LET v = factor(); IF etype = t_str DO error(6, "Type mismatch"); RESULTIS v }
+    CASE '?': CASE '!':                                // ?a: the byte at a; !a: the 4 bytes (low first)
+    { LET a = intval(factor())
+      etype := t_int
+      RESULTIS c = '?' -> 0%a, peekw(a)
+    }
     CASE '(': RESULTIS arg1()
 
     CASE '&':
@@ -1400,14 +1410,41 @@ AND factor() = VALOF
 }
 
 // ---------------------------------------------------------------- statements
+// the memory operators (06/12/2026): addresses are bytes (DIM X% n gives n+1 bytes' address), as BASIC's
+// PAGE, TOP and the like are; a word (!) is 4 bytes, low first, at any address
+AND peekw(a) = 0%a | 0%(a + 1) << 8 | 0%(a + 2) << 16 | 0%(a + 3) << 24
+AND pokew(a, v) BE FOR i = 0 TO 3 DO 0%(a + i) := v >> (8 * i)
+AND indirect(v) = VALOF                                // v?x or v!x, after a variable's value v
+{ LET op, b = 0%ptr, intval(v)
+  ptr := ptr + 1
+  b := b + intval(factor())
+  etype := t_int
+  RESULTIS op = '?' -> 0%b, peekw(b)
+}
+AND poke(op, a) BE                                     // ?a= or !a=: the value after the =
+{ LET v = 0
+  expect('=', 4, "Mistake")
+  v := intexpr()
+  TEST op = '?' THEN 0%a := v ELSE pokew(a, v)
+}
+
 AND doassign() BE
 { LET a, kind, c = 0, 0, 0%ptr
   IF c = ' ' DO c := nextc()
+  IF c = '?' | c = '!' DO { ptr := ptr + 1; poke(c, intval(factor())); RETURN }
   UNLESS (ctab!c & c_namestart) ~= 0 DO error(4, "Mistake")
   a := varref(TRUE)
   kind := vkind
   c := 0%ptr
   IF c = ' ' DO c := nextc()
+  IF c = '?' | c = '!' DO                              // X%?n= and X%!n=
+  { LET b = 0
+    IF kind = k_str DO error(6, "Type mismatch")
+    b := intval(varvalue(a, kind))
+    ptr := ptr + 1
+    poke(c, b + intval(factor()))
+    RETURN
+  }
   TEST (c = '+' | c = '-') & 0%(ptr + 1) = '=' THEN    // += and -=
   { LET v = 0
     ptr := ptr + 2

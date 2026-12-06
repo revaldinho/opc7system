@@ -479,6 +479,27 @@ SUB
 
 Division by zero at line 110
 >NEW
+>10 REM the ? and ! memory operators (06/12/2026)
+>20 DIM B% 15
+>30 FOR I%=0 TO 15: B%?I%=I%*17: NEXT
+>40 PRINT B%?0, B%?1, B%?15, ?B%, ?(B%+2)
+>50 PRINT ~!B%, ~B%!1, ~B%!12
+>60 !B%=&12345678: PRINT ~B%?0, ~B%?3, ~!B%
+>70 B%!5=-2: PRINT B%!5, B%?5, B%?8
+>80 ?B%=300: PRINT ?B%
+>90 P%=B%+4: P%?0=65: PRINT CHR$(?P%), P%?0+1
+>100 X=B%: X?1=7: PRINT X?1
+>110 IF B%?15=255 PRINT "ok"
+>RUN
+         0        17       255         0        34
+  33221100  44332211  FFEEDDCC
+        78        12  12345678
+        -2       254       255
+        44
+A                 66
+         7
+ok
+>NEW
 >10 REM operators and precedence
 >20 PRINT 1+2*3, (1+2)*3, 2^10, -2^2, 7 DIV 2, -7 DIV 2, 7 MOD -2
 >30 PRINT 1=1, 1<>1, 2<3, 3<=3, 4>=5, NOT 0, NOT 0=1, NOT (0=1)

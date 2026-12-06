@@ -26,8 +26,8 @@ Decided (05/12/2026):
 | 5 | Graphics and sound-free extras: `CLS`, `MODE`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `CLG`, `VDU`; `TIME`, `RND` | done 05/12/2026 |
 | 6 | Real numbers: two words, BBC BASIC's 32-bit mantissa; `SIN`, `COS`, `SQR`, `LOG`... | done 06/12/2026 |
 
-Left out for now: the inline assembler, and the `?` and `!` memory operators (memory is addressed by
-word here: they need some thought). Possible later: BASIC V's `WHILE`, `CASE` and multi-line `IF`.
+Left out for now: the inline assembler. The `?` and `!` memory operators (06/12/2026) use byte
+addresses, as `PAGE`, `TOP` and `DIM X% n` do; `!` is 4 bytes, low first, at any address. Possible later: BASIC V's `WHILE`, `CASE` and multi-line `IF`.
 
 ## How it works
 
