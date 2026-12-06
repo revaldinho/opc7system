@@ -17,7 +17,8 @@ MANIFEST {
   k_int = 1; k_num = 2; k_str = 3                   // a variable's kind: A%, A, A$
   f_cond = 1; f_line = 2; f_rest = 4; f_name = 8    // keyword flags (the tokeniser's)
   maxfor = 32; maxrep = 32; maxsub = 64             // control stack depths
-  forsize = 6
+  forsize = 11                                      // a FOR: var, kind, lim, step, place, line, real?, real lim, step
+  signbit = #x80000000
   tmpwords = 8192                                   // the temporary strings' space, per statement
   hashsize = 64
   maxname = 40
@@ -86,6 +87,10 @@ STATIC {
   fgcol = 1; fgact = 0; bgcol = 0; bgact = 0               // GCOL's colours and actions
   vduq = 0; vducode = 0; vduneed = 0; vdui = 0             // VDU: the code and its parameters so far
   pal0 = 0; pal1 = 7                                       // VDU 19: the two colours (the system's 0-7)
+  rm = 0; re = 0; rs = 0                                   // a real unpacked (phase 6): mantissa, exponent, sign
+  dn = 0; dp = 0                                           // decimal's digits and exponent
+  pend = 0; dh = 0; dl = 0                                 // parsenum: where the number ended; its digits
+  sbuf = 0; slen = 0                                       // realstr's characters
 }
 
 // ---------------------------------------------------------------- the keyword table
@@ -550,7 +555,7 @@ AND element(e, kind) = VALOF
 AND varvalue(a, kind) = VALOF
 { SWITCHON kind INTO
   { CASE k_int: etype := t_int; RESULTIS !a
-    CASE k_num: etype := a!0; RESULTIS a!1
+    CASE k_num: etype := a!0; RESULTIS etype = t_real -> a + 1, a!1
     CASE k_str: etype := t_str; RESULTIS (a!0 -> a!0, emptystr)
   }
   RESULTIS 0
@@ -560,7 +565,8 @@ AND store(a, kind, v) BE
 { SWITCHON kind INTO
   { CASE k_int: !a := intval(v); RETURN
     CASE k_num: IF etype = t_str DO error(6, "Type mismatch")
-                a!0, a!1 := etype, v; RETURN
+                TEST etype = t_real THEN a!0, a!1, a!2 := t_real, v!0, v!1 ELSE a!0, a!1 := etype, v
+                RETURN
     CASE k_str: UNLESS etype = t_str DO error(6, "Type mismatch")
                 { LET need = v%0 / 4 + 1
                   IF a!1 < need DO a!0, a!1 := varalloc(need + 2), need + 2
@@ -570,9 +576,408 @@ AND store(a, kind, v) BE
   }
 }
 
+// ---------------------------------------------------------------- real numbers (phase 6, 06/12/2026)
+// A real is two words: m, the mantissa (unsigned, its top bit set; 0 for zero), and x = (e + 1024) << 1
+// | s, its exponent and sign: the value is (-1)^s * m * 2^(e - 32). That is BBC BASIC's precision (a
+// 32-bit mantissa) with a wider range. An expression's real (etype t_real) is the address of such a
+// pair: a temporary (newtmp, gone at the statement's end) or a variable's own cells. The arithmetic
+// unpacks into rm, re, rs; mkreal packs them into a new temporary.
+AND ult(a, b) = (a NEQV signbit) < (b NEQV signbit)   // unsigned a < b
+AND rex(r) = (r!1 >> 1) - 1024
+AND rsg(r) = r!1 & 1
+
+AND mkreal() = VALOF
+{ LET r = newtmp(2)
+  etype := t_real
+  TEST rm = 0 | re < -1000 THEN r!0, r!1 := 0, 0
+  ELSE
+  { IF re > 1000 DO error(20, "Too big")
+    r!0, r!1 := rm, (re + 1024) << 1 | rs
+  }
+  RESULTIS r
+}
+
+AND rk(m, e) = VALOF { rm, re, rs := m, e, 0; RESULTIS mkreal() }   // a constant
+AND realint(n) = VALOF
+{ TEST n < 0 THEN rnorm(-n, 0, 32, 1) ELSE rnorm(n, 0, 32, 0)
+  RESULTIS mkreal()
+}
+AND rv(v, t) = t = t_real -> v, realint(v)            // a number (of type t) as a real
+AND iv(v, t) = t = t_real -> rtrunc(v), v             // and as an integer
+AND rfactor() = VALOF                                  // a function's argument, as a real
+{ LET v = factor()
+  IF etype = t_str DO error(6, "Type mismatch")
+  RESULTIS rv(v, etype)
+}
+AND rcopy(r) = VALOF { rm, re, rs := r!0, rex(r), rsg(r); RESULTIS mkreal() }
+AND rneg(r) = VALOF { rm, re, rs := r!0, rex(r), 1 - rsg(r); RESULTIS mkreal() }
+AND rabs(r) = VALOF { rm, re, rs := r!0, rex(r), 0; RESULTIS mkreal() }
+AND rscale2(r, k) = VALOF { rm, re, rs := r!0, rex(r) + k, rsg(r); RESULTIS mkreal() }   // r * 2^k
+
+// (hi + lo / 2^32) * 2^(e - 32), sign s, normalised and rounded (half up) into rm, re, rs
+AND rnorm(hi, lo, e, s) BE
+{ IF hi = 0 DO
+  { IF lo = 0 DO { rm, re, rs := 0, 0, 0; RETURN }
+    hi, lo, e := lo, 0, e - 32
+  }
+  IF (hi >> 16) = 0 DO hi, lo, e := hi << 16 | lo >> 16, lo << 16, e - 16
+  IF (hi >> 24) = 0 DO hi, lo, e := hi << 8 | lo >> 24, lo << 8, e - 8
+  WHILE hi >= 0 DO hi, lo, e := hi << 1 | lo >> 31, lo << 1, e - 1
+  IF lo < 0 DO
+  { hi := hi + 1
+    IF hi = 0 DO hi, e := signbit, e + 1
+  }
+  rm, re, rs := hi, e, s
+}
+
+AND radd(a, b, neg) = VALOF                            // a + b, or a - b if neg is 1
+{ LET ma, ea, sa = a!0, rex(a), rsg(a)
+  LET mb, eb, sb = b!0, rex(b), rsg(b) NEQV neg
+  IF mb = 0 DO { rm, re, rs := ma, ea, sa; RESULTIS mkreal() }
+  IF ma = 0 DO { rm, re, rs := mb, eb, sb; RESULTIS mkreal() }
+  IF ea < eb | ea = eb & ult(ma, mb) DO                // a the larger
+  { LET t = ma
+    ma, mb := mb, t
+    t := ea; ea, eb := eb, t
+    t := sa; sa, sb := sb, t
+  }
+  { LET d, bh, bl = ea - eb, 0, 0
+    TEST d = 0 THEN bh := mb
+    ELSE TEST d < 32 THEN bh, bl := mb >> d, mb << (32 - d)
+    ELSE IF d < 64 DO bl := mb >> (d - 32)
+    TEST sa = sb THEN
+    { LET h = ma + bh
+      TEST ult(h, ma) THEN rnorm(h >> 1 | signbit, bl >> 1 | h << 31, ea + 1, sa)
+      ELSE rnorm(h, bl, ea, sa)
+    }
+    ELSE rnorm(ma - bh - (bl ~= 0 -> 1, 0), -bl, ea, sa)
+  }
+  RESULTIS mkreal()
+}
+
+AND rmul(a, b) = VALOF
+{ LET ma, mb = a!0, b!0
+  IF ma = 0 | mb = 0 DO { rm := 0; RESULTIS mkreal() }
+  { LET a1, a0, b1, b0 = ma >> 16, ma & #xFFFF, mb >> 16, mb & #xFFFF
+    LET p0, p1, p2, p3 = a0 * b0, a0 * b1, a1 * b0, a1 * b1
+    LET mid = p1 + p2
+    LET c1 = ult(mid, p1) -> #x10000, 0
+    LET lo = p0 + (mid << 16)
+    LET c2 = ult(lo, p0) -> 1, 0
+    rnorm(p3 + (mid >> 16) + c1 + c2, lo, rex(a) + rex(b), rsg(a) NEQV rsg(b))
+  }
+  RESULTIS mkreal()
+}
+
+AND rdiv(a, b) = VALOF                                 // 34 bits of quotient, one at a time
+{ LET ma, mb = a!0, b!0
+  LET r, rtop, qh, ql = ma, 0, 0, 0
+  IF mb = 0 DO error(18, "Division by zero")
+  IF ma = 0 DO { rm := 0; RESULTIS mkreal() }
+  FOR i = 1 TO 34 DO
+  { LET bit = 0
+    IF rtop ~= 0 | ~ult(r, mb) DO r, bit := r - mb, 1
+    qh := qh << 1 | ql >> 31
+    ql := ql << 1 | bit
+    rtop := r >> 31
+    r := r << 1
+  }
+  rnorm(qh, ql, rex(a) - rex(b) + 31, rsg(a) NEQV rsg(b))
+  RESULTIS mkreal()
+}
+
+AND rcmp(a, b) = VALOF                                 // <0, 0 or >0
+{ LET ma, mb, sa, sb = a!0, b!0, rsg(a), rsg(b)
+  LET c = 0
+  IF ma = 0 RESULTIS mb = 0 -> 0, sb -> 1, -1
+  IF mb = 0 RESULTIS sa -> -1, 1
+  UNLESS sa = sb RESULTIS sa -> -1, 1
+  { LET ea, eb = rex(a), rex(b)
+    c := ea > eb -> 1, ea < eb -> -1, ma = mb -> 0, ult(ma, mb) -> -1, 1
+  }
+  RESULTIS sa -> -c, c
+}
+
+AND rfits(r) = VALOF                                   // an integer's range (or nearer 0)?
+{ LET e = rex(r)
+  IF r!0 = 0 | e <= 31 RESULTIS TRUE
+  RESULTIS e = 32 & rsg(r) = 1 & r!0 = signbit
+}
+AND rtrunc(r) = VALOF                                  // towards 0 (BBC BASIC's A% = 2.7)
+{ LET m, e = r!0, rex(r)
+  LET v = 0
+  IF m = 0 | e <= 0 RESULTIS 0
+  UNLESS rfits(r) DO error(20, "Too big")
+  v := m >> (32 - e)
+  RESULTIS rsg(r) -> -v, v
+}
+AND rfloor(r) = VALOF                                  // INT
+{ LET v, m, e = rtrunc(r), r!0, rex(r)
+  IF rsg(r) & m ~= 0 & (e <= 0 | e < 32 & (m << e) ~= 0) DO v := v - 1
+  RESULTIS v
+}
+AND rround(r) = rfloor(radd(r, rk(signbit, 0), 0))   // to the nearest integer
+
+// ---- decimal: powers of ten, reading and writing
+AND ipow10(k) = VALOF { LET p = 1; FOR i = 1 TO k DO p := p * 10; RESULTIS p }
+AND rp10(k) = VALOF                                    // 10^k (k >= 0): 10^13 = 5^13 * 2^13 is exact
+{ LET r = realint(1)
+  WHILE k >= 13 DO { r := rmul(r, rscale2(realint(1220703125), 13)); k := k - 13 }
+  IF k > 9 DO { r := rmul(r, realint(1000)); k := k - 3 }
+  RESULTIS k = 0 -> r, rmul(r, realint(ipow10(k)))
+}
+AND rscale10(r, k) = VALOF                             // r * 10^k, in steps of at most 10^300
+{ WHILE k > 300 DO r, k := rmul(r, rp10(300)), k - 300
+  WHILE k < -300 DO r, k := rdiv(r, rp10(300)), k + 300
+  RESULTIS k >= 0 -> rmul(r, rp10(k)), rdiv(r, rp10(-k))
+}
+
+// a number at s%i (i < lim; s 0 for the program's text, with ptr as i): an integer if it has no . or
+// E and fits, else a real. Up to 18 significant digits are kept, in 64 bits (dh, dl), and rounded once
+// into a real; then the power of ten. pend: where it ended.
+AND dig10(d) BE                                        // dh:dl := dh:dl * 10 + d
+{ LET p = (dl & #xFFFF) * 10 + d
+  LET q = (dl >> 16) * 10 + (p >> 16)
+  dl := q << 16 | p & #xFFFF
+  dh := dh * 10 + (q >> 16)
+}
+AND parsenum(s, i, lim) = VALOF
+{ LET nd, k, real = 0, 0, FALSE
+  dh, dl := 0, 0
+  WHILE i < lim & isdigit(s%i) DO
+  { TEST nd < 18 THEN { dig10(s%i - '0'); IF dh | dl DO nd := nd + 1 } ELSE k := k + 1
+    i := i + 1
+  }
+  IF i < lim & s%i = '.' DO
+  { real := TRUE
+    i := i + 1
+    WHILE i < lim & isdigit(s%i) DO
+    { IF nd < 18 DO { dig10(s%i - '0'); k := k - 1; IF dh | dl DO nd := nd + 1 }
+      i := i + 1
+    }
+  }
+  IF i + 1 < lim & s%i = 'E' DO
+  { LET j, x, neg = i + 1, 0, FALSE
+    IF s%j = '-' | s%j = '+' DO { neg := s%j = '-'; j := j + 1 }
+    IF j < lim & isdigit(s%j) DO
+    { real := TRUE
+      WHILE j < lim & isdigit(s%j) DO { IF x < 10000 DO x := x * 10 + s%j - '0'; j := j + 1 }
+      k := k + (neg -> -x, x)
+      i := j
+    }
+  }
+  pend := i
+  IF ~real & k = 0 & dh = 0 & dl >= 0 DO { etype := t_int; RESULTIS dl }
+  IF dh = 0 & dl = 0 | k < -400 DO { rm := 0; RESULTIS mkreal() }
+  IF k > 400 DO error(20, "Too big")
+  rnorm(dh, dl, 64, 0)
+  RESULTIS rscale10(mkreal(), k)
+}
+
+// |r| as dn, nd significant digits (nd <= 9), times 10^(dp - nd + 1): dp is the first digit's power
+AND decimal(r, nd) BE
+{ LET a = rabs(r)
+  LET p = fdiv((rex(a) - 1) * 30103, 100000)
+  IF r!0 = 0 DO { dn, dp := 0, 0; RETURN }
+  FOR tries = 1 TO 4 DO
+  { LET n = rnearest(rscale10(a, nd - 1 - p))
+    TEST n < 0 | n >= ipow10(nd) THEN p := p + 1
+    ELSE TEST n < ipow10(nd - 1) THEN p := p - 1
+    ELSE { dn, dp := n, p; RETURN }
+  }
+  dn, dp := ipow10(nd - 1), p
+}
+AND rnearest(t) = VALOF                                // a real >= 0 rounded, or -1 if 2^31 or more
+{ LET m, e = t!0, rex(t)
+  LET v = 0
+  IF m = 0 RESULTIS 0
+  IF e > 31 RESULTIS -1
+  IF e <= 0 RESULTIS e = 0 -> 1, 0
+  v := (m >> (32 - e)) + ((m >> (31 - e)) & 1)
+  RESULTIS v < 0 -> -1, v
+}
+
+AND sput(c) BE { slen := slen + 1; sbuf%slen := c }
+AND sdigits(n, k) BE                                   // n's k digits (leading zeros too)
+{ LET d = VEC 10
+  FOR i = k - 1 TO 0 BY -1 DO { d!i := n MOD 10; n := n / 10 }
+  FOR i = 0 TO k - 1 DO sput('0' + d!i)
+}
+AND sint(n) BE                                         // an exponent
+{ IF n < 0 DO { sput('-'); n := -n }
+  IF n >= 10 DO sint(n / 10)
+  sput('0' + n MOD 10)
+}
+
+// r as PRINT shows it under @%-like f: byte 2 the format (0 general, 1 E, 2 fixed), byte 1 the digits
+AND realstr(r, f) = VALOF
+{ LET typ, nd = (f >> 16) & 255, (f >> 8) & 255
+  LET dg = VEC 10
+  LET s = 0
+  slen := 0
+  TEST typ = 2 THEN                                    // fixed: nd places
+  { LET n = rnearest(rscale10(rabs(r), nd))
+    TEST n < 0 THEN typ := 0
+    ELSE
+    { LET k, p = 1, n / 10
+      IF rsg(r) & n ~= 0 DO sput('-')
+      WHILE p > 0 DO k, p := k + 1, p / 10
+      IF k <= nd DO k := nd + 1
+      sdigits(n / ipow10(nd), k - nd)
+      IF nd > 0 DO { sput('.'); sdigits(n MOD ipow10(nd), nd) }
+    }
+  }
+  ELSE TEST typ = 1 THEN                               // E: nd significant digits
+  { IF rsg(r) & r!0 ~= 0 DO sput('-')
+    IF nd < 1 DO nd := 1
+    IF nd > 9 DO nd := 9
+    decimal(r, nd)
+    sdigits(dn / ipow10(nd - 1), 1)
+    IF nd > 1 DO { sput('.'); sdigits(dn MOD ipow10(nd - 1), nd - 1) }
+    sput('E'); sint(dp)
+  }
+  ELSE typ := 0
+  IF typ = 0 DO                                        // general: nd significant digits at most
+  { LET last = 0
+    IF rsg(r) & r!0 ~= 0 DO sput('-')
+    IF nd < 1 | nd > 9 DO nd := 9
+    decimal(r, nd)
+    FOR i = nd - 1 TO 0 BY -1 DO { dg!i := dn MOD 10; dn := dn / 10 }
+    last := nd - 1
+    WHILE last > 0 & dg!last = 0 DO last := last - 1
+    TEST dp < -1 | dp >= nd THEN                       // BBC BASIC: 0.05 is 5E-2
+    { sput('0' + dg!0)
+      IF last > 0 DO { sput('.'); FOR i = 1 TO last DO sput('0' + dg!i) }
+      sput('E'); sint(dp)
+    }
+    ELSE TEST dp >= 0 THEN
+    { FOR i = 0 TO dp DO sput('0' + dg!i)
+      IF last > dp DO { sput('.'); FOR i = dp + 1 TO last DO sput('0' + dg!i) }
+    }
+    ELSE
+    { sput('0'); sput('.')
+      FOR i = 0 TO last DO sput('0' + dg!i)
+    }
+  }
+  s := tmpstr(slen)
+  FOR i = 1 TO slen DO s%i := sbuf%i
+  etype := t_str
+  RESULTIS s
+}
+
+// ---- the functions: argument reduction, then short series
+// the series' coefficients, packed reals (k a word pair): sin's (-1)^k / (2k+1)!, cos's (-1)^k / (2k)!,
+// exp's 1 / k!, atn's (-1)^k / (2k+1), ln's 1 / (2k+1)
+AND sinc() = TABLE #x80000000, #x802, #xAAAAAAAB, #x7FD, #x88888889, #x7F4, #xD00D00D0, #x7E9, #xB8EF1D2B,
+            #x7DC, #xD7322B40, #x7CF, #xB092309D, #x7C0
+AND cosc() = TABLE #x80000000, #x802, #x80000000, #x801, #xAAAAAAAB, #x7F8, #xB60B60B6, #x7EF, #xD00D00D0,
+            #x7E2, #x93F27DBC, #x7D7, #x8F76C780, #x7C8, #xC9CBA546, #x7B9
+AND expc() = TABLE #x80000000, #x802, #x80000000, #x802, #x80000000, #x800, #xAAAAAAAB, #x7FC, #xAAAAAAAB,
+            #x7F8, #x88888889, #x7F4, #xB60B60B6, #x7EE, #xD00D00D0, #x7E8, #xD00D00D0, #x7E2,
+            #xB8EF1D2B, #x7DC, #x93F27DBC, #x7D6, #xD7322B40, #x7CE
+AND atnc() = TABLE #x80000000, #x802, #xAAAAAAAB, #x7FF, #xCCCCCCCD, #x7FC, #x92492492, #x7FD, #xE38E38E4,
+            #x7FA, #xBA2E8BA3, #x7FB, #x9D89D89E, #x7FA, #x88888889, #x7FB, #xF0F0F0F1, #x7F8
+AND lnc() = TABLE #x80000000, #x802, #xAAAAAAAB, #x7FE, #xCCCCCCCD, #x7FC, #x92492492, #x7FC, #xE38E38E4,
+           #x7FA, #xBA2E8BA3, #x7FA, #x9D89D89E, #x7FA, #x88888889, #x7FA, #xF0F0F0F1, #x7F8
+
+AND rhorn(x, c, n) = VALOF                             // c!0 + c!1 x + ... + c!n x^n (c's pairs), Horner's way
+{ LET s = c + 2 * n
+  FOR k = n - 1 TO 0 BY -1 DO s := radd(rmul(s, x), c + 2 * k, 0)
+  RESULTIS s
+}
+
+AND fsqr(x) = VALOF
+{ LET g = 0
+  IF x!0 = 0 RESULTIS x
+  IF rsg(x) DO error(21, "-ve root")
+  rm, re, rs := signbit, fdiv(rex(x), 2) + 1, 0
+  g := mkreal()
+  FOR i = 1 TO 6 DO g := rscale2(radd(g, rdiv(x, g), 0), -1)
+  RESULTIS g
+}
+
+AND fsincos(x, c) = VALOF                              // sin x (c 0) or cos x (c 1)
+{ LET n = rround(rmul(x, rk(#xA2F9836E, 0)))           // x / (pi / 2), then x less n * pi / 2 in two parts
+  LET r = 0
+  IF n > 1000000 | n < -1000000 DO error(23, "Accuracy lost")
+  r := radd(x, rmul(realint(n), rk(#xC90FDA00, 1)), 1)
+  r := radd(r, rmul(realint(n), rk(#xA22168C2, -23)), 1)
+  n := n + c
+  TEST (n & 1) = 0 THEN r := rmul(r, rhorn(rmul(r, r), sinc(), 6))   // sin r, or cos r for an odd quadrant
+  ELSE r := rhorn(rmul(r, r), cosc(), 7)
+  RESULTIS (n & 2) = 0 -> r, rneg(r)
+}
+AND fsin(x) = fsincos(x, 0)
+AND fcos(x) = fsincos(x, 1)
+AND ftan(x) = rdiv(fsincos(x, 0), fsincos(x, 1))
+
+AND fatn(x) = VALOF
+{ LET one, y, inv, add6 = realint(1), rabs(x), FALSE, FALSE
+  LET s = 0
+  IF rcmp(y, one) > 0 DO inv, y := TRUE, rdiv(one, y)
+  IF rcmp(y, rk(#x8930A2F5, -1)) > 0 DO                // beyond tan 15 degrees: atn y = pi/6 + atn y'
+  { LET r3 = rk(#xDDB3D743, 1)
+    y := rdiv(radd(rmul(y, r3), one, 1), radd(y, r3, 0))
+    add6 := TRUE
+  }
+  s := rmul(y, rhorn(rmul(y, y), atnc(), 8))
+  IF add6 DO s := radd(s, rk(#x860A91C1, 0), 0)
+  IF inv DO s := radd(rk(#xC90FDAA2, 1), s, 1)
+  RESULTIS rsg(x) -> rneg(s), s
+}
+AND fasn(x) = VALOF
+{ LET one = realint(1)
+  LET c = rcmp(rabs(x), one)
+  IF c > 0 DO error(21, "-ve root")
+  IF c = 0 DO { LET h = rk(#xC90FDAA2, 1); RESULTIS rsg(x) -> rneg(h), h }
+  RESULTIS fatn(rdiv(x, fsqr(radd(one, rmul(x, x), 1))))
+}
+AND facs(x) = radd(rk(#xC90FDAA2, 1), fasn(x), 1)
+
+AND fexp(x) = VALOF
+{ LET n, r = 0, 0
+  IF rcmp(x, realint(89)) > 0 DO error(24, "Exp range")
+  IF rcmp(x, realint(-710)) < 0 DO { rm := 0; RESULTIS mkreal() }
+  n := rround(rmul(x, rk(#xB8AA3B29, 1)))             // x / ln 2; x less n * ln 2 in two parts
+  r := radd(x, rmul(realint(n), rk(#xB1721700, 0)), 1)
+  r := radd(r, rmul(realint(n), rk(#xF7D1CF7A, -24)), 1)
+  RESULTIS rscale2(rhorn(r, expc(), 11), n)
+}
+
+AND fln(x) = VALOF                                     // e ln 2 + ln f, f in [0.71, 1.42)
+{ LET e, one, f, t, s = 0, realint(1), 0, 0, 0
+  IF x!0 = 0 | rsg(x) DO error(22, "Log range")
+  e := rex(x)
+  rm, re, rs := x!0, 0, 0
+  IF ult(x!0, #xB504F334) DO re, e := 1, e - 1
+  f := mkreal()
+  t := rdiv(radd(f, one, 1), radd(f, one, 0))          // ln f = 2 (t + t^3/3 + ...)
+  s := rscale2(rmul(t, rhorn(rmul(t, t), lnc(), 8)), 1)
+  RESULTIS radd(s, rmul(realint(e), rk(#xB17217F8, 0)), 0)
+}
+
+AND fpow(a, b) = VALOF                                 // a ^ b
+{ LET m, e = b!0, rex(b)
+  IF m = 0 | 0 < e <= 31 & (m << e) = 0 DO            // a whole power: by squaring
+  { LET n = rtrunc(b)
+    LET k, r, p = ABS n, realint(1), a
+    IF n < 0 DO p := rdiv(r, a)                        // (1/a)^k: underflows rather than overflows
+    UNTIL k = 0 DO
+    { IF (k & 1) ~= 0 DO r := rmul(r, p)
+      k := k >> 1
+      IF k DO p := rmul(p, p)
+    }
+    RESULTIS r
+  }
+  IF a!0 = 0 RESULTIS a
+  IF rsg(a) DO error(22, "Log range")
+  RESULTIS fexp(rmul(b, fln(a)))
+}
+
 // ---------------------------------------------------------------- expressions
 AND intval(v) = VALOF
 { IF etype = t_str DO error(6, "Type mismatch")
+  IF etype = t_real DO { etype := t_int; RESULTIS rtrunc(v) }
   RESULTIS v
 }
 
@@ -617,8 +1022,10 @@ AND compare(a, ta, b) = VALOF                          // a's type ta, b's etype
     RESULTIS a%0 - b%0
   }
   ELSE
-  { IF etype = t_str DO error(6, "Type mismatch")
-    RESULTIS (a < b -> -1, a > b -> 1, 0)
+  { LET tb = etype
+    IF tb = t_str DO error(6, "Type mismatch")
+    IF ta = t_int & tb = t_int RESULTIS (a < b -> -1, a > b -> 1, 0)
+    RESULTIS rcmp(rv(a, ta), rv(b, tb))
   }
 }
 
@@ -640,21 +1047,34 @@ AND binop(op, a, ta, b) = VALOF
     RESULTIS s
   }
   IF etype = t_str DO error(6, "Type mismatch")
+  { LET tb = etype                                     // + - * overflow to a real, as in BBC BASIC
+    SWITCHON op INTO
+    { CASE '+': CASE '-':
+        IF ta = t_int & tb = t_int DO
+        { LET r = op = '+' -> a + b, a - b
+          TEST op = '+' THEN IF ((a NEQV r) & (b NEQV r)) >= 0 DO { etype := t_int; RESULTIS r }
+          ELSE IF ((a NEQV b) & (a NEQV r)) >= 0 DO { etype := t_int; RESULTIS r }
+        }
+        RESULTIS radd(rv(a, ta), rv(b, tb), op = '-' -> 1, 0)
+      CASE '**':
+        IF ta = t_int & tb = t_int DO
+        { LET r = 0
+          IF -46341 < a < 46341 & -46341 < b < 46341 DO { etype := t_int; RESULTIS a * b }
+          r := rmul(realint(a), realint(b))
+          IF rfits(r) DO { etype := t_int; RESULTIS rtrunc(r) }
+          RESULTIS r
+        }
+        RESULTIS rmul(rv(a, ta), rv(b, tb))
+      CASE '/': RESULTIS rdiv(rv(a, ta), rv(b, tb))
+      CASE '^': RESULTIS fpow(rv(a, ta), rv(b, tb))
+    }
+    a, b := iv(a, ta), iv(b, tb)
+  }
   etype := t_int
   SWITCHON op INTO
-  { CASE '+': RESULTIS a + b
-    CASE '-': RESULTIS a - b
-    CASE '**': RESULTIS a * b
-    CASE '/': CASE tk_div: CASE tk_mod:
+  { CASE tk_div: CASE tk_mod:
       IF b = 0 DO error(18, "Division by zero")
-      IF op = '/' & a MOD b ~= 0 DO error(0, "No real numbers yet")
       RESULTIS op = tk_mod -> a MOD b, a / b
-    CASE '^':
-    { LET r = 1
-      IF b < 0 DO error(0, "No real numbers yet")
-      FOR i = 1 TO b DO r := r * a
-      RESULTIS r
-    }
     CASE tk_or: RESULTIS a | b
     CASE tk_eor: RESULTIS a NEQV b
     CASE tk_and: RESULTIS a & b
@@ -663,20 +1083,6 @@ AND binop(op, a, ta, b) = VALOF
     CASE 8: RESULTIS b >= 32 -> (a < 0 -> -1, 0), a < 0 -> ~((~a) >> b), a >> b
   }
   RESULTIS 0
-}
-
-// a number's digits at ptr (after its first, c)
-AND number(c) = VALOF
-{ LET v, big = c - '0', FALSE
-  WHILE isdigit(0%ptr) DO
-  { LET d = 0%ptr - '0'
-    TEST v > (maxint - d) / 10 THEN big := TRUE ELSE v := v * 10 + d
-    ptr := ptr + 1
-  }
-  IF 0%ptr = '.' | (0%ptr = 'E' & (isdigit(0%(ptr + 1)) | 0%(ptr + 1) = '-')) DO error(0, "No real numbers yet")
-  IF big DO error(20, "Too big")
-  etype := t_int
-  RESULTIS v
 }
 
 // a function's bracketed arguments: ( already taken for TAB( LEFT$( and the like
@@ -700,9 +1106,10 @@ AND valof(s) = VALOF                                   // VAL: a number at the s
 { LET i, v, neg = 1, 0, FALSE
   WHILE i <= s%0 & s%i = ' ' DO i := i + 1
   IF i <= s%0 & (s%i = '-' | s%i = '+') DO { neg := s%i = '-'; i := i + 1 }
-  WHILE i <= s%0 & isdigit(s%i) DO { v := v * 10 + s%i - '0'; i := i + 1 }
-  etype := t_int
-  RESULTIS neg -> -v, v
+  v := parsenum(s, i, s%0 + 1)
+  UNLESS neg RESULTIS v
+  IF etype = t_real RESULTIS rneg(v)
+  RESULTIS -v
 }
 
 AND rnd() = VALOF                                      // xorshift32
@@ -737,11 +1144,20 @@ AND factor() = VALOF
 
     CASE '0': CASE '1': CASE '2': CASE '3': CASE '4':
     CASE '5': CASE '6': CASE '7': CASE '8': CASE '9':
-      RESULTIS number(c)
-    CASE '.': error(0, "No real numbers yet")
+    CASE '.':
+    { LET v = parsenum(0, ptr - 1, maxint)
+      ptr := pend
+      RESULTIS v
+    }
 
-    CASE '-': { LET v = intval(factor()); RESULTIS -v }
-    CASE '+': RESULTIS intval(factor())
+    CASE '-':
+    { LET v = factor()
+      IF etype = t_str DO error(6, "Type mismatch")
+      IF etype = t_real RESULTIS rneg(v)
+      IF v = minint RESULTIS rneg(realint(v))
+      RESULTIS -v
+    }
+    CASE '+': { LET v = factor(); IF etype = t_str DO error(6, "Type mismatch"); RESULTIS v }
     CASE '(': RESULTIS arg1()
 
     CASE '&':
@@ -789,8 +1205,40 @@ AND factor() = VALOF
     }
     CASE tk_true: etype := t_int; RESULTIS -1
     CASE tk_false: etype := t_int; RESULTIS 0
-    CASE tk_abs: { LET v = intval(factor()); RESULTIS ABS v }
-    CASE tk_sgn: { LET v = intval(factor()); RESULTIS (v < 0 -> -1, v > 0 -> 1, 0) }
+    CASE tk_abs:
+    { LET v = factor()
+      IF etype = t_str DO error(6, "Type mismatch")
+      IF etype = t_real RESULTIS rabs(v)
+      IF v = minint RESULTIS rabs(realint(v))
+      RESULTIS ABS v
+    }
+    CASE tk_sgn:
+    { LET v = factor()
+      IF etype = t_str DO error(6, "Type mismatch")
+      IF etype = t_real DO v := v!0 = 0 -> 0, rsg(v) -> -1, 1
+      etype := t_int
+      RESULTIS (v < 0 -> -1, v > 0 -> 1, 0)
+    }
+    CASE tk_int:
+    { LET v = factor()
+      IF etype = t_str DO error(6, "Type mismatch")
+      IF etype = t_real DO v := rfloor(v)
+      etype := t_int
+      RESULTIS v
+    }
+    CASE tk_sqr: RESULTIS fsqr(rfactor())
+    CASE tk_sin: RESULTIS fsin(rfactor())
+    CASE tk_cos: RESULTIS fcos(rfactor())
+    CASE tk_tan: RESULTIS ftan(rfactor())
+    CASE tk_atn: RESULTIS fatn(rfactor())
+    CASE tk_asn: RESULTIS fasn(rfactor())
+    CASE tk_acs: RESULTIS facs(rfactor())
+    CASE tk_exp: RESULTIS fexp(rfactor())
+    CASE tk_ln: RESULTIS fln(rfactor())
+    CASE tk_log: RESULTIS rmul(fln(rfactor()), rk(#xDE5BD8A9, -1))
+    CASE tk_deg: RESULTIS rmul(rfactor(), rk(#xE52EE0D3, 6))
+    CASE tk_rad: RESULTIS rmul(rfactor(), rk(#x8EFA3513, -5))
+    CASE tk_pi: RESULTIS rk(#xC90FDAA2, 2)
     CASE tk_rnd:
       etype := t_int
       IF 0%ptr = '(' DO
@@ -798,7 +1246,8 @@ AND factor() = VALOF
         ptr := ptr + 1
         n := intval(arg1())
         IF n < 0 DO { seed := n; RESULTIS n }
-        IF n = 0 | n = 1 DO error(0, "No real numbers yet")
+        IF n = 0 DO { rnorm(seed, 0, 0, 0); RESULTIS mkreal() }   // the last number again
+        IF n = 1 DO { rnorm(rnd(), 0, 0, 0); RESULTIS mkreal() }  // 0 <= RND(1) < 1
         RESULTIS 1 + ((rnd() >> 1) MOD n)
       }
       RESULTIS rnd()
@@ -853,7 +1302,9 @@ AND factor() = VALOF
     CASE tk_strs:
     { LET hex = FALSE
       IF nextc() = '~' DO { hex := TRUE; ptr := ptr + 1 }
-      { LET s = numstr(intval(factor()), hex)
+      { LET v = factor()
+        LET s = etype = t_real & ~hex -> realstr(v, (statics!0 & #xFF000000) ~= 0 -> statics!0, #x90A),
+                numstr(intval(v), hex)
         etype := t_str
         RESULTIS s
       }
@@ -933,9 +1384,11 @@ AND doassign() BE
       store(a, kind, s)
     }
     ELSE
-    { LET old = varvalue(a, kind)
-      v := intval(v)
-      store(a, kind, (c = '+' -> old + v, old - v))
+    { LET tb = etype                                   // v's type
+      LET old = varvalue(a, kind)
+      LET ta = etype
+      etype := tb
+      store(a, kind, binop(c, old, ta, v))
     }
   }
   ELSE
@@ -990,7 +1443,7 @@ AND doprint() BE
         v := expr()
         TEST etype = t_str THEN outs(v)
         ELSE
-        { LET s = numstr(v, hex)
+        { LET s = etype = t_real & ~hex -> realstr(v, statics!0), numstr(intval(v), hex)
           IF just FOR i = s%0 + 1 TO width() DO out(' ')
           outs(s)
         }
@@ -1050,19 +1503,32 @@ AND numcell(a, kind) = kind = k_int -> a, a + 1        // where a numeric variab
 
 AND dofor() BE
 { LET kind, a, e, lim, step = 0, 0, 0, 0, 1
+  LET lt, st, isreal = t_int, t_int, FALSE
   UNLESS isnamestart(nextc()) DO error(34, "FOR variable")
   a := varref(TRUE)
   kind := vkind
   UNLESS kind = k_int | kind = k_num DO error(34, "FOR variable")
   expect('=', 4, "Mistake")
-  store(a, kind, intexpr())
+  { LET v = expr()
+    IF etype = t_str DO error(6, "Type mismatch")
+    store(a, kind, v)
+  }
   expect(tk_to, 36, "No TO")
-  lim := intexpr()
-  IF nextc() = tk_step DO { ptr := ptr + 1; step := intexpr() }
+  lim := expr(); lt := etype
+  IF nextc() = tk_step DO { ptr := ptr + 1; step := expr(); st := etype }
+  IF lt = t_str | st = t_str DO error(6, "Type mismatch")
+  isreal := kind = k_num & (a!0 = t_real | lt = t_real | st = t_real)
+  UNLESS isreal DO lim, step := iv(lim, lt), iv(step, st)
   FOR i = forsp - 1 TO 0 BY -1 IF forstk!(i * forsize) = a DO { forsp := i; BREAK }
   IF forsp >= maxfor DO error(35, "Too many FORs")
   e := forstk + forsp * forsize
-  e!0, e!1, e!2, e!3, e!4, e!5 := a, kind, lim, step, ptr, curline
+  e!0, e!1, e!2, e!3, e!4, e!5, e!6 := a, kind, lim, step, ptr, curline, isreal
+  IF isreal DO                                         // the variable, limit and step all reals
+  { LET l, s = rv(lim, lt), rv(step, st)
+    e!7, e!8, e!9, e!10 := l!0, l!1, s!0, s!1
+    UNLESS a!0 = t_real DO { LET v = realint(a!1); a!0, a!1, a!2 := t_real, v!0, v!1 }
+    e!3 := rsg(s) -> -1, 1
+  }
   forsp := forsp + 1
 }
 
@@ -1078,8 +1544,17 @@ AND donext() BE
       forsp := i + 1
     }
     e := forstk + (forsp - 1) * forsize
-    v := !numcell(e!0, e!1) + e!3
-    !numcell(e!0, e!1) := v
+    TEST e!6 THEN
+    { LET a = e!0
+      LET r = radd(a + 1, e + 9, 0)
+      a!1, a!2 := r!0, r!1
+      v := rcmp(r, e + 7)                              // v and e!2 compared as the integers do
+      e!2 := 0
+    }
+    ELSE
+    { v := !numcell(e!0, e!1) + e!3
+      !numcell(e!0, e!1) := v
+    }
     IF e!3 >= 0 & v <= e!2 | e!3 < 0 & v >= e!2 DO
     { ptr, curline := e!4, e!5
       escchk()
@@ -1483,6 +1958,7 @@ AND callproc(t) = VALOF
   { ptr := ptr + 1
     { IF nargs >= maxargs DO error(31, "Arguments")
       args!nargs := expr()
+      IF etype = t_real DO args!nargs := rcopy(args!nargs)   // not a variable's cells: PROCa(B, A)
       types!nargs := etype
       nargs := nargs + 1
       UNLESS nextc() = ',' BREAK
@@ -1938,6 +2414,12 @@ AND doprintfile() BE
       { chbput(r, 0); chbput(r, v%0)
         FOR i = v%0 TO 1 BY -1 DO chbput(r, v%i)
       }
+      ELSE TEST etype = t_real THEN                    // &FF, the mantissa (sign in its top bit) low byte
+      { LET m = v!0 = 0 -> 0, v!0 & ~signbit | rsg(v) << 31   // first, then the exponent + 128
+        chbput(r, #xFF)
+        FOR s = 0 TO 24 BY 8 DO chbput(r, m >> s)
+        chbput(r, v!0 = 0 -> 0, rex(v) + 128)
+      }
       ELSE
       { v := intval(v)
         chbput(r, #x40)
@@ -1971,7 +2453,14 @@ AND doinputfile() BE
         etype := t_int
         store(a, kind, v)
       }
-      ELSE TEST t = #xFF THEN error(0, "No real numbers yet")
+      ELSE TEST t = #xFF THEN
+      { LET m, x = 0, 0
+        FOR s = 0 TO 24 BY 8 DO m := m | chrdx(r) << s
+        x := chrdx(r)
+        IF kind = k_str DO error(6, "Type mismatch")
+        rm, re, rs := x = 0 -> 0, m | signbit, x - 128, m >> 31
+        store(a, kind, mkreal())
+      }
       ELSE error(0, "Bad data")
     }
   } REPEAT
@@ -2093,6 +2582,7 @@ LET start() = VALOF
   localstk, pbuf, evbuf := getvec(maxlocal * localsize), getvec(maxname + 1), getvec(linewords)
   emptystr := getvec(1)
   vduq := getvec(9)
+  sbuf := getvec(16)
   gfxinit()
   emptystr!0 := 0
   kwinit()

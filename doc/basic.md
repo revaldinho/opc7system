@@ -1,4 +1,4 @@
-# OPC7 BASIC (design and progress, 05/12/2026)
+# OPC7 BASIC (design and progress, 06/12/2026)
 
 A BBC BASIC-like interpreter, written from scratch in BCPL (`software/basic.b`), run from the CLI as
 `BASIC.BIN`, so that it has the memory from 0x20000 up. The CLI keeps the file management (renaming,
@@ -24,7 +24,7 @@ Decided (05/12/2026):
 | 3 | `DEF PROC`, `DEF FN`, parameters, `LOCAL`, recursion; `EVAL` | done 05/12/2026 |
 | 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `OSCLI` | done 05/12/2026 (not `OPENUP`) |
 | 5 | Graphics and sound-free extras: `CLS`, `MODE`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `CLG`, `VDU`; `TIME`, `RND` | done 05/12/2026 |
-| 6 | Real numbers: two words, about BBC BASIC's 40-bit precision; `SIN`, `COS`, `SQR`, `LOG`... | |
+| 6 | Real numbers: two words, BBC BASIC's 32-bit mantissa; `SIN`, `COS`, `SQR`, `LOG`... | done 06/12/2026 |
 
 Left out for now: the inline assembler, and the `?` and `!` memory operators (memory is addressed by
 word here: they need some thought). Possible later: BASIC V's `WHILE`, `CASE` and multi-line `IF`.
@@ -82,6 +82,28 @@ directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xF
   command" (the CLI does the rest). `OSCLI` does the same with a string.
 - Files are closed by `CLOSE#0` and when BASIC ends (`QUIT`, or the end of its input).
 
+**Real numbers (phase 6, 06/12/2026).** A real is two words: the mantissa, 32 bits with its top bit
+set (BBC BASIC's precision), and the exponent and sign. A variable's three value words are its type
+and the two; an array element of `A()` likewise. In an expression a real is the address of its two
+words: a temporary (reset at each statement, like temporary strings) or a variable's own cells, so
+reading a variable copies nothing; a procedure's real arguments are copied, as its parameters are
+set one at a time.
+- As in BBC BASIC, `+`, `-` and `*` of integers give a real when the result overflows; `/` and `^`
+  always give a real; `DIV`, `MOD`, `AND` and the like truncate reals to integers, as does assigning
+  to an integer variable (`A%=2.7` is 2); `INT` rounds down.
+- The arithmetic is in BCPL, on 32-bit words: rounding to nearest (half up), the product from four
+  16-bit products, the quotient a bit at a time. Numbers are read to 18 significant digits (in 64
+  bits) and rounded once. `PRINT` and `STR$` follow `@%`: general (G), E or fixed, up to 9 digits.
+- The functions reduce their argument, then sum a short series by Horner's rule with the
+  coefficients as packed reals: `SIN` and `COS` from x less a multiple of pi/2 (in two parts, so the
+  reduction is accurate), `EXP` from x less a multiple of ln 2, `LN` from the mantissa in [0.71,
+  1.42), `ATN` reduced below tan 15 degrees; `SQR` by Newton's method; `TAN`, `ASN`, `ACS`, `LOG`,
+  `DEG` and `RAD` from those. They are within one or two units of the last bit.
+- `PRINT#` writes a real as `&FF`, the mantissa (its sign in the top bit, low byte first) and the
+  exponent + 128, as BBC BASIC does.
+- `basicdemos/sphere.bas` (the program used to compare piTubeDirect and Beeb816 in BBC BASIC; with
+  `MODE 0` for `MODE 4`) takes 0.52 s on the simulated system (54 MHz, CG).
+
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
 scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a wide ellipse). The
 drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
@@ -108,9 +130,11 @@ key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and 
 
 ## Differences from BBC BASIC so far
 
-- No real numbers yet. `/` gives an integer when the division is exact, else the error "No real
-  numbers yet"; so do `RND(1)`, `^` with a negative power and numbers with a `.` or an exponent.
-  Integer overflow wraps (BBC BASIC would change to a real).
+- Reals have a wider exponent range than BBC BASIC's (about 1E-300 to 1E300; BBC BASIC's ends near
+  1.7E38), and `EXP` allows up to 89 as BBC BASIC does.
+- Brandy uses 64-bit doubles, so it differs in the last of 9 digits at times, and in its formats:
+  this BASIC follows BBC BASIC II (`0.05` prints as `5E-2`, exponents aren't padded, `STR$` uses 9
+  digits unless `@%`'s top byte is set).
 - `QUIT` (as in Brandy) returns to the CLI.
 - Files: no `OPENUP` yet (the card's files are written from their start, not changed in place), and
   `PTR#` of a file being written can't move. `BGET#` at the end gives `&FE`, then the error "Eof"
@@ -157,7 +181,7 @@ simulation (CG, 54 MHz) the loop, `FNfib(15)` and the sieve take 18, 11 and 16 c
 
 `software/basictests/`: each `prog.bas` is a program, each `session.txt` lines typed at the prompt.
 `caches.bas` and `rerun.txt` check the caches; `files.bas` and `saveload.txt` the files (written in
-`build/` natively, on the card image in simulation), `ours-files.txt` their errors and star commands, `ours-graphics.txt` the graphics (the calls BASIC makes, natively; on the system, `POINT`'s answers). `check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
+`build/` natively, on the card image in simulation), `ours-files.txt` their errors and star commands, `reals.bas` the real numbers (their functions checked against tolerances, since Brandy's doubles can differ in the last digit), `ours-reals.txt` what Brandy does differently (formats, `STR$`) and the errors, `ours-graphics.txt` the graphics (the calls BASIC makes, natively; on the system, `POINT`'s answers). `check.sh` builds BASIC natively (cintsys) and compares its output with Brandy's for each of them
 (`ours-*.txt` use what Brandy lacks, and aren't compared). `check.sh stdin` writes
 `software/basic.stdin`, all of the tests typed in turn, which `system/sysrun.sh basic` runs on the
 simulated system and compares with `software/basic.expected` (CG=1 too).
