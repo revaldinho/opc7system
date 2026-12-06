@@ -36,7 +36,25 @@ with `!` runs. `CALL`'s parameter list isn't supported. An `ON ERROR` handler no
 returns to the prompt (as Brandy). Tests: `sound.bas`, `onerror.txt` (against Brandy); `ours-width.txt`,
 `ours-call.txt` (the system only: natively `CALL` just prints its address).
 
-Left out for now: the inline assembler. The `?` and `!` memory operators (06/12/2026) use byte
+**The inline assembler** (06/12/2026): `[ ... ]` assembles OPC7 code, statements separated by `:` and
+line ends, in `opc7asm.py`'s syntax: `[pred.]mnemonic dst, src, imm` (predicates `1 0 z nz c nc mi pl`;
+registers `r0`-`r15`, `pc`, `psr`; the long forms `ljsr lmov lsto lld` also as `dst, imm20`), mnemonics
+in lower case, operands any BASIC expression. Each word is `pred<<28 | op<<24 | dst<<20 | src<<16 | imm`,
+checked against `opc7asm.py` for every mnemonic and predicate. **`P%` and labels are word addresses**
+(the hardware's unit, as ARM BASIC uses the ARM's; decided 06/12/2026): `P%=code% DIV 4` after `DIM
+code% n`, and `CALL`/`USR` take the byte address (`CALL code%`, `USR(label*4)`). `.label` sets a
+variable to `P%`; `OPT n`: 1 lists (the word address, the words, the text), 2 reports errors (without
+it an undefined name is `P%`, so forward labels work in a first pass, and ranges aren't checked), 4
+stores the code at `O%` while assembling for `P%`; `[` starts with `OPT 3`. `EQUD a, b...`; `EQUS s`
+(four characters a word, low byte first, the last padded with 0s); `\` or `;` comments. Differences
+from `opc7asm.py`: a register where a value belongs (`add r1, r2, r3`) is an error, not the number 3;
+a missing register is an error, not a warning. Code in SDRAM is above 0x7FFF: jump to it with the
+20-bit forms (`lmov pc, label`, `ljsr`). Test: `ours-asm.txt` (the system: `USR` 55 and 5050, a
+listing at &3000, the errors).
+
+The native build (Cintcode, for the tests) can't reach more than 32K bytes for calls within a section,
+which BASIC's code now exceeds: `cint/basicplat.h` makes its early functions globals (the OPC7 builds are
+unchanged) and `start()` sits mid-file. The `?` and `!` memory operators (06/12/2026) use byte
 addresses, as `PAGE`, `TOP` and `DIM X% n` do; `!` is 4 bytes, low first, at any address. Possible later: BASIC V's `WHILE`, `CASE` and multi-line `IF`.
 
 ## How it works

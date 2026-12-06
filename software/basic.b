@@ -71,6 +71,7 @@ STATIC {
   etype = 0; vkind = 0; isarr = FALSE
   tmpvec = 0; tmpbase = 0; tmptop = 0
   oldb0 = -1; oldb1 = 0; escount = 0; timeoff = 0; seed = 12345
+  asmopt = 3; asmsoft = FALSE                              // the assembler's OPT; an undefined name is P% (pass 1)
   emptystr = 0
   dataline = 0; dataptr = 0                                // READ's place: its line, after its item
   calldepth = 0; localstk = 0; lsp = 0; fnval = 0; fntype = 0
@@ -1172,7 +1173,10 @@ AND factor() = VALOF
       }
     }
     a := varref(FALSE)
-    UNLESS a DO error(26, "No such variable")
+    UNLESS a DO
+    { IF asmsoft DO { etype := t_int; RESULTIS statics!('P' - '@') }   // the assembler, errors off: a forward label
+      error(26, "No such variable")
+    }
     TEST vkind = k_int THEN { etype := t_int; a := !a } ELSE a := varvalue(a, vkind)
     RESULTIS 0%ptr = '?' | 0%ptr = '!' -> indirect(a), a
   }
@@ -1482,6 +1486,95 @@ AND doassign() BE
     ptr := ptr + 1
     store(a, kind, expr())
   }
+}
+
+AND start() = VALOF                                  // (mid-file: the native build's Cintcode calls reach +-32K bytes)
+{ LET mem, words = 0, 0
+  plat_init()
+  conin, conout := input(), output()
+  chans := getvec(maxch * chsize)
+  FOR i = 0 TO maxch * chsize DO chans!i := 0
+  startarg := plat_arg()
+  kwname, kwflag, kwlist := getvec(255), getvec(255), getvec(255)
+  statics, hasht := getvec(26), getvec(hashsize - 1)
+  ibuf, lbuf, nbuf, errbuf := getvec(linewords), getvec(70), getvec(maxname + 1), getvec(70)
+  forstk, repstk, substk := getvec(maxfor * forsize), getvec(2 * maxrep), getvec(2 * maxsub)
+  tmpvec := getvec(tmpwords + 64)
+  localstk, pbuf, evbuf := getvec(maxlocal * localsize), getvec(maxname + 1), getvec(linewords)
+  emptystr := getvec(1)
+  vduq := getvec(9)
+  sbuf := getvec(16)
+  gfxinit()
+  emptystr!0 := 0
+  kwinit()
+  ctinit()
+  vcache, icache, lcache := getvec(vcsize * 4), getvec(icsize * 2), getvec(lcsize * 2)
+  ncache := getvec(ncsize * 5)
+  FOR i = 0 TO 26 DO statics!i := 0
+  statics!0 := #x90A                                   // @%
+  words := plat_memsize()
+  mem := getvec(words)
+  UNLESS mem DO { writes("OPC7 BASIC: no memory*n"); RESULTIS 20 }
+  page := mem * 4
+  himem := mem + words
+  tmpbase := tmpvec
+  donew()
+  oldb0 := -1
+  writef("OPC7 BASIC*n*n")
+  errlev := level()
+  errlab, endlab, quitlab := lab_err, lab_end, lab_quit
+  GOTO lab_end
+
+lab_err:
+  tmpbase, calldepth, lsp := tmpvec, 0, 0
+  asmsoft := FALSE
+  selectinput(conin); selectoutput(conout)
+  IF loadscb DO { endstream(loadscb); loadscb := 0 }
+  IF savescb DO { endstream(savescb); savescb := 0 }
+  IF onerrptr DO                                       // ON ERROR: its statements, the stacks emptied
+  { forsp, repsp, subsp := 0, 0, 0
+    ptr, curline := onerrptr, onerrline
+    execute()
+    GOTO lab_end
+  }
+  newl()
+  outs(errmsg)
+  IF errline DO { writes(" at line "); outs(numstr(errline, FALSE)) }
+  newl()
+
+lab_end:
+  tmpbase, calldepth, lsp := tmpvec, 0, 0
+  onerrptr := 0                                        // back at the prompt: the default handler (as Brandy)
+  IF startarg DO                                       // BASIC name: CHAIN name
+  { LET s = startarg
+    startarg := 0
+    curline := 0
+    doload(s)
+    dorun()
+    execute()
+  }
+  { IF count DO newl()
+    out('>')
+    UNLESS readline() BREAK
+    { LET i = 1
+      WHILE i <= lbuf%0 & lbuf%i = ' ' DO i := i + 1
+      IF i > lbuf%0 LOOP
+      curline := 0
+      TEST isdigit(lbuf%i) THEN progline(i, -1)       // a program line
+      ELSE
+      { LET len = 0
+        curline := 0
+        len := tokenise(lbuf, i, ibuf * 4)
+        0%(ibuf * 4 + len) := 13
+        ptr := ibuf * 4
+        execute()
+      }
+    }
+  } REPEAT
+
+lab_quit:
+  chcloseall()
+  RESULTIS 0
 }
 
 AND doprint() BE
@@ -1825,6 +1918,182 @@ AND doauto() BE
     insertline(n, ibuf * 4, len)
     n := n + step
   } REPEAT
+}
+
+// ---------------------------------------------------------------- the inline assembler
+// [ ... ]: OPC7 code at P%, a word address (and O% with OPT 4), as ../../opc/opc7/opc7asm.py writes it:
+// [pred.]mnemonic dst, src, imm (pred 1, 0, z, nz, c, nc, mi, pl), or the long forms' dst, imm20. Each word
+// is pred<<28 | op<<24 | dst<<20 | src<<16 | imm. .label sets a variable to P%; OPT n (1 list, 2 errors,
+// 4 store at O%); EQUD; EQUS (four characters a word, the last padded with 0s); \ or ; a comment.
+AND assemble() BE
+{ asmopt := 3
+  { LET c = nextc()
+    IF c = ']' DO { ptr := ptr + 1; RETURN }
+    TEST c = ':' THEN ptr := ptr + 1
+    ELSE TEST c = 13 THEN { UNLESS nextline() RETURN }   // (the immediate line: its end ends the assembly)
+    ELSE asmstmt()
+  } REPEAT
+}
+
+AND asmword(w) BE
+{ LET p = statics!('P' - '@')
+  TEST (asmopt & 4) ~= 0 THEN
+  { LET o = statics!('O' - '@')
+    !o := w
+    statics!('O' - '@') := o + 1
+  }
+  ELSE !p := w
+  statics!('P' - '@') := p + 1
+}
+
+AND asmname(v) = VALOF                                // a word of letters and digits into v (a string)
+{ LET n, c = 0, 0%ptr
+  WHILE (c & -256) = 0 & (isletter(c) | isdigit(c)) & n < 15 DO { n := n + 1; v%n := c; ptr := ptr + 1; c := 0%ptr }
+  v%0 := n
+  RESULTIS n
+}
+
+AND asmeq(v, s) = VALOF
+{ UNLESS v%0 = s%0 RESULTIS FALSE
+  FOR i = 1 TO s%0 UNLESS v%i = s%i RESULTIS FALSE
+  RESULTIS TRUE
+}
+
+AND asmreg() = VALOF                                  // a register here (ptr moved past it), or -1
+{ LET p, c, n = ptr, 0%ptr, 0
+  IF c = 'r' & isdigit(0%(p + 1)) DO
+  { p := p + 1
+    WHILE isdigit(0%p) DO { n := n * 10 + 0%p - '0'; p := p + 1 }
+    IF n > 15 | (ctab!(0%p) & c_alnum) ~= 0 | 0%p = '%' | 0%p = '$' RESULTIS -1
+    ptr := p
+    RESULTIS n
+  }
+  IF c = 'p' & 0%(p + 1) = 'c' & (ctab!(0%(p + 2)) & c_alnum) = 0 DO { ptr := p + 2; RESULTIS 15 }
+  IF c = 'p' & 0%(p + 1) = 's' & 0%(p + 2) = 'r' & (ctab!(0%(p + 3)) & c_alnum) = 0 DO { ptr := p + 3; RESULTIS 0 }
+  RESULTIS -1
+}
+
+AND asmval() = VALOF                                  // an expression's value (an undefined name: P% unless OPT 2)
+{ LET v = 0
+  asmsoft := (asmopt & 2) = 0
+  v := intexpr()
+  asmsoft := FALSE
+  RESULTIS v
+}
+
+AND asmrange(ok) BE IF ~ok & (asmopt & 2) ~= 0 DO error(0, "Out of range")
+
+AND asmstmt() BE
+{ LET s, p0, c, w, n = ptr, statics!('P' - '@'), 0, 0, 0
+  LET name = VEC 4
+  IF 0%ptr = '.' DO                                   // a label
+  { LET a = 0
+    ptr := ptr + 1
+    a := varref(TRUE)
+    etype := t_int
+    store(a, vkind, p0)
+  }
+  c := nextc()
+  IF c = '\' | c = ';' DO { UNTIL 0%ptr = ':' | 0%ptr = 13 DO ptr := ptr + 1; asmlist(s, p0); RETURN }
+  IF c = ':' | c = 13 | c = ']' DO { asmlist(s, p0); RETURN }
+  UNLESS asmname(name) DO error(0, "Bad mnemonic")
+  TEST asmeq(name, "OPT") THEN asmopt := intexpr()
+  ELSE TEST asmeq(name, "EQUD") THEN
+    { asmword(asmval()); UNLESS nextc() = ',' BREAK; ptr := ptr + 1 } REPEAT
+  ELSE TEST asmeq(name, "EQUS") THEN
+  { LET t = strexpr()
+    FOR i = 0 TO t%0 / 4 DO
+    { LET w = 0
+      FOR j = 3 TO 0 BY -1 DO { LET k = 4 * i + j + 1; w := w << 8 | (k <= t%0 -> t%k, 0) }
+      IF 4 * i < t%0 DO asmword(w)
+    }
+  }
+  ELSE
+  { LET pred, op, ops, d, sr, v, long = 0, -1, 0, 0, 0, 0, FALSE
+    LET reg = VEC 2
+    IF 0%ptr = '.' DO                                  // a predicate
+    { LET pv = TABLE 0, 2, 4, 6, 8, 10, 12, 14
+      LET pn = TABLE 0, 0, 0, 0, 0, 0, 0, 0
+      pn!0, pn!1, pn!2, pn!3, pn!4, pn!5, pn!6, pn!7 := "1", "0", "z", "nz", "c", "nc", "mi", "pl"
+      pred := -1
+      FOR i = 0 TO 7 IF asmeq(name, pn!i) DO pred := pv!i
+      IF pred < 0 DO error(0, "Bad predicate")
+      ptr := ptr + 1
+      UNLESS asmname(name) DO error(0, "Bad mnemonic")
+    }
+    { LET m = "mov movt xor and or not cmp sub add bperm ror lsr jsr asr rol mulstep halt rti putpsr getpsr bext bdep scmp divstep out in sto ld ljsr lmov lsto lld "
+      LET i, k = 1, 0
+      WHILE i <= m%0 & op < 0 DO
+      { LET j = 1
+        WHILE j <= name%0 & m%(i + j - 1) = name%j DO j := j + 1
+        IF j > name%0 & m%(i + name%0) = ' ' DO op := k
+        UNTIL m%i = ' ' DO i := i + 1
+        i, k := i + 1, k + 1
+      }
+    }
+    IF op < 0 DO error(0, "Bad mnemonic")
+    long := op >= 28
+    c := nextc()
+    UNLESS c = ':' | c = 13 | c = ']' | c = '\' | c = ';' DO
+    { { LET r = 0
+        IF ops = 3 DO error(16, "Syntax error")
+        nextc()
+        r := asmreg()
+        TEST r >= 0 THEN reg!ops := r
+        ELSE
+        { UNLESS ops = 2 | (ops = 1 & long) DO error(0, "Register expected")
+          v := asmval()
+          reg!ops := -1
+        }
+        ops := ops + 1
+        UNLESS nextc() = ',' BREAK
+        ptr := ptr + 1
+      } REPEAT
+      IF ops = 3 & reg!2 >= 0 DO error(0, "Bad operand")   // (the third is a value: a register there is a mistake)
+    }
+    IF ops >= 1 DO d := reg!0
+    IF ops >= 2 & reg!1 >= 0 DO sr := reg!1
+    TEST long & ops = 2 & reg!1 < 0 THEN              // dst, imm20
+    { TEST op = 29 & d ~= 15 THEN asmrange(-#x80000 <= v <= #x7FFFF) ELSE asmrange(-#x80000 <= v <= #xFFFFF)
+      v := v & #xFFFFF
+    }
+    ELSE
+    { UNLESS op = 1 | op = 9 | op = 24 | op = 25 DO asmrange(-#x8000 <= v <= #x7FFF)   // movt bperm out in: any 16 bits
+      v := v & #xFFFF
+    }
+    asmword(pred << 28 | op << 24 | d << 20 | sr << 16 | v)
+  }
+  c := nextc()
+  IF c = '\' | c = ';' DO UNTIL 0%ptr = ':' | 0%ptr = 13 DO ptr := ptr + 1
+  UNLESS 0%ptr = ':' | 0%ptr = 13 | 0%ptr = ']' DO error(16, "Syntax error")
+  asmlist(s, p0)
+}
+
+AND asmhex(v, n) BE FOR i = n - 1 TO 0 BY -1 DO out("0123456789ABCDEF"%((v >> (4 * i) & 15) + 1))
+
+AND asmlist(s, p0) BE                                 // OPT 1: the address, the words (two a line), the text
+{ LET p1, e = statics!('P' - '@'), ptr
+  UNLESS (asmopt & 1) ~= 0 RETURN
+  WHILE e > s & 0%(e - 1) = ' ' DO e := e - 1
+  IF count DO newl()
+  asmhex(p0, 5)
+  FOR a = p0 TO p1 - 1 DO
+  { LET w = (asmopt & 4) ~= 0 -> !(statics!('O' - '@') - (p1 - a)), !a
+    IF a = p0 + 2 DO asmtext(s, e)
+    IF a > p0 & (a - p0) REM 2 = 0 DO asmhex(a, 5)
+    out(' '); asmhex(w, 8)
+  }
+  IF p1 - p0 <= 2 DO asmtext(s, e)
+  IF count DO newl()
+}
+
+AND asmtext(s, e) BE                                  // the statement's text from column 25, then a new line
+{ WHILE count < 25 DO out(' ')
+  FOR p = s TO e - 1 DO
+  { LET c = 0%p
+    TEST c < #x80 THEN out(c) ELSE TEST kwname!c THEN outs(kwname!c) ELSE out('?')
+  }
+  newl()
 }
 
 AND dorun() BE
@@ -2233,6 +2502,7 @@ AND execute() = VALOF
           ENDCASE
         }
         CASE tk_clg: doclg(); ENDCASE
+        CASE '[': assemble(); LOOP
         CASE tk_width: prwidth := intexpr(); ENDCASE
         CASE tk_call:
         { LET a = intexpr()
@@ -2687,92 +2957,4 @@ AND progline(i, n) = VALOF
   IF n > 32767 DO error(0, "Line number too big")
   insertline(n, ibuf * 4, tokenise(lbuf, i, ibuf * 4))
   RESULTIS n
-}
-
-LET start() = VALOF
-{ LET mem, words = 0, 0
-  plat_init()
-  conin, conout := input(), output()
-  chans := getvec(maxch * chsize)
-  FOR i = 0 TO maxch * chsize DO chans!i := 0
-  startarg := plat_arg()
-  kwname, kwflag, kwlist := getvec(255), getvec(255), getvec(255)
-  statics, hasht := getvec(26), getvec(hashsize - 1)
-  ibuf, lbuf, nbuf, errbuf := getvec(linewords), getvec(70), getvec(maxname + 1), getvec(70)
-  forstk, repstk, substk := getvec(maxfor * forsize), getvec(2 * maxrep), getvec(2 * maxsub)
-  tmpvec := getvec(tmpwords + 64)
-  localstk, pbuf, evbuf := getvec(maxlocal * localsize), getvec(maxname + 1), getvec(linewords)
-  emptystr := getvec(1)
-  vduq := getvec(9)
-  sbuf := getvec(16)
-  gfxinit()
-  emptystr!0 := 0
-  kwinit()
-  ctinit()
-  vcache, icache, lcache := getvec(vcsize * 4), getvec(icsize * 2), getvec(lcsize * 2)
-  ncache := getvec(ncsize * 5)
-  FOR i = 0 TO 26 DO statics!i := 0
-  statics!0 := #x90A                                   // @%
-  words := plat_memsize()
-  mem := getvec(words)
-  UNLESS mem DO { writes("OPC7 BASIC: no memory*n"); RESULTIS 20 }
-  page := mem * 4
-  himem := mem + words
-  tmpbase := tmpvec
-  donew()
-  oldb0 := -1
-  writef("OPC7 BASIC*n*n")
-  errlev := level()
-  errlab, endlab, quitlab := lab_err, lab_end, lab_quit
-  GOTO lab_end
-
-lab_err:
-  tmpbase, calldepth, lsp := tmpvec, 0, 0
-  selectinput(conin); selectoutput(conout)
-  IF loadscb DO { endstream(loadscb); loadscb := 0 }
-  IF savescb DO { endstream(savescb); savescb := 0 }
-  IF onerrptr DO                                       // ON ERROR: its statements, the stacks emptied
-  { forsp, repsp, subsp := 0, 0, 0
-    ptr, curline := onerrptr, onerrline
-    execute()
-    GOTO lab_end
-  }
-  newl()
-  outs(errmsg)
-  IF errline DO { writes(" at line "); outs(numstr(errline, FALSE)) }
-  newl()
-
-lab_end:
-  tmpbase, calldepth, lsp := tmpvec, 0, 0
-  onerrptr := 0                                        // back at the prompt: the default handler (as Brandy)
-  IF startarg DO                                       // BASIC name: CHAIN name
-  { LET s = startarg
-    startarg := 0
-    curline := 0
-    doload(s)
-    dorun()
-    execute()
-  }
-  { IF count DO newl()
-    out('>')
-    UNLESS readline() BREAK
-    { LET i = 1
-      WHILE i <= lbuf%0 & lbuf%i = ' ' DO i := i + 1
-      IF i > lbuf%0 LOOP
-      curline := 0
-      TEST isdigit(lbuf%i) THEN progline(i, -1)       // a program line
-      ELSE
-      { LET len = 0
-        curline := 0
-        len := tokenise(lbuf, i, ibuf * 4)
-        0%(ibuf * 4 + len) := 13
-        ptr := ibuf * 4
-        execute()
-      }
-    }
-  } REPEAT
-
-lab_quit:
-  chcloseall()
-  RESULTIS 0
 }

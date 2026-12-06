@@ -66,6 +66,59 @@ Division by zero
 
 Division by zero
 >NEW
+>10 REM the inline assembler: USR(code%) is A%+(A%-1)+...+1
+>20 DIM code% 100
+>30 FOR pass=0 TO 2 STEP 2
+>40 P%=code% DIV 4
+>50 [OPT pass
+>60 .sum mov r4, r0        \ the total
+>70 .loop add r4, r1       ; add r1, then count it down
+>80 sub r1, r0, 1:nz.lmov pc, loop
+>90 mov r1, r4
+>100 mov pc, r13
+>110 ]
+>120 NEXT
+>130 A%=10:PRINT USR(code%)
+>140 A%=100:PRINT USR(sum*4)
+>150 REM a listing, at a fixed address (O% holds the code)
+>155 FOR pass=4 TO 7 STEP 3
+>160 P%=&3000:O%=code% DIV 4
+>170 [OPT pass
+>180 .start ljsr r13, sub2:z.mov pc, r13
+>190 .sub2 EQUD &12345678, -1
+>200 EQUS "OPC7!"
+>210 ]
+>215 NEXT
+>220 PRINT ~start, ~sub2, ~P%, ~O%-code% DIV 4
+>RUN
+        55
+      5050
+03000                    OPT pass
+03000 1CD03002           .start ljsr r13, sub2
+03001 40FD0000           z.mov pc, r13
+03002 12345678 FFFFFFFF  .sub2 EQUD &12345678, -1
+03004 3743504F 00000021  EQUS "OPC7!"
+      3000      3002      3006         6
+>[OPT 2: ljsr r13, nowhere ]
+
+No such variable
+>[OPT 0: foo r1 ]
+
+Bad mnemonic
+>[OPT 2: mov r1, r2, 40000 ]
+
+Out of range
+>[OPT 0: mov r1, r2, 40000 ]
+>[OPT 0: add r1, 5 ]
+
+Register expected
+>[OPT 0: add r1, r2, r3 ]
+
+Bad operand
+>[OPT 0: q.add r1, r2 ]
+
+Bad predicate
+>NEW
 >10 DIM C% 15
 >20 C%!0=&08120000:C%!4=&08130000:C%!8=&00FD0000
 >30 A%=1:X%=20:Y%=300
