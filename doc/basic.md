@@ -107,7 +107,7 @@ set one at a time.
 **ClockSP5** (github.com/dp111/ClockSP5, GPL-3.0, kept outside this repository), the BBC BASIC
 timing program, compares a BASIC with a 2 MHz BBC Model B. On the board (06/12/2026, CG): on
 average 120 MHz-equivalent (60 times the BBC B); real loops 135-295, trig/log 166, integer loops
-82-105, strings 106, procedure calls 84, `GOSUB` 54 (it searches the program each time). The
+82-105, strings 106, procedure calls 84, `GOSUB` 54 (it searched the program each time; 162 with a cache of line numbers, average 131). The
 targets for speeding BASIC up come from it.
 
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are

@@ -27,6 +27,7 @@ MANIFEST {
   maxargs = 16
   vcsize = 256                                      // varref's cache (a power of 2)
   icsize = 64                                       // doif's (where a false IF goes on)
+  lcsize = 64                                       // dogoto's (a line number's line)
   c_letter = 1; c_digit = 2; c_at = 4; c_alnum = 3; c_namestart = 5   // ctab's classes
   maxch = 8                                         // open files (channels 1 to maxch)
   ch_scb = 0; ch_write = 1; ch_ptr = 2; ch_ext = 3; ch_peek = 4; ch_eofrd = 5; ch_name = 6
@@ -76,6 +77,7 @@ STATIC {
   ctab = 0                                                 // each character's class (c_...)
   vcache = 0                                               // varref's cache
   icache = 0                                               // doif's
+  lcache = 0                                               // dogoto's
   optab = 0                                                // each operator's precedence (exprp)
   chans = 0                                                // the channels (maxch of chsize words)
   conin = 0; conout = 0                                    // the console's streams
@@ -426,6 +428,7 @@ AND clearvars() BE
 { FOR i = 0 TO hashsize - 1 DO hasht!i := 0
   FOR i = 0 TO vcsize - 1 DO vcache!(i * 4) := 0
   FOR i = 0 TO icsize - 1 DO icache!(i * 2) := 0
+  FOR i = 0 TO lcsize - 1 DO lcache!(i * 2) := -1
   lomem := (top + 3) / 4 + 1
   vartop := lomem
   forsp, repsp, subsp := 0, 0, 0
@@ -1454,9 +1457,16 @@ AND doprint() BE
   UNLESS last = ';' DO newl()
 }
 
+// GOTO, GOSUB, ON, THEN n: a line number's line is found once (lcache, by its number: emptied with
+// the other caches whenever the program changes or runs)
 AND dogoto(n) BE
-{ LET l = findline(n)
-  IF atend(l) | lineno(l) ~= n DO error(41, "No such line")
+{ LET h = lcache + (n & (lcsize - 1)) * 2
+  LET l = h!1
+  UNLESS h!0 = n DO
+  { l := findline(n)
+    IF atend(l) | lineno(l) ~= n DO error(41, "No such line")
+    h!0, h!1 := n, l
+  }
   curline, ptr := l, l + 3
   escchk()
 }
@@ -2603,7 +2613,7 @@ LET start() = VALOF
   emptystr!0 := 0
   kwinit()
   ctinit()
-  vcache, icache := getvec(vcsize * 4), getvec(icsize * 2)
+  vcache, icache, lcache := getvec(vcsize * 4), getvec(icsize * 2), getvec(lcsize * 2)
   FOR i = 0 TO 26 DO statics!i := 0
   statics!0 := #x90A                                   // @%
   words := plat_memsize()
