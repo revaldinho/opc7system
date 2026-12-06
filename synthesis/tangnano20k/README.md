@@ -50,8 +50,8 @@ much heap or stack fail there (see Results).
 The GW2AR-18 has a 64 Mbit SDRAM in the package, 2M x 32 bits (4 banks of 2048 rows of 256
 columns), on internal pins that yosys, nextpnr and apicula know by their port names (`O_sdram_*`,
 `IO_sdram_dq`): they need no constraints. `../../system/hardware/sdram_ctrl.v` drives it at 54 MHz, one word
-an access: closed page (ACTIVATE, then READ or WRITE with auto precharge), CAS latency 2, a refresh
-every 13 us. Its clock is the system clock inverted, from an ODDR in the clock pin's I/O cell
+an access: open page since 06/12/2026 (closed page before: ACTIVATE, then READ or WRITE with auto
+precharge; see the results below), CAS latency 2, a refresh every 13 us. Its clock is the system clock inverted, from an ODDR in the clock pin's I/O cell
 (`GOWIN` defined), so the SDRAM samples each command half a cycle after it is set, and the phase
 doesn't depend on routing. The system (`../../system/hardware/opc7hsys.v` with `SDRAM` 1) puts all the RAM,
 0x02000-0xFFFFF, in it: an access holds the CPU port's wait input high for about 6 cycles, the two
@@ -76,10 +76,10 @@ is delayed 8 ns in the testbenches (`T_CLK`) to put its window in the same place
 The default system (23/11/2026) has an instruction cache of 4K words (8K until 25/11/2026: see below) and a data cache of 4K words in
 front of the SDRAM (`../../system/hardware/opc7_cache.v`): direct mapped, 8 word lines, tags and data in block
 RAM, a hit answering in one cycle. The data cache is write-through, without allocation on a store
-(a store hit updates its word), with a 4 word write buffer (`../../system/hardware/opc7_memsys.v`, which also
+(a store hit updates its word), with an 8 word write buffer (4 until 06/12/2026; `../../system/hardware/opc7_memsys.v`, which also
 shares the SDRAM between the two caches' line fills and the buffer's writes: the buffer is emptied
-before a fill, so a fill reads every earlier store). A fill is one SDRAM burst: an ACTIVATE, then a
-READ in each of 8 SDRAM cycles, about 13 SDRAM cycles in all. The caches are invalidated by a system
+before a fill, so a fill reads every earlier store). A fill is one SDRAM burst: a READ in each of 8
+SDRAM cycles, after a PRECHARGE and an ACTIVATE if its row isn't open. The caches are invalidated by a system
 reset and by an OUT to 0x30 (bit 0 instructions, bit 1 data), which the loader's g does. 34 of the
 46 block RAMs are in use: the ROM 8, the instruction cache 16 for data and 1 for tags, the data
 cache 8 and 1.
@@ -325,3 +325,30 @@ command is set (default `RATIO`: the inverted clock's phase). `MHZ` (54, 81, 94.
   (the run was then stopped), heapqsort, eval, ex7, enig and heapsort among them.
 - In simulation at both ratios, and at 81 MHz: hello, fact, cmptest and echo, with no model errors. The 54 MHz
   system on the board after the change: hello, fact, eval, heapsort and aes128 pass.
+
+### The open-page SDRAM controller, 06/12/2026
+
+`sys_tb.v`'s `+memstats` showed where the time went (BASIC's ClockSP5 loops, CG, the board's configuration in
+simulation): about 28% of all cycles were stores waiting for the 4 word write buffer, each word a closed-page
+access of about 6 SDRAM cycles. So:
+- `sdram_ctrl.v` is open-page: each bank keeps its last row open, and a write to an open row is one WRITE
+  from idle, a single SDRAM cycle. Another row in a bank precharges it and activates the row once the bank's
+  timer allows (tRAS and tRC from its ACTIVATE, tWR from its last WRITE); a refresh precharges all banks
+  first. The bank is now the word address's bits 9:8, so each 256 words (a row) is in the next bank: code,
+  globals, heap and stack keep rows open in different banks. `sdram_model.v` stores its words in the same
+  order (so `ram.hex` loads straight in) and now also checks tWR before a PRECHARGE, and a WRITE while
+  read data is on the bus.
+- `opc7_memsys.v`: the arbiter keeps to the write buffer while it has more, so writes go back to back, a
+  word an SDRAM cycle; and the buffer is 8 words (2% fewer cycles than 4 in these loops).
+- In simulation (cycles, the procedure call and integer REPEAT loops): 19.1M and 20.1M before; 16.3M and
+  17.6M open-page; 15.0M and 15.8M with back-to-back writes and the bank timers; 14.7M and 15.4M with 8 words.
+- Checked: sysall 59/59 in the SDRAM configuration (81 MHz, ratio 2), both compilers; hello and fact in
+  Icarus with no model errors. Verilator's runs report "WRITE data not driven" (before the change too): an
+  artefact of its delay handling, not in Icarus. 54 MHz at ratio 1 with caches fails before and after (its
+  capture can't be at 2.5 cycles, as above).
+- Built: 81.49 MHz (16 seeds, 75.3-81.5; 85.2 for the last build before): the critical path is the
+  instruction cache's tag to the CPU's operand address, as before, not the new logic. The cause of the drop
+  is still to be found.
+- On the board: sysboard 77 pass with both compilers (13 skipped; basic needs a longer limit, now its
+  default). ClockSP5 average 141.6 -> 170.1 MHz (procedure call 73.8 -> 110.7); RSelpBM 9.55 -> 7.63 s;
+  RStextBM 0.33 -> 0.27 s.

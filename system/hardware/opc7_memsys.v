@@ -19,7 +19,7 @@
 // Nothing here is reset by a system reset (a break), only by rst_n: what has been started finishes,
 // and what is in the write buffer is still written.
 module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, INIT_US = 200,
-                     LINE = 8, WB_DEPTH = 4, ROM_AW = 12) (
+                     LINE = 8, WB_DEPTH = 8, ROM_AW = 12) (
   input clk, input rst_n,
   input i_req, input [19:0] i_addr, output i_valid, output i_done,
   input d_req, input [19:0] d_addr, output d_valid, output d_done,
@@ -86,7 +86,7 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
     if (!rst_n) g <= G_NONE;
     else if (g == G_NONE) begin
       if (c_ready && !r_start && !r_busy) g <= !w_empty ? G_W : d_req ? G_D : i_req ? G_I : G_NONE;
-    end else if (ack) g <= G_NONE;
+    end else if (ack) g <= g == G_W && wb_n > 1 ? G_W : G_NONE;   // (writes back to back: a word an SDRAM cycle)
   assign rdata = r_v ? rom_data : c_rdata;
   assign i_valid = (g == G_I && rvalid) || (r_v && !r_d), i_done = (g == G_I && ack) || (r_l && !r_d);
   assign d_valid = (g == G_D && rvalid) || (r_v && r_d),  d_done = (g == G_D && ack) || (r_l && r_d);

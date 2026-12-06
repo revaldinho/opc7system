@@ -158,6 +158,20 @@ module sys_tb;
   integer pcs_n = 0, pcs_f = 0;
   initial if ($value$plusargs("pcsample=%d", pcs_n)) pcs_f = $fopen("pcs.txt", "w");
   always @(negedge clk) if (pcs_n > 0 && cycles % pcs_n == 0) $fwrite(pcs_f, "%h\n", sys.cpu.ex_pc_q - 20'd1);
+  // +memstats (06/12/2026): with SDRAM and caches, where the cycles go, at the end: the cycles each CPU
+  // port waited, the line fills, the words written and the cycles a store waited for a full buffer
+  integer ms_iw = 0, ms_dw = 0, ms_bw = 0, ms_if = 0, ms_df = 0, ms_wr = 0, ms_wf = 0, ms_rd = 0;
+  generate if (SDRAM && CACHE) begin : memstats
+    always @(negedge clk) if (!halted) begin
+      if (sys.iwait) ms_iw = ms_iw + 1;
+      if (sys.dwait) ms_dw = ms_dw + 1;
+      if (sys.iwait && sys.dwait) ms_bw = ms_bw + 1;
+      if (sys.cached_ram.i_fd) ms_if = ms_if + 1;
+      if (sys.cached_ram.d_fd) ms_df = ms_df + 1;
+      if (sys.cached_ram.w_push) ms_wr = ms_wr + 1;
+      if (sys.cached_ram.w_full && sys.dwait) ms_wf = ms_wf + 1;
+    end
+  end endgenerate
   // the end
   always @(negedge clk) begin
     cycles = cycles + 1;
@@ -171,6 +185,9 @@ module sys_tb;
       if (pcs_f != 0) $fclose(pcs_f);
       if (VIDEO && $test$plusargs("frame")) begin -> dump_frame; #1; end
       $display("");
+      if ($test$plusargs("memstats"))
+        $display("sys_tb memstats: cycles %0d; I waits %0d, D waits %0d (both %0d); I fills %0d, D fills %0d; words written %0d, waits on a full buffer %0d",
+                 cycles, ms_iw, ms_dw, ms_bw, ms_if, ms_df, ms_wr, ms_wf);
       $display("sys_tb: %0s at cycle %0d, %0d characters sent, PC 0x%05x", halted ? "halted" : "stopped (maxcycles)", halt_cycle, nchars, sys.cpu.PC_q);
       $finish;
     end

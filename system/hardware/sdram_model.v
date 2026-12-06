@@ -21,7 +21,7 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
   integer     errors = 0, i;
   reg         open [0:3];
   reg  [10:0] row [0:3];
-  realtime    t_act [0:3], t_pre [0:3], t_last_ref, t_ref_done, t_first;
+  realtime    t_act [0:3], t_pre [0:3], t_wr [0:3], t_last_ref, t_ref_done, t_first;
   reg  [2:0]  cl = 3'd2;
   reg         moded = 1'b0, precharged_all = 1'b0;
   integer     init_refs = 0;
@@ -33,7 +33,7 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
   assign dq = dq_en ? dq_drv : 32'bz;
 
   initial begin
-    for (i = 0; i < 4; i = i + 1) begin open[i] = 1'b0; t_act[i] = -1e9; t_pre[i] = -1e9; end
+    for (i = 0; i < 4; i = i + 1) begin open[i] = 1'b0; t_act[i] = -1e9; t_pre[i] = -1e9; t_wr[i] = -1e9; end
     for (i = 0; i < (1 << 21); i = i + 1) mem[i] = 32'h0;
     t_last_ref = -1; t_ref_done = -1e9; t_first = -1;
   end
@@ -44,7 +44,7 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
   end endtask
 
   wire [3:0] cmd = {cs_n, ras_n, cas_n, we_n};
-  wire [20:0] waddr = {ba, row[ba], addr[7:0]};
+  wire [20:0] waddr = {row[ba], ba, addr[7:0]};   // (the order sdram_ctrl maps word addresses to, so mem is in word order)
   always @(posedge clk_d) begin
     if (t_first < 0) t_first = $realtime;
     // read data: stage cl-1 is driven after this edge
@@ -74,6 +74,8 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
             mem[waddr] = {dqm[3] ? mem[waddr][31:24] : dq[31:24], dqm[2] ? mem[waddr][23:16] : dq[23:16],
                           dqm[1] ? mem[waddr][15:8] : dq[15:8], dqm[0] ? mem[waddr][7:0] : dq[7:0]};
             if (dq === 32'bz) err("WRITE data not driven");   // (x bits are the CPU's: its registers start unknown)
+            if (dq_en) err("WRITE while read data is on the bus");
+            t_wr[ba] = $realtime;
           end else begin
             rd_pipe[0] <= mem[waddr];
             rd_v[0] <= 1'b1;
@@ -86,6 +88,7 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
         4'b0010: begin                                 // PRECHARGE (A10: all banks)
           for (i = 0; i < 4; i = i + 1) if (addr[10] || ba == i) begin
             if (open[i] && $realtime - t_act[i] < T_RAS) err("PRECHARGE within tRAS of ACTIVATE");
+            if (open[i] && $realtime - t_wr[i] < T_WR) err("PRECHARGE within tWR of WRITE");
             if (open[i] || !moded) t_pre[i] = $realtime;
             open[i] = 1'b0;
           end

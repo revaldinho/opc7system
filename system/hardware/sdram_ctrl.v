@@ -22,8 +22,13 @@
 // output while clk is high and D1 while it is low, for the cycle after the edge that loads them (with
 // RATIO 1 they are constant). Otherwise (simulation) a register pair does the same.
 //
-// Each access is closed-page: ACTIVATE, then READ or WRITE with auto precharge (A10 high), so every
-// bank is idle between accesses and refresh needs no precharge first. Read data is captured CAP_T
+// Open-page (06/12/2026; closed-page before, every access an ACTIVATE and an auto precharge): each bank
+// keeps its last row open. An access to a bank's open row is its READs or WRITE alone; a write to one
+// is sent from idle, a single SDRAM cycle. Another row in the bank precharges the bank and activates
+// the row, once the bank's timer (bwait) allows: tRAS and tRC from its ACTIVATE, tWR from its last
+// WRITE. A refresh first precharges every bank (if any is open), once all their timers allow. The bank is the word address's bits
+// 9:8, so each 256 words (a row's) is in the next bank: code, globals, heap and stack keep rows open
+// in different banks. Read data is captured CAP_T
 // cycles of clk after the READ command is registered (default 3 SDRAM cycles). With CAS latency 2 the
 // SDRAM drives it tAC after its clock edge a cycle after the READ, half a cycle after clk's, plus the
 // clock's and data's delays through the pins. On the Tang Nano 20K at 54 MHz (bring-up test,
@@ -54,21 +59,26 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
   localparam integer T_RCD = max2(2, cyc(20)), T_RP = cyc(20), T_RC = cyc(66), T_RAS = cyc(45),
                      T_RFC = cyc(70), T_WR = max2(2, cyc(15)), T_MRD = 2,
                      CAP_C = (CAP_T + RATIO - 1) / RATIO,             // the capture, in SDRAM cycles
-                     // the waits after a READ and a WRITE (the next ACTIVATE comes W + 1 cycles later):
-                     // tRC and tRAS + tRP from the ACTIVATE, tRP after the precharge, the data captured
-                     W_RD = max2(max2(CAP_C + 1, T_RC - T_RCD - 1), max2(T_RAS + T_RP - T_RCD - 1, T_RP)),
-                     W_WR = max2(max2(T_RC - T_RCD - 1, T_RAS + T_RP - T_RCD - 1), T_WR + T_RP - 1),
                      REF_CYCLES = 13000 * 1000 / P_PS,
                      INIT_CYCLES = INIT_US * (CLK_KHZ / RATIO) / 1000;
 
   localparam [3:0] C_NOP = 4'b0111, C_ACT = 4'b0011, C_READ = 4'b0101, C_WRITE = 4'b0100,
                    C_PRE = 4'b0010, C_REF = 4'b0001, C_MRS = 4'b0000;
-  localparam S_INIT = 0, S_PRE = 1, S_IREF = 2, S_MRS = 3, S_IDLE = 4, S_RW = 5, S_WAIT = 6, S_REF = 7;
+  localparam S_INIT = 0, S_PRE = 1, S_IREF = 2, S_MRS = 3, S_IDLE = 4, S_RW = 5, S_WAIT = 6, S_REF = 7,
+             S_PRE1 = 8, S_ACT1 = 9, S_PREALL = 10;
+  // the SDRAM cycles from a bank's ACTIVATE, and from its last WRITE, to a PRECHARGE
+  localparam integer W_ACT = max2(T_RAS, T_RC - T_RP), W_WRP = T_WR + 1;
 
   reg  [3:0]  cmd = C_NOP;
-  reg  [2:0]  state = S_INIT, next = S_INIT;
+  reg  [3:0]  state = S_INIT, next = S_INIT;
+  reg  [3:0]  bopen = 4'b0000;             // each bank's row is open
+  reg  [10:0] brow [0:3];                  // and which
+  reg  [3:0]  bwait [0:3];                 // the SDRAM cycles before each bank may be precharged
+  initial for (bi = 0; bi < 4; bi = bi + 1) begin bwait[bi] = 0; brow[bi] = 0; end
+  wire        pre_ok = bwait[0] == 0 && bwait[1] == 0 && bwait[2] == 0 && bwait[3] == 0;
   reg  [15:0] cnt = 0;                     // init delay, or the wait before next
   reg  [3:0]  irefs = 0;
+  integer     bi;
   reg  [11:0] ref_cnt = 0;
   reg         ref_due = 1'b0, inited = 1'b0;
   localparam  BW = $clog2(BURST);
@@ -102,10 +112,12 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
   assign sdram_dq = dq_oe ? dq_out : 32'bz;
   assign ready = inited && state == S_IDLE;
 
-  // the word address as bank, row and column: consecutive words share a row
-  wire [1:0]  a_bank = a_addr[20:19];
-  wire [10:0] a_row = a_addr[18:8];
+  // the word address as bank, row and column: a row is 256 consecutive words, the next 256 in the next bank
+  wire [1:0]  a_bank = a_addr[9:8];
+  wire [10:0] a_row = a_addr[20:10];
   wire [7:0]  a_col = a_addr[7:0];
+  wire [1:0]  r_bank = addr[9:8];          // (the request's, in idle)
+  wire [10:0] r_row = addr[20:10];
 
   // the read data captures
   generate if (RATIO == 1) begin : half_neg
@@ -131,15 +143,17 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
     if (rd_t[CAP_T+RATIO-1]) rdata_l <= sdram_dq;
     if (!rst_n) begin
       state <= S_INIT; cnt <= 0; inited <= 1'b0; ref_due <= 1'b0; irefs <= 0; ref_cnt <= 0;
+      for (bi = 0; bi < 4; bi = bi + 1) bwait[bi] <= 0;
       cmd <= C_NOP; dq_oe <= 1'b0;
     end else if (en) begin
       cmd <= C_NOP;
       dq_oe <= 1'b0;
+      for (bi = 0; bi < 4; bi = bi + 1) if (bwait[bi] != 0) bwait[bi] <= bwait[bi] - 1'b1;
       if (ref_cnt == REF_CYCLES - 1) begin ref_cnt <= 0; ref_due <= 1'b1; end else ref_cnt <= ref_cnt + 1'b1;
       case (state)
         S_INIT: if (cnt == INIT_CYCLES) state <= S_PRE; else cnt <= cnt + 1'b1;
         S_PRE: begin                       // PRECHARGE ALL
-          cmd <= C_PRE; sdram_addr <= 11'h400;
+          cmd <= C_PRE; sdram_addr <= 11'h400; bopen <= 4'b0000;
           cnt <= T_RP; next <= S_IREF; irefs <= 0; state <= S_WAIT;
         end
         S_IREF: begin                      // 8 AUTO REFRESH
@@ -152,21 +166,49 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
         end
         S_IDLE:
           if (ref_due) begin
-            cmd <= C_REF; ref_due <= 1'b0;
-            cnt <= T_RFC; next <= S_IDLE; state <= S_WAIT;
+            if (bopen != 0) begin if (pre_ok) state <= S_PREALL; end
+            else begin
+              cmd <= C_REF; ref_due <= 1'b0;
+              cnt <= T_RFC; next <= S_IDLE; state <= S_WAIT;
+            end
           end else if (req && !ack) begin  // (the cycle of an ack, req is still the last access's)
             a_we <= we; a_burst <= burst && !we; a_wdata <= wdata;
             a_addr <= burst && !we ? addr & ~(BURST - 1) : addr; rd_k <= 0; cap_k <= 0;
-            cmd <= C_ACT; sdram_ba <= addr[20:19]; sdram_addr <= addr[18:8];
-            cnt <= T_RCD - 1; next <= S_RW; state <= S_WAIT;
+            if (bopen[r_bank] && brow[r_bank] == r_row) begin
+              if (we) begin                // a write to an open row: now
+                cmd <= C_WRITE; sdram_ba <= r_bank; sdram_addr <= {3'b000, addr[7:0]};
+                dq_out <= wdata; dq_oe <= 1'b1; ack <= 1'b1;
+                if (bwait[r_bank] < W_WRP) bwait[r_bank] <= W_WRP;
+              end else state <= S_RW;
+            end else if (bopen[r_bank]) begin
+              state <= S_PRE1;
+            end else begin
+              cmd <= C_ACT; sdram_ba <= r_bank; sdram_addr <= r_row;
+              bopen[r_bank] <= 1'b1; brow[r_bank] <= r_row; bwait[r_bank] <= W_ACT;
+              cnt <= T_RCD - 1; next <= S_RW; state <= S_WAIT;
+            end
           end
-        S_RW: begin                        // READ or WRITE, the last of a burst with auto precharge
+        S_PRE1: if (bwait[a_bank] == 0) begin   // PRECHARGE the bank, then ACTIVATE the row
+          cmd <= C_PRE; sdram_ba <= a_bank; sdram_addr <= 11'h000; bopen[a_bank] <= 1'b0;
+          cnt <= T_RP; next <= S_ACT1; state <= S_WAIT;
+        end
+        S_ACT1: begin
+          cmd <= C_ACT; sdram_ba <= a_bank; sdram_addr <= a_row;
+          bopen[a_bank] <= 1'b1; brow[a_bank] <= a_row; bwait[a_bank] <= W_ACT;
+          cnt <= T_RCD - 1; next <= S_RW; state <= S_WAIT;
+        end
+        S_PREALL: begin                    // PRECHARGE ALL, before a refresh
+          cmd <= C_PRE; sdram_addr <= 11'h400; bopen <= 4'b0000;
+          cnt <= T_RP; next <= S_IDLE; state <= S_WAIT;
+        end
+        S_RW: begin                        // READ or WRITE (the row stays open)
           cmd <= a_we ? C_WRITE : C_READ;
-          sdram_addr <= {!a_burst || rd_k == BURST - 1, 2'b00, a_col | rd_k};   // A10: auto precharge
-          if (a_we) begin dq_out <= a_wdata; dq_oe <= 1'b1; ack <= 1'b1; end
+          sdram_ba <= a_bank; sdram_addr <= {3'b000, a_col | rd_k};
+          if (a_we) begin dq_out <= a_wdata; dq_oe <= 1'b1; ack <= 1'b1; if (bwait[a_bank] < W_WRP) bwait[a_bank] <= W_WRP; end
           rd_k <= rd_k + 1'b1;
-          if (!a_burst || rd_k == BURST - 1) begin
-            cnt <= a_we ? W_WR : W_RD; next <= S_IDLE; state <= S_WAIT;
+          if (a_we) state <= S_IDLE;
+          else if (!a_burst || rd_k == BURST - 1) begin
+            cnt <= CAP_C + 2; next <= S_IDLE; state <= S_WAIT;   // the words captured, the bus free
           end
         end
         S_WAIT: if (cnt <= 1) state <= next; else cnt <= cnt - 1'b1;
