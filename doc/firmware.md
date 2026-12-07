@@ -239,7 +239,8 @@ Redirect a call.
 - **Exit:** C set and r1 the old routine's address, so the new one can pass calls on to it with
   `ljsr` (or a tail `lmov pc`); not a slot: C clear, r1 0. Corrupt: r1-r7, flags.
 - **Notes:** the new routine must keep the call's conventions. The vectors are reset at the next
-  `g` (and reset), so a program never inherits another's redirection. The CPC's equivalent is
+  `g` (and reset), and the CLI puts back its own when a program it ran ends, so a program never
+  inherits another's redirection. The CPC's equivalent is
   patching the RAM jump block; here the vector is data, so no cache flush is needed.
 
 #### KL SET INTERRUPT (0x0808)
@@ -255,7 +256,8 @@ Give an interrupt source a handler.
 - **The handler** is called by the ROM's interrupt handler with `jsr r13`, r1 the source and
   interrupts off. It must clear its event (write its bit, 1 << source, to the pending register,
   I/O 0x50; or for the UART's levels, read or fill the UART), may change r1-r4 and the flags
-  only, and returns with `mov pc, r13`. Handlers are removed at the next `g`.
+  only, and returns with `mov pc, r13`. Handlers are removed at the next `g`, and when a program the CLI ran ends (the CLI also stops
+  timer 2).
 - **Related:** KL SET VECTOR.
 
 ### TXT: the text screen (pack 1, 0x0820)

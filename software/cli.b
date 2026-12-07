@@ -16,6 +16,10 @@ GLOBAL { cwd: ug2; line: ug2 + 1; words: ug2 + 2; nwords: ug2 + 3; quitting: ug2
 
 MANIFEST {
   con_out = #xFFF03                                     // the system space (opc7sys_defs.s)
+  int_h = #xFFF08; n_int_h = 8                          // a program's interrupt handlers (KL SET INTERRUPT)
+  gra_state = #xFFF27; n_gra_state = 4                  // the screen mode and the graphics pen
+  jv = #xFFF40; n_jv = 64                               // the jump block's vectors (KL SET VECTOR)
+  env_mask = n_int_h + n_gra_state + n_jv               // savenv's vector: where the interrupt mask goes
   app_lo = #x20000; app_hi = #xFE000                    // a program's words; its heap and stack above
   bin_magic = #x3743504F
   maxline = 160
@@ -147,9 +151,32 @@ AND findprog(name, p) = VALOF
   RESULTIS 0
 }
 
+// The CLI's environment, as a program may change it: the jump block's vectors, the interrupt handlers and
+// mask, and the graphics pen. saveenv copies it before a program runs; restoreenv puts it back after (07/12/2026),
+// as the loader's g resets it, so that nothing is left pointing into the program's region, which the next
+// program's load clears and overwrites. Timer 2, which a program may have left running, is stopped.
+AND copywords(to, from, n) BE FOR i = 0 TO n - 1 DO to!i := from!i   // (the addresses as arguments: the SIAL
+                                                                      // route can't index from a constant this large)
+AND saveenv(v) BE
+{ copywords(v, int_h, n_int_h)
+  copywords(v + n_int_h, gra_state, n_gra_state)
+  copywords(v + n_int_h + n_gra_state, jv, n_jv)
+  v!env_mask := inw(io_intmask)
+}
+
+AND restoreenv(v) BE
+{ outw(io_intmask, v!env_mask)                         // first: the program's sources masked off
+  outw(io_t2ctl, 0)                                    // timer 2 stopped, its event cleared
+  outw(io_intpend, 1 << int_timer2)
+  copywords(int_h, v, n_int_h)
+  copywords(gra_state, v + n_int_h, n_gra_state)
+  copywords(jv, v + n_int_h + n_gra_state, n_jv)
+}
+
 AND runprog(name) = VALOF
 { LET p = VEC 64
   LET hdr = VEC 7
+  LET env = VEC env_mask
   LET h, load, n, entry, sum, out = 0, 0, 0, 0, 0, 0
   h := findprog(name, p)
   UNLESS h RESULTIS FALSE
@@ -166,11 +193,13 @@ AND runprog(name) = VALOF
   UNLESS sum = 0 DO { writef("%s: checksum wrong*n", p); RESULTIS TRUE }
   sys(Sys_ext, KL_FLUSH_CACHES, 3)                   // the instruction cache must see the new code
   out := !con_out
+  saveenv(env)
   !cli_cwd, !cli_line := cwd, line                   // for it to see (BASIC: its files, CHAIN name)
   !cli_run := 1                                      // its end comes back here
   sys(Sys_ext, entry, 0)
   !cli_run := 0
-  sys(Sys_ext, CON_SET_OUTPUT, out)                  // as it was, if the program changed it
+  restoreenv(env)                                    // the vectors, handlers and pen as they were
+  sys(Sys_ext, CON_SET_OUTPUT, out)                  // and the console's outputs
   RESULTIS TRUE
 }
 

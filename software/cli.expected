@@ -207,6 +207,31 @@ OPC7 BASIC
 
 bprog in subdir
 >QUIT
+/> basic
+OPC7 BASIC
+
+>10 REM a CON WRCH that stars each character, and a timer 2 handler, left behind at QUIT
+>20 DIM c% 200
+>30 FOR pass=0 TO 2 STEP 2
+>40 P%=c% DIV 4
+>50 [OPT pass
+>60 .setup mov r14, r14, -1:sto r13, r14, 1
+>70 mov r1, r0, 2:lmov r2, hand:ljsr r13, &808  \ KL SET INTERRUPT, timer 2
+>80 in r1, r0, &61:out r1, r0, &68:mov r1, r0, 1:out r1, r0, &6A  \ every ms
+>90 mov r1, r0, &8C0:lmov r2, star:ljsr r13, &807:lsto r1, old  \ KL SET VECTOR, CON WRCH
+>100 ld r13, r14, 1:mov r14, r14, 1:mov pc, r13
+>110 .hand mov r1, r0, 4:out r1, r0, &50:mov pc, r13
+>120 .star mov r14, r14, -1:sto r13, r14, 1:mov r14, r14, -1:sto r1, r14, 1
+>130 mov r1, r0, 42:lld r2, old:jsr r13, r2
+>140 ld r1, r14, 1:mov r14, r14, 1:ld r13, r14, 1:mov r14, r14, 1:lld pc, old
+>150 .old EQUD 0
+>160 ]
+>170 NEXT
+>180 CALL setup*4
+>RUN
+*>*Q*U*I*T*
+/> hello
+Hello World!
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
