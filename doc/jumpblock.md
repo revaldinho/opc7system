@@ -3,7 +3,9 @@
 The system's firmware interface, organised like the Amstrad CPC's firmware jump
 block: every call the ROM offers is a fixed slot, grouped into packs, with its registers in and out
 documented here. It replaced the BBC MOS entry points (0x00C8-0x00F4) and the screen table at
-0x0400, which are gone.
+0x0400, which are gone. This file is the design and its record; the reference for programmers,
+each call in the CPC Firmware Guide's style with examples for BASIC's assembler, is
+[firmware.md](firmware.md).
 
 ## Where it is
 
@@ -80,7 +82,7 @@ Slot addresses are 0x0800 + 32 x pack + n. Those marked *later* are reserved for
 | 5 | KL CLOCK | | r1 clock in kHz | |
 | 6 | KL FLUSH CACHES | r1 bits (1 instruction, 2 data) | | I/O 0x30 |
 | 7 | KL SET VECTOR | r1 a call's slot, r2 address | r1 the old address; C | redirection; not a slot: r1 0, C clear |
-| 8 | KL SET INTERRUPT | r1 source (0-7), r2 handler (0: none) | r1 the old handler; C | a program's own handler for a source, which is enabled while it has one; source 1 (the tick) refused |
+| 8 | KL SET INTERRUPT | r1 source (0-7), r2 handler (0: none) | r1 the old handler; C | a program's own handler for a source, which is enabled while it has one; sources 1 (the tick) and 4 (the keyboard) refused |
 | 9 | KL ADD TICKER | r1 block, r2 period ms | | *later*: the CPC's ticker events, a routine run from the tick |
 | 10 | KL DEL TICKER | r1 block | | *later* |
 
