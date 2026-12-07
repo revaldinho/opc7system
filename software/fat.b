@@ -16,6 +16,9 @@
 //   fatwrch(h, ch)      a byte to it: TRUE, or FALSE (the card full, or a write failed)
 //   fatwrite(h, v, n)   n bytes from v%0 onwards: how many were written
 //   fatdelete(path)     a file deleted: TRUE, or FALSE
+//   fatupdate(path)     a handle for reading and writing an existing file (from its start; fatrdch,
+//                       fatwrch and the rest on it), or 0 (07/12/2026, BASIC's OPENUP)
+//   fatseek(h, pos)     the next byte read or written at pos (at most the file's size): TRUE, or FALSE
 //   fatdir(path, fn)    fn(name, attr, size) for each entry of the directory (not . and ..; nor the
 //                       volume label): how many, or -1 if there is no such directory. attr: #x10 a
 //                       directory, #x01 read-only, #x02 hidden, #x04 system, #x20 archive
@@ -26,7 +29,7 @@
 // Writing: the FAT is changed through one cached block, written to every copy when another block is
 // needed and at fatclose; clusters are taken from a hint onwards; FAT32's FSInfo free count is set to
 // unknown (0xFFFFFFFF) at the first change, as the specification allows. Files are written in order
-// from their start. There is no clock yet: files written get the date fat_date.
+// from their start (or, with fatupdate, anywhere: blocks holding data are read first). There is no clock yet: files written get the date fat_date.
 SECTION "FAT"
 GET "libhdr"
 GET "opc7sys"
@@ -230,6 +233,7 @@ AND freechain(c) = VALOF
 AND hblock(h, k) = VALOF
 { LET b = 0
   IF h!h_bk = k RESULTIS TRUE
+  UNLESS wflush(h) RESULTIS FALSE                       // (an update handle's changed block)
   TEST h!h_root16
   THEN { IF k >= rootblocks RESULTIS FALSE
          b := rootstart + k
@@ -551,7 +555,8 @@ AND wflush(h) = VALOF
   RESULTIS TRUE
 }
 
-// a write handle's buffer for its block k (k at most one past its last), clusters added as needed
+// a write handle's buffer for its block k (k at most one past its last): the chain followed, clusters
+// added at its end as needed; a block holding data read (an update handle's), a new one zeroed
 AND wblock(h, k) = VALOF
 { LET ci = k >> spcshift
   IF h!h_bk = k RESULTIS TRUE
@@ -561,14 +566,19 @@ AND wblock(h, k) = VALOF
     UNLESS c RESULTIS FALSE
     h!h_first, h!h_clus, h!h_cidx := c, c, 0
   }
+  IF ci < h!h_cidx | h!h_clus = 0 DO h!h_clus, h!h_cidx := h!h_first, 0   // back: from the start
   WHILE h!h_cidx < ci DO
-  { LET c = allocclus(h!h_clus)
+  { LET c = nextclus(h!h_clus)
+    UNLESS c DO c := allocclus(h!h_clus)
     UNLESS c RESULTIS FALSE
     h!h_clus, h!h_cidx := c, h!h_cidx + 1
   }
   h!h_phys := datastart + ((h!h_clus - 2) << spcshift) + (k & (spc - 1))
+  h!h_bk := -1
+  TEST (k << 9) < h!h_size
+  THEN UNLESS rdblock(h!h_phys, h + h_buf) RESULTIS fail(fe_read)
+  ELSE FOR i = 0 TO 127 DO (h + h_buf)!i := 0
   h!h_bk := k
-  FOR i = 0 TO 127 DO (h + h_buf)!i := 0
   RESULTIS TRUE
 }
 
@@ -596,6 +606,37 @@ AND fatwrite(h, v, n) = VALOF
     IF h!h_pos > h!h_size DO h!h_size := h!h_pos
   }
   RESULTIS done
+}
+
+// an existing file for reading and writing (07/12/2026): its handle, from its start, or 0
+AND fatupdate(path) = VALOF
+{ LET name = VEC 64
+  LET arg = VEC 3
+  LET d, e, b, h = 0, 0, 0, 0
+  UNLESS mountfirst() RESULTIS 0
+  d := opendirof(path, name)
+  UNLESS d RESULTIS 0
+  arg!0 := name
+  fatresult2 := 0
+  UNLESS scandir(d, match, arg) DO
+  { fatclose(d)
+    RESULTIS fail(fatresult2 = fe_read -> fe_read, fe_notfound)
+  }
+  IF (arg!3 & #x11) ~= 0 DO { fatclose(d); RESULTIS fail(fe_denied) }   // a directory, read-only
+  e := scanidx
+  b := entblock(d, e)
+  fatclose(d)
+  UNLESS b RESULTIS 0
+  h := newh(arg!1, arg!2, FALSE)
+  UNLESS h RESULTIS 0
+  h!h_write, h!h_eblk, h!h_eoff := TRUE, b, (e & 15) << 5
+  RESULTIS h
+}
+
+AND fatseek(h, pos) = VALOF
+{ UNLESS 0 <= pos <= h!h_size RESULTIS FALSE
+  h!h_pos := pos
+  RESULTIS TRUE
 }
 
 AND fatdelete(path) = VALOF

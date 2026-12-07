@@ -48,16 +48,18 @@ AND plat_path(name, r) BE                     // the card's path for name, into 
   }
   r%0 := n
 }
-AND plat_open(name, write) = VALOF            // a stream for the file, or 0
+AND plat_find(name, write) = write = 2 -> findupdate(name), write -> findoutput(name), findinput(name)
+AND plat_open(name, write) = VALOF            // a stream for the file (write: FALSE, TRUE, or 2 to update), or 0
 { LET p = VEC 64
   AND q = VEC 64
-  FOR i = 1 TO name%0 IF name%i = ':' RESULTIS write -> findoutput(name), findinput(name)
+  FOR i = 1 TO name%0 IF name%i = ':' RESULTIS plat_find(name, write)
   plat_path(name, p)
   q%1, q%2, q%3 := 'S', 'D', ':'
   FOR i = 1 TO p%0 DO q%(i + 3) := p%i
   q%0 := p%0 + 3
-  RESULTIS write -> findoutput(q), findinput(q)
+  RESULTIS plat_find(q, write)
 }
+AND plat_seek(scb, n) = scb!scb_endfn -> fatseek(scb!(scb_endfn + 1), n), FALSE   // an update stream to byte n
 AND plat_ext(scb) = scb!scb_endfn -> fatsize(scb!(scb_endfn + 1)), -1   // a file's length (devices.b's sd_h), or -1
 AND plat_delete(name) = VALOF { LET p = VEC 64; plat_path(name, p); RESULTIS fatdelete(p) }
 AND plat_cat(name) = VALOF                    // *CAT: the directory's entries, as the CLI's dir; FALSE if none

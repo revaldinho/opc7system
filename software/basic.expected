@@ -208,9 +208,9 @@ Channel
 >CLOSE#9
 
 Channel
->F%=OPENUP "fe"
-
-OPENUP not supported
+>F%=OPENUP "fe": PTR#F%=EXT#F%: BPUT#F%,9: PTR#F%=99: PRINT PTR#F%, EXT#F%: PTR#F%=1: PRINT BGET#F%: CLOSE#F%
+         2         2
+         9
 >LOAD "nosuch"
 
 File not found
@@ -801,6 +801,53 @@ Division by zero at line 110
 A                 66
          7
 ok
+>NEW
+>10 REM OPENUP: read and write one file, PTR# anywhere
+>20 F%=OPENOUT "fup":FOR I%=0 TO 9:BPUT#F%,48+I%:NEXT:CLOSE#F%
+>30 F%=OPENUP "fup"
+>40 PRINT EXT#F%, PTR#F%, EOF#F%
+>50 PRINT CHR$BGET#F%;CHR$BGET#F%, PTR#F%
+>60 BPUT#F%,ASC"x":BPUT#F%,ASC"y":PRINT PTR#F%, EXT#F%
+>70 PTR#F%=8:PRINT CHR$BGET#F%, PTR#F%
+>80 PTR#F%=EXT#F%:PRINT EOF#F%:BPUT#F%,ASC"!":PRINT EXT#F%, EOF#F%
+>90 PTR#F%=0:A$="":REPEAT A$=A$+CHR$BGET#F%:UNTIL EOF#F%:PRINT A$
+>100 CLOSE#F%
+>110 F%=OPENIN "fup":A$="":REPEAT A$=A$+CHR$BGET#F%:UNTIL EOF#F%:CLOSE#F%:PRINT A$, LEN A$
+>120 PRINT OPENUP "nosuchfile"
+>130 REM records: PRINT# and INPUT# in place
+>140 F%=OPENOUT "frec":FOR I%=1 TO 5:PRINT#F%,I%*1000,"rec"+STR$I%:NEXT:CLOSE#F%
+>150 F%=OPENUP "frec":L%=EXT#F% DIV 5
+>160 PTR#F%=2*L%:PRINT#F%,999,"REC3"
+>170 PTR#F%=0:FOR I%=1 TO 5:INPUT#F%,N%,S$:PRINT N%;" ";S$:NEXT
+>180 PRINT EOF#F%, EXT#F%=5*L%
+>190 CLOSE#F%
+>200 REM a file over a cluster, changed in the middle and extended
+>210 F%=OPENOUT "fbig":FOR I%=0 TO 9999:BPUT#F%,32+I% MOD 199:NEXT:CLOSE#F%
+>220 F%=OPENUP "fbig"
+>230 FOR P%=0 TO 9999 STEP 997:PTR#F%=P%:BPUT#F%,255:NEXT
+>240 PTR#F%=EXT#F%:FOR I%=1 TO 600:BPUT#F%,7:NEXT
+>250 PTR#F%=0:S%=0:N%=0:REPEAT S%=S%+BGET#F%:N%+=1:UNTIL EOF#F%
+>260 PRINT N%, S%, EXT#F%
+>270 CLOSE#F%
+>280 F%=OPENIN "fbig":PTR#F%=4985:PRINT BGET#F%, BGET#F%:CLOSE#F%
+>RUN
+        10         0         0
+01                 2
+         4        10
+8                  9
+        -1
+        11        -1
+01xy456789!
+01xy456789!                 11
+         0
+      1000 rec1
+      2000 rec2
+       999 REC3
+      4000 rec4
+      5000 rec5
+        -1        -1
+     10600   1312818     10600
+       255        43
 >NEW
 >10 REM operators and precedence
 >20 PRINT 1+2*3, (1+2)*3, 2^10, -2^2, 7 DIV 2, -7 DIV 2, 7 MOD -2

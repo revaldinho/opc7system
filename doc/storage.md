@@ -264,6 +264,10 @@ refused (`fe_denied`). The FAT is changed through its one cached block, written 
 free clusters are found from a hint onwards; FAT32's FSInfo free count is set to unknown at the
 first change (fsck.fat notes it, and systems count again). There is no clock yet, so files get a
 fixed date (`fat_date`). `findoutput("SD:path")` gives a stream that writes a file (`devices.b`).
+`fatupdate(path)` (07/12/2026, for BASIC's `OPENUP`) gives a handle for reading and writing an existing
+file, and `fatseek(h, pos)` moves within it (up to its size); a write handle follows the file's chain
+(clusters added only at its end) and reads a block that holds data before changing it, and a changed
+block is written before another is read. `findupdate("SD:path")` gives such a stream.
 
 `software/fatwrite.b` makes, overwrites, empties and deletes files (one with a long name), writes
 a 70000-byte file, fills a directory past two clusters, checks the errors, writes through a

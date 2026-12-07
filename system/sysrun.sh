@@ -15,7 +15,7 @@
 # The UART output (uart.out),
 # after the loader's echo of the last g (the last run), is compared (sysexp.py) with expected/<prog>.expected
 # (this system's answer, where it isn't the Tube's) or <prog>.expected if there is one, else with
-# <prog>.emu.stdout; with expected/<prog>.vary, the numbers in the lines it matches aren't compared. TIMEOUT seconds (default 3600; basic: 7000, and +maxcycles=600M) stops the simulation. SIMARGS are passed to the
+# <prog>.emu.stdout; with expected/<prog>.vary, the numbers in the lines it matches aren't compared. TIMEOUT seconds (default 3600; basic and cli: 7000, and +maxcycles=600M) stops the simulation. SIMARGS are passed to the
 # simulation (e.g. SIMARGS=+resets=2, +break_at=N, or +pcsample=N for a profile with pcprof.py: see sys_tb.v). With SDRAM=1 the system's RAM is the
 # SDRAM (sdram_ctrl.v, with the model sdram_model.v), in build/<prog>.sdram/; with RATIO=2 too, the CPU
 # runs at twice the SDRAM's clock (with UNCACHED=1 too, no caches: build/<prog>.sdram.nc...); (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
@@ -129,7 +129,7 @@ fi
 par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ} ${ICWAYS:+IC_WAYS=$ICWAYS} ${DCWAYS:+DC_WAYS=$DCWAYS}"
 hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/sdcard_model.v $d/../cpu/opc7hpcpu.v"
 rm -f sdwrites.hex sdafter.img
-if [ $p = basic ]; then tmo=7000; SIMARGS="+maxcycles=600000000 $SIMARGS"; else tmo=3600; fi   # BASIC's suite: over 200M cycles (the SIAL route)
+if [ $p = basic -o $p = cli ]; then tmo=7000; SIMARGS="+maxcycles=600000000 $SIMARGS"; else tmo=3600; fi   # BASIC's suite, the CLI's (BASIC loaded 3 times): over 200M cycles
 if [ "$SIM" != icarus ]; then
   vd=$d/build/vl/$( (echo $par $hdl; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl
   ( flock 9

@@ -1325,13 +1325,12 @@ AND factor() = VALOF
       }
       RESULTIS rnd()
     CASE tk_time: etype := t_int; RESULTIS plat_time() - timeoff
-    CASE tk_openin: CASE tk_openout:
+    CASE tk_openin: CASE tk_openout: CASE tk_openup:
     { LET s = strval(factor())
-      LET n = chopen(s, c = tk_openout)
+      LET n = chopen(s, c = tk_openout -> TRUE, c = tk_openup -> 2, FALSE)
       etype := t_int
       RESULTIS n
     }
-    CASE tk_openup: error(0, "OPENUP not supported")
     CASE tk_bget: { LET r = chanarg(); LET v = chbget(r); etype := t_int; RESULTIS v }
     CASE tk_eof:  { LET r = chanarg(); LET v = cheof(r); etype := t_int; RESULTIS v }
     CASE tk_ext:  { LET r = chanarg(); LET v = chext(r); etype := t_int; RESULTIS v }
@@ -2841,7 +2840,8 @@ AND vducmd() BE SWITCHON vducode INTO
 // ---------------------------------------------------------------- files (phase 4, 05/12/2026)
 // A channel (1 to maxch) is a stream (basicplat.h's plat_open) and what BASIC knows of it: its place
 // (PTR#), the length written (EXT#), a byte read ahead (for EOF#; -2: none), whether a BGET# has read
-// past the end, and its name (to open it again, to move PTR# back).
+// past the end, and its name (to open it again, to move PTR# back). ch_write: FALSE read (OPENIN), TRUE
+// written (OPENOUT), 2 both (OPENUP, 07/12/2026: PTR# moves by plat_seek, EOF# is PTR#>=EXT#).
 AND chopen(name, write) = VALOF                        // the new channel's number, or 0
 { FOR c = 1 TO maxch DO
   { LET r = chans + (c - 1) * chsize
@@ -2850,6 +2850,15 @@ AND chopen(name, write) = VALOF                        // the new channel's numb
       UNLESS scb RESULTIS 0
       r!ch_scb, r!ch_write, r!ch_ptr, r!ch_ext, r!ch_peek, r!ch_eofrd := scb, write, 0, 0, -2, FALSE
       FOR i = 0 TO name%0 DO (r + ch_name)%i := name%i
+      IF write = 2 DO                                  // OPENUP: its length now
+      { LET n = plat_ext(scb)
+        IF n < 0 DO                                    // not known (cintsys): counted, on a stream of its own
+        { LET s, old = plat_open(name, FALSE), input()
+          n := 0
+          IF s DO { selectinput(s); UNTIL rdch() = endstreamch DO n := n + 1; endstream(s); selectinput(old) }
+        }
+        r!ch_ext := n
+      }
       RESULTIS c
     }
   }
@@ -2877,7 +2886,7 @@ AND chcloseall() BE FOR c = 1 TO maxch DO
 
 AND chrd(r) = VALOF                                    // the next byte, or endstreamch at the end
 { LET c = r!ch_peek
-  IF r!ch_write DO error(0, "Not open for reading")
+  IF r!ch_write = TRUE DO error(0, "Not open for reading")
   TEST c = -2 THEN
   { LET old = input()
     selectinput(r!ch_scb)
@@ -2885,7 +2894,7 @@ AND chrd(r) = VALOF                                    // the next byte, or ends
     selectinput(old)
   }
   ELSE r!ch_peek := -2
-  TEST c = endstreamch THEN r!ch_peek := c ELSE r!ch_ptr := r!ch_ptr + 1
+  TEST c = endstreamch THEN { UNLESS r!ch_write DO r!ch_peek := c } ELSE r!ch_ptr := r!ch_ptr + 1
   RESULTIS c
 }
 
@@ -2904,7 +2913,8 @@ AND chbget(r) = VALOF                                  // BBC BASIC's: &FE at th
 }
 
 AND cheof(r) = VALOF
-{ IF r!ch_write RESULTIS TRUE
+{ IF r!ch_write = TRUE RESULTIS TRUE
+  IF r!ch_write RESULTIS r!ch_ptr >= r!ch_ext -> TRUE, FALSE
   IF r!ch_peek = -2 DO { r!ch_peek := chrd(r); UNLESS r!ch_peek = endstreamch DO r!ch_ptr := r!ch_ptr - 1 }
   RESULTIS r!ch_peek = endstreamch -> TRUE, FALSE
 }
@@ -2927,7 +2937,14 @@ AND chreopen(r) BE                                     // a file being read, fro
 }
 
 AND chsetptr(r, n) BE
-{ IF r!ch_write DO
+{ IF r!ch_write = 2 DO                                 // OPENUP's: anywhere up to EXT#
+  { IF n < 0 DO n := 0
+    IF n > r!ch_ext DO n := r!ch_ext
+    UNLESS plat_seek(r!ch_scb, n) DO error(0, "PTR# failed")
+    r!ch_ptr, r!ch_eofrd := n, FALSE
+    RETURN
+  }
+  IF r!ch_write DO
   { UNLESS n = r!ch_ptr DO error(0, "PTR# can't move when writing")
     RETURN
   }

@@ -22,7 +22,7 @@ Decided (05/12/2026):
 | 1 | The editor (`LIST`, `RUN`, `NEW`, `OLD`, `DELETE`, `RENUMBER`, `AUTO`), integers and strings, `PRINT`, `INPUT`, `IF`, `FOR`, `REPEAT`, `GOTO`, `GOSUB`, `ON`, errors (`ON ERROR`, `ERR`, `ERL`, `REPORT`, `ERROR`) | done 05/12/2026 |
 | 2 | Arrays (`DIM`), `DATA`, `READ`, `RESTORE`; the string functions | done 05/12/2026 |
 | 3 | `DEF PROC`, `DEF FN`, parameters, `LOCAL`, recursion; `EVAL` | done 05/12/2026 |
-| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `OSCLI` | done 05/12/2026 (not `OPENUP`) |
+| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `OSCLI` | done 05/12/2026 (`OPENUP` 07/12/2026) |
 | 5 | Graphics and sound-free extras: `CLS`, `MODE`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `CLG`, `VDU`; `TIME`, `RND` | done 05/12/2026 |
 | 6 | Real numbers: two words, BBC BASIC's 32-bit mantissa; `SIN`, `COS`, `SQR`, `LOG`... | done 06/12/2026 |
 
@@ -52,9 +52,10 @@ a missing register is an error, not a warning. Code in SDRAM is above 0x7FFF: ju
 20-bit forms (`lmov pc, label`, `ljsr`). Test: `ours-asm.txt` (the system: `USR` 55 and 5050, a
 listing at &3000, the errors).
 
-The native build (Cintcode, for the tests) can't reach more than 32K bytes for calls within a section,
-which BASIC's code now exceeds: `check.sh` makes all its functions globals in `basicglobals.h` (the OPC7
-builds are unchanged) and `start()` sits mid-file. The `?` and `!` memory operators (06/12/2026) use byte
+The native build (Cintcode, for the tests) can't reach more than 32K bytes within a section (calls,
+and the section's global initialisation table), which BASIC's code now exceeds: `check.sh` runs
+`cint/split.py`, which makes it two sections, every function and static a global (`basicglobals.h`;
+the statics set by `nstatics()` at `start()`'s beginning). The OPC7 builds compile `basic.b` as it is. The `?` and `!` memory operators (06/12/2026) use byte
 addresses, as `PAGE`, `TOP` and `DIM X% n` do; `!` is 4 bytes, low first, at any address.
 
 **BASIC V's structures** (06/12/2026), as in Brandy and RISC OS: `WHILE cond ... ENDWHILE` (tested at the top;
@@ -67,7 +68,7 @@ has no free single bytes left for them); a program using them won't load on a BB
 ends is cached by its start, as `IF`'s `ELSE` is. Errors as Brandy's: 46 Not in a 'WHILE' loop, 47 Cannot
 find 'ENDCASE', 48 'OF' missing, 49 Cannot find 'ENDWHILE' matching this 'WHILE' / Cannot find matching
 'ENDIF' for this 'IF' or 'ELSE'. Tests: `basicv.bas`, `basicv2.bas` (against Brandy), `ours-basicv.txt`.
-The native build now makes every function a global (`check.sh` writes `basicglobals.h` from `basic.b`).
+The native build makes every function a global (`cint/split.py`, below).
 
 ## How it works
 
@@ -184,8 +185,10 @@ key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and 
 - `QUIT` (as in Brandy) returns to the CLI.
 - `LOMEM=` moves the variables (and clears them), `HIMEM=` lowers the top of memory; `*FX` is
   accepted and does nothing.
-- Files: no `OPENUP` yet (the card's files are written from their start, not changed in place), and
-  `PTR#` of a file being written can't move. `BGET#` at the end gives `&FE`, then the error "Eof"
+- Files: `OPENUP` (07/12/2026) opens an existing file to read and write (0 if there is none): `PTR#`
+  moves anywhere from 0 to `EXT#` (a larger value stops at `EXT#`; Brandy pads with zeros), `BPUT#` and
+  `PRINT#` overwrite or extend, `EOF#` is `PTR#>=EXT#`. `PTR#` of a file from `OPENOUT` can't move.
+  Test `openup.bas` (against Brandy; its data has no 13s, as cintsys's `rdch` drops them). `BGET#` at the end gives `&FE`, then the error "Eof"
   (223), as BBC BASIC does (Brandy gives 0 first).
 - `PRINT` ends a line unless the last item is followed by `;` (as Brandy does; a trailing `,` pads
   to the next field, then ends the line).

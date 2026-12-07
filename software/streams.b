@@ -1,4 +1,4 @@
-// streams.b - standard BCPL's streams, found by name, over devices (24/11/2026; files 04/12/2026): findinput, findoutput,
+// streams.b - standard BCPL's streams, found by name, over devices (24/11/2026; files 04/12/2026): findinput, findoutput, findupdate,
 // selectinput, selectoutput, input, output, endread, endwrite, endstream. Generic: the devices are added by
 // initdevices (devices.b). wrch and rdch are taken over through their globals, so the library's writef
 // and the rest use the selected streams too, and programs not calling initstreams are as they were.
@@ -79,6 +79,11 @@ AND findoutput(name) = VALOF
 { LET d = finddevice(name)
   UNLESS d RESULTIS openpath(name, TRUE)
   RESULTIS d!scb_wrfn -> d, 0
+}
+
+AND findupdate(name) = VALOF                    // a file to read and write (07/12/2026): a device of files' only
+{ IF finddevice(name) RESULTIS 0
+  RESULTIS openpath(name, 2)
 }
 
 AND selectinput(scb) BE

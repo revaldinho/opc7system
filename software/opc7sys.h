@@ -75,6 +75,8 @@ GLOBAL {
   scrsetmode: 279     // (mode)                TRUE, the screen cleared; FALSE: not a mode this build has
   scrgetmode: 280     // ()                    the mode
   scrmodeinfo: 281    // (mode, v)             TRUE and v!0, v!1, v!2 its width, height, bits a pixel; or FALSE
+  fatupdate: 282      // (path)                a handle for reading and writing an existing file, or 0
+  fatseek: 283        // (h, pos)              the next byte's place (at most the size): TRUE, or FALSE
 }
 MANIFEST {
   fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8; fe_nomem = 9
