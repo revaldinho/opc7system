@@ -71,15 +71,16 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
 
 <div class="wrap">
 <header>
-  <div class="part">opc7system &middot; caches and SDRAM &middot; 23 November 2026</div>
+  <div class="part">opc7system &middot; 7 December 2026</div>
   <h1>OPC7 FPGA system</h1>
-  <p class="lede">A complete computer around the pipelined opc7hpcpu: boot ROM, main memory, a UART and GPIO, built for the Tang Nano 20K and, later, ECP5 boards. It runs on the Tang Nano with 1M words of main memory in its in-package SDRAM behind instruction and data caches, and a boot loader in ROM that takes programs over the UART.</p>
+  <p class="lede">A complete computer around the pipelined opc7hpcpu, built for the Tang Nano 20K and, later, ECP5 boards. It has 1M words of main memory in the Tang Nano's in-package SDRAM, behind instruction and data caches. Its boot ROM holds a serial loader and firmware behind a CPC-style jump block. The system has a VGA display, a PS/2 keyboard and a microSD card with a FAT filesystem. At reset it boots a CLI from the card, which runs BCPL programs and a BBC-style BASIC.</p>
+  <p class="lede">Documents: <code>firmware.md</code> (the firmware guide, every jump block call), <code>basic.md</code> (OPC7 BASIC), <code>storage.md</code> (the SD card, FAT, boot and CLI), <code>wiring.md</code> (wiring the VGA and PS/2), <code>jumpblock.md</code>, <code>benchmarks.md</code>, and <code>opc7hp_manual.html</code> (the instruction set).</p>
 </header>
 
 <div class="figs">
-  <div class="fig"><b>81 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 92.7 MHz estimated Fmax</span></div>
-  <div class="fig"><b>2919</b><span>logic cells on the Tang Nano 20K (LUT4 + ALU)</span></div>
-  <div class="fig"><b>1M words</b><span>main memory in SDRAM, behind 4K-word instruction and data caches; 34 of 46 block RAMs with the display</span></div>
+  <div class="fig"><b>81 MHz</b><span>CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 83.8 MHz estimated Fmax</span></div>
+  <div class="fig"><b>5269</b><span>logic cells on the Tang Nano 20K (4537 LUT4 + 732 ALU), 1964 flip-flops</span></div>
+  <div class="fig"><b>1M words</b><span>main memory in SDRAM, behind 4K-word instruction (2-way) and data caches; 42 of 46 block RAMs</span></div>
   <div class="fig"><b>115200</b><span>baud UART, 64-entry FIFOs each way</span></div>
 </div>
 
@@ -92,9 +93,9 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
     </div>
     <div class="col">
       <div class="lbl">Memory (vda)</div>
-      <div class="blk"><b>Boot ROM 0x00000-0x00FFF</b><span>4K words, behind the caches: lines below 0x1000 are filled from it (without caches, two read ports). Holds the boot loader and the console routines.</span></div>
-      <div class="blk"><b>RAM 0x01000-0xFFFFF</b><span>The in-package SDRAM (64 Mbit, 32 bits wide), one word an access, at half the CPU's clock on a clock enable (one clock domain), about 14 CPU cycles: the port's wait input is held meanwhile. Or 16K words of block RAM (BRAM=1).</span></div>
-      <div class="blk"><b>I-cache, D-cache</b><span>4K words each, direct mapped, 8-word lines filled by an SDRAM burst; one-cycle hits. Write-through data cache with a 4-word write buffer, emptied before any fill.</span></div>
+      <div class="blk"><b>Boot ROM 0x00000-0x01FFF</b><span>8K words, behind the caches: lines below 0x2000 are filled from it (without caches, two read ports). Holds the loader, the boot from the card, and the firmware behind the jump block (slots from 0x0800): kernel and tick, text, graphics, screen, keyboard, UART, console, I/O and SD card, with the font and key tables.</span></div>
+      <div class="blk"><b>RAM 0x02000-0xFFFFF</b><span>The in-package SDRAM (64 Mbit, 32 bits wide), at half the CPU's clock on a clock enable (one clock domain). Open-page: each bank keeps a row open. Programs start at 0x2000. The system's variables and the jump block's vectors are at 0xFFF00 upwards. Or 16K words of block RAM (BRAM=1).</span></div>
+      <div class="blk"><b>I-cache, D-cache</b><span>4K words each, 8-word lines filled by an SDRAM burst; one-cycle hits. The instruction cache is 2-way set associative, the data cache direct mapped. The data cache is write-through, with a 4-word write buffer that is emptied before any fill.</span></div>
     </div>
     <div class="col">
       <div class="lbl">I/O (vio)</div>
@@ -102,8 +103,10 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <div class="blk"><b>GPIO 0x10-0x12</b><span>32 bits: input, output, direction.</span></div>
       <div class="blk later"><b>CPC-CPLINK 0x20-0x21</b><span>Byte link to an Amstrad CPC as terminal.</span></div>
       <div class="blk"><b>Cache control 0x30</b><span>Invalidates the instruction cache (bit 0) and the data cache (bit 1).</span></div>
-      <div class="blk"><b>Interrupts 0x50, timers 0x60</b><span>An interrupt controller for four sources on the CPU's int_b[0]; a cycle counter and two timers, timer 1 the ROM's 1 kHz tick (milliseconds).</span></div>
-      <div class="blk"><b>Display 0x40, 0x1000-0x7FFF</b><span>512 x 256 monochrome frame in block RAM, VGA 1024 x 768 at 60 Hz through a Pmod VGA (build option).</span></div>
+      <div class="blk"><b>Interrupts 0x50, timers 0x60</b><span>An interrupt controller for five sources on the CPU's int_b[0]; a cycle counter and two timers, timer 1 the ROM's 1 kHz tick (milliseconds).</span></div>
+      <div class="blk"><b>Display 0x40, 0x1000-0x7FFF</b><span>512 x 256 monochrome frame in block RAM, VGA 1024 x 768 at 60 Hz through a Pmod VGA (in by default; VIDEO=0 leaves it out).</span></div>
+      <div class="blk"><b>PS/2 keyboard 0x70</b><span>A receiver, interrupt source 4; the ROM decodes scan code set 2 (UK layout) into a key buffer.</span></div>
+      <div class="blk"><b>SD card 0x80</b><span>An SPI master for the board's microSD slot: about 400 kHz while the card starts, then 20 MHz.</span></div>
     </div>
   </div>
 </section>
@@ -120,11 +123,16 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td class="mono">0x12</td><td>GPIO direction</td><td>direction register</td><td>1 drives the pin</td></tr>
       <tr><td class="mono">0x20-0x21</td><td>CPC-CPLINK</td><td>reads 0 (not yet built)</td><td>ignored</td></tr>
       <tr><td class="mono">0x30</td><td>Cache control</td><td>bit 0: instruction cache present; bit 1: data cache present</td><td>bit 0, bit 1: invalidate it</td></tr>
-      <tr><td class="mono">0x50</td><td>Interrupts pending</td><td>bit 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room (masked or not)</td><td>1s clear the timer events</td></tr>
+      <tr><td class="mono">0x31</td><td>Reset status</td><td>bit 0: the last reset was a break on the UART (not power-on or S1)</td><td>-</td></tr>
+      <tr><td class="mono">0x50</td><td>Interrupts pending</td><td>bit 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room, 4 PS/2 byte waiting (masked or not)</td><td>1s clear the timer events</td></tr>
       <tr><td class="mono">0x51</td><td>Interrupt mask</td><td>as written (reset 0; the loader sets bit 1)</td><td>1: the source may interrupt</td></tr>
       <tr><td class="mono">0x52</td><td>Interrupt source</td><td>the lowest numbered pending, unmasked source, or 0xFFFFFFFF</td><td>-</td></tr>
       <tr><td class="mono">0x60, 0x61</td><td>Cycles, clock</td><td>cycles since reset; the clock in kHz</td><td>-</td></tr>
       <tr><td class="mono">0x64-0x66, 0x68-0x6A</td><td>Timers 1 and 2</td><td>period, count, control</td><td>period (restarts the count); control bit 0 run, bit 1 one-shot</td></tr>
+      <tr><td class="mono">0x70</td><td>PS/2 status</td><td>bit 0: a byte waiting; bit 1: a bad frame; bit 2: a byte lost</td><td>-</td></tr>
+      <tr><td class="mono">0x71</td><td>PS/2 data</td><td>pop a byte</td><td>-</td></tr>
+      <tr><td class="mono">0x80</td><td>SPI data (SD card)</td><td>the byte last received</td><td>a byte to send: starts an 8-bit transfer, which receives one too</td></tr>
+      <tr><td class="mono">0x81</td><td>SPI control</td><td>bit 0: busy</td><td>bit 1: chip select; bits 15-8: the clock divider</td></tr>
       <tr><td class="mono">0x40</td><td>Display control (VIDEO)</td><td>as written; bit 31: vertical blanking</td><td>bit 0: on; bit 1: cursor shown; bits 6-4, 10-8, 14-12: foreground, background, border (R, G, B)</td></tr>
       <tr><td class="mono">0x41</td><td>Cursor (VIDEO)</td><td>as written</td><td>column + 256 * row (13 bits): the text position, and the 8 x 8 cell the cursor blinks in</td></tr>
       <tr><td class="mono">0x1000-0x1FFF</td><td>Frame, words (VIDEO)</td><td>16 words a line, the leftmost pixel in bit 31</td><td>the word</td></tr>
@@ -145,13 +153,21 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <tr><td>4</td><td>Instruction and data caches with SDRAM burst fills, tested by a random-traffic testbench, all programs in simulation and on the board. At 72 MHz.</td><td><span class="pill done">done 23 Nov</span></td></tr>
       <tr><td>4a</td><td>81 MHz: the boot ROM behind the caches, and nextpnr's port B address timing fixed. All programs pass at 81 MHz on the board and in simulation; the default stayed 72 for margin.</td><td><span class="pill done">done 23 Nov</span></td></tr>
       <tr><td>4b</td><td>A 4K-word instruction cache (half the block RAMs to drive from the fetch address): 81 MHz with margin, now the default; all 68 programs on the board and 58 in simulation pass.</td><td><span class="pill done">done 25 Nov</span></td></tr>
-      <tr><td>4c</td><td>Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze), and jumps to an ALU result a cycle later: about 95 MHz (median, timing mock-up). Store stalls (a full write buffer, about 10% of cycles in the median program, 34% in sudoku) matter as much.</td><td><span class="pill plan">planned</span></td></tr>
+      <tr><td>4c</td><td>Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze), and jumps to an ALU result a cycle later. Timing mock-ups (6 Dec) gave too little on the Tang Nano to be worth it there, so this waits for the ECP5 boards.</td><td><span class="pill plan">parked</span></td></tr>
+      <tr><td>4d</td><td>A 2-way set associative instruction cache (same 4K words, two ways of 2K), and the boot ROM doubled to 8K words, with programs now starting at 0x2000.</td><td><span class="pill done">done 5 Dec</span></td></tr>
+      <tr><td>4e</td><td>An open-page SDRAM controller with back-to-back writes from the write buffer: about 28% of all cycles had been stores waiting for it. ClockSP5 141.6 to 170.1 (with an 8-word buffer; 4 words kept for Fmax).</td><td><span class="pill done">done 6 Dec</span></td></tr>
       <tr><td>5</td><td>SDRAM on the ECP5 boards (ULX3S, Colorlight i9: 16 bits wide, two transfers a word).</td><td><span class="pill plan">planned</span></td></tr>
       <tr><td>5a</td><td>Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware, text routines, font, BCPL streams, a blinking cursor and the loader on the screen, all on the board.</td><td><span class="pill done">done 25 Nov</span></td></tr>
       <tr><td>5b</td><td>The system's own interface, free of the BBC MOS layout (PiTubeDirect's): one jump table for every ROM call (UART, screen, I/O, later the keyboard), like the Amstrad CPC's firmware jump block, in one header (design: doc/jumpblock.md); and the syslib split: the OPC library's opc7_syslib.s common, each platform's calls in a file of its own (opc7_plat_tube.s for PiTubeDirect, system/opc7sys_plat.s here, on the tick: sys_cputime and sys_delay now work; the tests whose output shows the platform or a time are checked against system/expected/). The split done 27 Nov; the jump block 28 Nov: 40 calls in 7 packs, the keyboard's pack to come (simulation; the board next).</td><td><span class="pill done">done 28 Nov</span></td></tr>
       <tr><td>5c</td><td>Interrupts: a controller for four sources (UART RX data, two timers, UART TX room) on the CPU's int_b[0], a cycle counter and two timers, and the ROM's 1 kHz tick (sys_ticks, milliseconds) with its handler. The UART's FIFOs at 64 entries.</td><td><span class="pill done">done 26 Nov</span></td></tr>
-      <tr><td>6a</td><td>PS/2 keyboard: a receiver (opc7_ps2.v, I/O 0x70, interrupt source 4, pins 30 and 31) and the ROM's decoder of scan code set 2 into a key buffer, read by the jump block's KM calls and by CON READ CHAR (UK layout, mkkeys.py). Tested in simulation with a keyboard model; the board's socket to come.</td><td><span class="pill plan">in progress</span></td></tr>
-      <tr><td>6</td><td>SD card loading, the parallel ASCII keyboard, other cache designs.</td><td><span class="pill plan">later</span></td></tr>
+      <tr><td>6a</td><td>PS/2 keyboard: a receiver (opc7_ps2.v, I/O 0x70, interrupt source 4, pins 30 and 31) and the ROM's decoder of scan code set 2 into a key buffer, read by the jump block's KM calls and by CON READ CHAR (UK layout, mkkeys.py). On the board with a UK keyboard: every key right.</td><td><span class="pill done">done 30 Nov</span></td></tr>
+      <tr><td>6b</td><td>The system's own BCPL compiler (compiler/, CG=1), straight to OPC7 code: about 37% fewer cycles than the SIAL route. Both routes stay in the tests.</td><td><span class="pill done">done 2 Dec</span></td></tr>
+      <tr><td>6c</td><td>SD card (doc/storage.md): an SPI master; the SD pack in the jump block; FAT16 and FAT32 in BCPL (fat.b) with long names, behind the streams as SD: files; reading, writing and updating files.</td><td><span class="pill done">done 3-7 Dec</span></td></tr>
+      <tr><td>6d</td><td>Boot from the card: a program file format, and CLI.BIN loaded at reset (the serial loader as the fallback). The CLI (cli.b) runs programs from the card and stays resident. The heap (heap.b): getvec and freevec that give memory back.</td><td><span class="pill done">done 4 Dec</span></td></tr>
+      <tr><td>6e</td><td>Graphics in the ROM: lines, fills, a pen with BBC GCOL actions, screen modes.</td><td><span class="pill done">done 5 Dec</span></td></tr>
+      <tr><td>6f</td><td>OPC7 BASIC (doc/basic.md): a BBC BASIC-like interpreter in BCPL. Integers and reals, strings, procedures and functions, graphics, files (OPENIN, OPENOUT, OPENUP), the ? and ! operators, CALL and USR, an inline assembler, and WHILE, CASE and multi-line IF from BASIC V. ClockSP5 about 158 on the board.</td><td><span class="pill done">done 5-7 Dec</span></td></tr>
+      <tr><td>6g</td><td>Documentation: the firmware guide (doc/firmware.md), the instruction set manual brought up to date, this page, and the wiring guide (doc/wiring.md).</td><td><span class="pill done">done 7 Dec</span></td></tr>
+      <tr><td>6</td><td>The parallel ASCII keyboard (Maxi Switch Max II: waiting for its connector), other cache designs.</td><td><span class="pill plan">later</span></td></tr>
       <tr><td>7</td><td>The CPC-CPLINK interface (a link to an Amstrad CPC as terminal).</td><td><span class="pill plan">last</span></td></tr>
     </tbody>
   </table></div>
@@ -165,12 +181,14 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
       <ul class="plain">
         <li><code>opc7hsys.v</code>: the board-independent system, with ROM, RAM (block RAM or SDRAM, sharing it between the CPU's two ports), I/O decoding, GPIO and the break reset.</li>
         <li><code>sdram_ctrl.v</code>: the SDRAM controller (one word an access, closed page, refresh; at the CPU's clock or half of it, its timing worked out from the clock), and <code>sdram_model.v</code>, a model of the part for simulation that checks the command timing.</li>
-        <li><code>opc7_uart.v</code>: UART with FIFOs and a clock divider. <code>opc7_ps2.v</code>: the PS/2 keyboard's receiver, with <code>ps2_tb.v</code>.</li>
+        <li><code>opc7_uart.v</code>: UART with FIFOs and a clock divider. <code>opc7_ps2.v</code>: the PS/2 keyboard's receiver, with <code>ps2_tb.v</code>. <code>opc7_spi.v</code>: the SD card's SPI master. <code>opc7_int.v</code>: the interrupt controller and timers.</li>
         <li><code>opc7_video.v</code>: the display, the frame RAM, VGA timing and I/O registers; <code>video_tb.v</code> rebuilds its picture from the sync edges and checks every pixel.</li>
         <li><code>tn20k_sys.v</code>: the Tang Nano top, with PLL, power-on reset, S1 reset and LEDs (LED 5 shows halted).</li>
         <li><code>opc7sys_rom.s</code>, <code>opc7sys_screen.s</code>: the firmware behind the jump block (doc/jumpblock.md), a CPC-like set of calls in packs (kernel and tick, text, graphics, display, UART, console, I/O) at fixed slots from 0x0800, each through a vector in RAM; <code>mkjump.py</code> makes the slots and their addresses for assembler and BCPL from one table. <code>opc7sys_defs.s</code>: the I/O ports and system space. <code>opc7sys_plat.s</code>: the syslib's platform part, on the console calls.</li>
         <li><code>opc7sys_loader.s</code>: the boot loader. Hex records with checksums, and commands to run, read, zero and sum memory. Every character is echoed, so it works from a terminal too. With the display, its output goes to the screen as well.</li>
-        <li><code>opc7sys_font.s</code>: the unscii-8 characters (public domain). <code>streams.b</code>, <code>devices.b</code>: standard BCPL streams over the UART and the screen, and the display and I/O from BCPL, through the jump block.</li>
+        <li><code>opc7sys_font.s</code>: the unscii-8 characters (public domain). <code>opc7sys_km.s</code>, <code>opc7sys_keys.s</code>: the keyboard's decoder and key tables. <code>opc7sys_sd.s</code>: the SD card's commands. <code>opc7sys_boot.s</code>: the boot from the card.</li>
+        <li><code>streams.b</code>, <code>devices.b</code>: standard BCPL streams over the UART, the screen and the card's files, through the jump block. <code>fat.b</code>: the FAT filesystem. <code>heap.b</code>: the heap. <code>cli.b</code>: the CLI. <code>basic.b</code>: OPC7 BASIC.</li>
+        <li><code>compiler/</code>: the system's own BCPL compiler, built with CG=1.</li>
         <li><code>sysload.py</code>: sends a program to the board (zero the RAM, records, check the sum, run) and shows or checks its output. <code>sysboard.sh</code> runs a list of programs that way.</li>
         <li><code>sysrun.sh</code>, <code>sysall.sh</code>: build programs for the system and simulate them, through the loader (<code>LOAD=1</code>: loaded through its records). Since 28 Nov the simulator is Verilator, about 50 times faster than Icarus (<code>SIM=icarus</code>), which runs a program to the same cycle: the whole suite in minutes.</li>
         <li><code>build_sys.sh</code>: the Tang Nano bitstream, the loader alone or with a program in RAM.</li>
@@ -184,6 +202,9 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
         <li><b>On the board, caches:</b> all 63 programs through the loader pass at 72 MHz and, with the ROM behind the caches, at 81 MHz (23 Nov), the big sorts among them. At 72 MHz: Against the block RAM system at 54 MHz: median 1.12&times; on the 35 programs that run over 5 ms, up to 1.32&times; (the clock ratio) for programs that stay in the caches, 0.8&times; for the worst (sudoku, ack).</li>
         <li><b>On the board, display:</b> frametest, streamtest (streams, text, scrolling, pixels), and the test pattern and a BCPL demo, complete and steady, on a 1024 x 768 LCD (24 Nov); with the loader's screen and cursor, 8 programs through the loader, all passing (25 Nov).</li>
         <li><b>Interrupts (26 Nov):</b> inttest (the tick against the cycle counter, a one-shot timer, an unhandled source masked off) on the board at 81 MHz, and all 69 programs through the loader with the tick running; in simulation all 58 programs and the 7 display programs with a tick every 500 cycles.</li>
+        <li><b>Keyboard (30 Nov):</b> kbtest on the board with a UK keyboard: every key, Shift, Caps Lock, Ctrl, the arrows, the F keys, Delete and Esc.</li>
+        <li><b>SD card (3-7 Dec):</b> blocks read and written on the board; FAT16 and FAT32 images, SDSC and SDHC cards, in simulation with a card model; the boot from the card, the CLI, and BASIC's files (OPENUP's results matching Brandy) on the board.</li>
+        <li><b>Latest (6-7 Dec):</b> 77 programs through the loader on the board with both compilers; in simulation the suite 59/59 on both routes, with SDRAM and with block RAM. ClockSP5 in BASIC: 158.2 on the board.</li>
         <li><b>In simulation:</b> all 58 claude-tests and bcpltests programs pass through the loader (sysall.sh), and echo with its input; a load through records, each loader command, and a break during a run, followed by a correct second run. With the SDRAM model: hello, fact, writefmt, cmptest, echo, a load through records and a break, with no timing errors; hello, fact, cmptest and echo also at 108 and 81 MHz with the SDRAM at half the clock.</li>
       </ul>
     </div>
@@ -195,24 +216,25 @@ ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68
   <div class="scroll"><table>
     <thead><tr><th></th><th class="num">System</th><th class="num">CPU alone</th></tr></thead>
     <tbody>
-      <tr><td>Logic cells (LUT4 + ALU)</td><td class="num">2919</td><td class="num">1333</td></tr>
-      <tr><td>Flip-flops</td><td class="num">1267</td><td class="num">416</td></tr>
-      <tr><td>RAM16 (register file, UART FIFOs, write buffer)</td><td class="num">33</td><td class="num">16</td></tr>
-      <tr><td>Block RAM</td><td class="num">34 of 46</td><td class="num">8</td></tr>
-      <tr><td>PLL</td><td class="num">1 of 2</td><td class="num">0</td></tr>
-      <tr><td>Fmax estimate</td><td class="num">80.3 MHz</td><td class="num">109.9 MHz</td></tr>
+      <tr><td>Logic cells (LUT4 + ALU)</td><td class="num">5269</td><td class="num">1397</td></tr>
+      <tr><td>Flip-flops</td><td class="num">1964</td><td class="num">418</td></tr>
+      <tr><td>RAM16 (register file, UART FIFOs, write buffer)</td><td class="num">66</td><td class="num">16</td></tr>
+      <tr><td>Block RAM</td><td class="num">42 of 46</td><td class="num">8</td></tr>
+      <tr><td>PLL</td><td class="num">2 of 2</td><td class="num">0</td></tr>
+      <tr><td>Fmax estimate</td><td class="num">83.8 MHz</td><td class="num">96.8 MHz</td></tr>
     </tbody>
   </table></div>
-  <p class="note">The system: the loader bitstream at 72 MHz with the caches, -nowidelut, the best of 16 nextpnr seeds (with nextpnr before its port B fix, so too high: the uncached SDRAM system 2233 cells, 8 block RAMs, 86.1 MHz; the block RAM system 1993 cells, 40 block RAMs, 87 MHz). The CPU alone: opc7hpcpu with mulstep and divstep, the 5-seed median from 13 November in its test top (4K-word RAM). Cells are counted as in results.txt.</p>
+  <p class="note">The system: the current loader bitstream (6 December) at 81 MHz, with the caches, the display (its pixel clock on the second PLL, 178 MHz estimated against 64.8 needed), the keyboard and the SD card; the fastest of 16 nextpnr seeds. The CPU alone: opc7hpcpu with mulstep, divstep, bext and bdep, -nowidelut, the 5-seed median from 5 December in its test top (4K-word RAM). Cells are counted as in results.txt.</p>
 </section>
 
 <section>
   <h2>Notes</h2>
   <ul class="plain">
-    <li><b>Software layout unchanged.</b> sial2opc already puts programs at 0x1000 and the runtime's MOS entry points below it, so the boot ROM covers exactly the runtime.</li>
-    <li><b>One ROM for every program.</b> The boot ROM is the loader with the console routines. A program's image only gives the RAM, so one bitstream runs anything, and a program can still be built into a bitstream's RAM and started with <code>g</code>.</li>
+    <li><b>Program layout.</b> Programs start at 0x2000, above the 8K-word ROM, and reach the firmware only through the jump block, so the ROM can change without rebuilding them. Program files on the card can be loaded at any address.</li>
+    <li><b>One ROM for every program.</b> The boot ROM is the loader, the boot and the firmware. A program's image only gives the RAM, so one bitstream runs anything, and a program can still be built into a bitstream's RAM and started with <code>g</code>.</li>
+    <li><b>Wiring.</b> The display and the keyboard are the only things to wire: see doc/wiring.md. The card, the UART (through the USB-C port) and reset (S1) are on the board.</li>
     <li><b>Breaks through the Tang Nano's USB bridge.</b> The bridge (a BL616) doesn't pass on a real break, so sysload.py sends a zero byte at 9600 baud, which holds the line low for 0.94 ms, over 100 bit times at 115200.</li>
-    <li><b>Memory layout.</b> The BCPL start-up code puts the heap at 0xFEFFF and the stack frames 4K words above the global vector, for a large memory: with the SDRAM's 1M words every program gets the layout it has in the emulator. With 16K words of block RAM, repeated through the space, they can collide.</li>
+    <li><b>Memory layout.</b> The BCPL start-up code puts the heap at 0xFEFFF and the stack frames 4K words above the global vector, for a large memory: with the SDRAM's 1M words every program gets the layout it has in the emulator. With 16K words of block RAM, repeated through the space, they can collide. The CLI is the exception: it sits at 0x2000 with its own heap below 0x20000, and the programs it runs from the card are loaded from 0x20000 up, so it stays resident.</li>
     <li><b>SDRAM clock.</b> The SDRAM clock is the system clock inverted, from an ODDR in the pin's I/O cell. Through general routing (nextpnr can't reach the pin with dedicated clock routing) its delay moved the read data a cycle later than expected; with the ODDR the data is valid from 37-49 ns after a READ, measured at 54 and 40.5 MHz. The capture point is set per SDRAM clock: 3 cycles at 54 MHz, 2.5 at 40.5.</li>
     <li><b>Clock speed.</b> 108 MHz with the SDRAM at 54 was the aim, and the SDRAM side works there, but the system routes at about 85 MHz: the CPU's paths. yosys and nextpnr don't work harder for a harder target, so 81 MHz was the target. With the caches a build at 81 MHz first failed on the chip: nextpnr before 19 Nov (538fd34c) did not time the port B address of a dual-port block RAM, so the caches' addresses were unchecked. Placed with the path timed, and the ROM behind the caches, 81 MHz passes everything (82.2 MHz estimated). Fmax figures from before that fix are too high for any design that reads a block RAM on port B. The limiting path is the data cache's wait to the instruction cache's address; more speed needs the CPU to take a miss a cycle later.</li>
     <li><b>Read window with bursts.</b> A single read leaves its word on the bus, so late captures looked right; in a burst the next word follows. Measured with alternating words: the data is valid from about 1.5 cycles + 10 ns to 2.5 cycles + 6.5 ns after a READ; captured at 2.5 cycles at 36 and 40.5 MHz.</li>
