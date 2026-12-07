@@ -106,6 +106,8 @@
       <tr><td class="m">04</td><td class="m">or rd, rs, imm</td><td>rd &larr; rd | EAD</td><td>S Z</td></tr>
       <tr><td class="m">05</td><td class="m">not rd, rs, imm</td><td>rd &larr; ~EAD</td><td>S Z</td></tr>
       <tr><td class="m">09</td><td class="m">bperm rd, rs, sel</td><td>rd &larr; bytes of rs chosen by sel</td><td>S Z</td></tr>
+      <tr><td class="m">14</td><td class="m">bext rd, rs, imm</td><td>rd &larr; byte rd[1:0] of EAD, the other bits 0</td><td>S Z</td></tr>
+      <tr><td class="m">15</td><td class="m">bdep rd, rs, imm</td><td>rd &larr; EAD[7:0] in byte rd[1:0], the other bits 0</td><td>S Z</td></tr>
       <tr class="grp"><td colspan="4">Arithmetic and compare</td></tr>
       <tr><td class="m">08</td><td class="m">add rd, rs, imm</td><td>{C, rd} &larr; rd + EAD</td><td>V S C Z</td></tr>
       <tr><td class="m">07</td><td class="m">sub rd, rs, imm</td><td>{C, rd} &larr; rd + ~EAD + 1</td><td>V S C Z</td></tr>
@@ -142,7 +144,8 @@
     <li><code>add rd, rd</code> shifts left one place, with C taking the bit shifted out.</li>
     <li><b>bperm</b> builds each byte of the result from a 4-bit field of the selector, with byte 3 on the left. Bits 1 and 0 of a field pick a byte of rs, and bit 2 makes the byte zero. For example, <code>0x3210</code> leaves rs unchanged, <code>0x0123</code> reverses its bytes and <code>0x4441</code> moves byte 1 to byte 0 and clears the rest.</li>
     <li><b>mulstep</b> and <b>divstep</b> each do one bit of a software multiply or divide, the bit coming in through C. A 32-bit multiply is 32 &times; (<code>add m, m</code>; <code>mulstep p, b</code>), the multiplier's bits going into C from the top, and an unsigned divide is 32 &times; (<code>rol n, n</code>; <code>divstep r, d</code>) and a last <code>rol n, n</code>, the dividend's bits going out of n into C and the quotient bits in. <code>divstep</code> compares 33 bits, so it can also continue a longer division.</li>
-    <li>Unused opcodes are 0x14 and 0x15.</li>
+    <li><b>bext</b> and <b>bdep</b> take a byte number from rd's bottom two bits, for a byte chosen at run time, where <code>bperm</code>'s selector is fixed in the instruction. With a byte address b in r1 (a word address times 4 plus the byte number), <code>asr r3, r1</code>; <code>asr r3, r3</code>; <code>ld r3, r3</code>; <code>bext r1, r3</code> reads byte b of memory. Writing one: <code>bdep</code> makes a mask of the byte's place (operand 255) and puts the new byte there, then <code>not</code>, <code>and</code> and <code>or</code> merge it into the word.</li>
+    <li>There are no unused opcodes.</li>
   </ul>
 </section>
 
@@ -201,6 +204,8 @@
   <h2><span class="n">1.10</span>Changes from the original OPC7 specification</h2>
   <ul>
     <li><b>scmp</b> (0x16) added for signed comparisons. The original table showed it as <code>cmp</code>.</li>
+    <li><b>mulstep</b> (0x0F) and <b>divstep</b> (0x17), one bit of a multiply or divide, added 13/11/2026 in place of a hardware multiplier.</li>
+    <li><b>bext</b> (0x14) and <b>bdep</b> (0x15), a byte chosen by a register, added 05/12/2026. With them every opcode is used.</li>
     <li>Predicate <code>001</code>, written <code>0.</code>, means never execute in all the CPUs, both emulators and the assembler. The original opc7cpu executed it.</li>
     <li><code>getpsr</code> used to clear C in the copy it read. It now reads the PSR as it is.</li>
     <li><code>in</code> sets S and Z from the value read, and <code>out</code> leaves the flags alone, the same as loads and stores.</li>
