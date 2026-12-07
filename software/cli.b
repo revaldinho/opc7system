@@ -9,6 +9,9 @@
 //   type file, cat     a file's text                  cls            clear the screen
 //   mount              read the card again (after changing it)       help, quit
 //   mem                the CLI's heap: words free, the largest block
+//   mkdir path, md     a new directory                del path, rm   delete a file or an empty directory
+//   ren from to, mv    rename, or move to another directory          copy from to, cp   copy a file
+// A word in double quotes may have spaces: type "A long file name.txt" (07/12/2026).
 //   name               run name or name.BIN, from the current directory or the root
 GET "libhdr"
 GET "opc7sys"
@@ -43,7 +46,12 @@ LET readline() BE
       WHILE i <= n & line%i = ' ' DO i := i + 1
       IF i > n BREAK
       w := words + 21 * nwords             // up to 8 words of 80 characters
-      WHILE i <= n & line%i ~= ' ' DO { IF k < 80 DO { k := k + 1; w%k := line%i }; i := i + 1 }
+      TEST line%i = '"'
+      THEN { i := i + 1                    // "a word with spaces"
+             WHILE i <= n & line%i ~= '"' DO { IF k < 80 DO { k := k + 1; w%k := line%i }; i := i + 1 }
+             i := i + 1
+           }
+      ELSE WHILE i <= n & line%i ~= ' ' DO { IF k < 80 DO { k := k + 1; w%k := line%i }; i := i + 1 }
       w%0 := k
       IF nwords < 8 DO nwords := nwords + 1
     }
@@ -91,7 +99,9 @@ AND isdir(path) = VALOF
 AND fail(what) BE
 { LET why = fatresult2
   writef("%s: %s*n", what, (why = fe_nocard -> "no SD card", why = fe_nofs -> "no FAT filesystem",
-         why = fe_read -> "can't read the card", "not found"))
+         why = fe_read -> "can't read the card", why = fe_full -> "no room", why = fe_badname -> "not a name a file can have",
+         why = fe_denied -> "not allowed", why = fe_write -> "can't write the card", why = fe_nomem -> "no memory",
+         why = fe_exists -> "already exists", why = fe_notempty -> "not empty", "not found"))
 }
 
 // dir: name and size, directories marked
@@ -129,6 +139,60 @@ AND cmd_type() BE
     UNLESS ch = '*c' DO wrch(ch)
   } REPEAT
   fatclose(h)
+}
+
+AND cmd_mkdir() BE
+{ LET p = VEC 64
+  fullpath(word(1), p)
+  UNLESS fatmkdir(p) DO fail(word(1))
+}
+
+AND cmd_del() BE
+{ LET p = VEC 64
+  fullpath(word(1), p)
+  UNLESS fatdelete(p) DO fail(word(1))
+}
+
+// ren from to: to a directory that exists, the entry moves into it with its name
+AND cmd_ren() BE
+{ LET p = VEC 64
+  AND q = VEC 64
+  fullpath(word(1), p)
+  fullpath(word(2), q)
+  IF isdir(q) & q%0 + p%0 < 250 & NOT same(p, q) DO
+  { LET j = 0
+    FOR i = 1 TO p%0 IF p%i = '/' DO j := i
+    IF q%0 > 0 DO { q%0 := q%0 + 1; q%(q%0) := '/' }
+    FOR i = j + 1 TO p%0 DO { q%0 := q%0 + 1; q%(q%0) := p%i }
+  }
+  UNLESS fatrename(p, q) DO fail((fatresult2 = fe_exists | fatresult2 = fe_badname -> word(2), word(1)))
+}
+
+// copy from to: to a directory that exists, the copy goes into it with the same name
+AND cmd_copy() BE
+{ LET p = VEC 64
+  AND q = VEC 64
+  AND buf = VEC 127
+  LET hi, ho, n = 0, 0, 0
+  fullpath(word(1), p)
+  fullpath(word(2), q)
+  IF isdir(q) & q%0 + p%0 < 250 & NOT same(p, q) DO
+  { LET j = 0
+    FOR i = 1 TO p%0 IF p%i = '/' DO j := i
+    IF q%0 > 0 DO { q%0 := q%0 + 1; q%(q%0) := '/' }
+    FOR i = j + 1 TO p%0 DO { q%0 := q%0 + 1; q%(q%0) := p%i }
+  }
+  hi := fatopen(p)
+  UNLESS hi DO { fail(word(1)); RETURN }
+  IF fatsize(hi) = maxint DO { writef("%s: a directory*n", word(1)); fatclose(hi); RETURN }
+  ho := fatcreate(q)
+  UNLESS ho DO { fail(word(2)); fatclose(hi); RETURN }
+  { n := fatread(hi, buf, 512)
+    IF n = 0 BREAK
+    UNLESS fatwrite(ho, buf, n) = n DO { fail(word(2)); BREAK }
+  } REPEAT
+  fatclose(hi)
+  UNLESS fatclose(ho) DO fail(word(2))
 }
 
 // a program file: open it (name, or name.BIN; here, then in the root), check, load, run
@@ -210,6 +274,11 @@ AND help() BE
   writes("cls          clear the screen*n")
   writes("mount        read the card again*n")
   writes("mem          the CLI's free memory*n")
+  writes("mkdir path   make a directory (md)*n")
+  writes("del path     delete a file or an empty directory (rm)*n")
+  writes("ren from to  rename, or move into a directory (mv)*n")
+  writes("copy from to copy a file (cp)*n")
+  writes("*"a b*"        a name with spaces, in quotes*n")
   writes("name         run name or name.BIN*n")
   writes("quit         end the CLI*n")
 }
@@ -234,6 +303,10 @@ AND start() = VALOF
     ELSE TEST same(c0, "type") | same(c0, "cat") THEN cmd_type()
     ELSE TEST same(c0, "cls") THEN sys(Sys_ext, TXT_CLEAR, 0)
     ELSE TEST same(c0, "mount") THEN { cwd%0 := 0; UNLESS fatmount() DO fail("SD:") }
+    ELSE TEST same(c0, "mkdir") | same(c0, "md") THEN cmd_mkdir()
+    ELSE TEST same(c0, "del") | same(c0, "rm") THEN cmd_del()
+    ELSE TEST same(c0, "ren") | same(c0, "mv") THEN cmd_ren()
+    ELSE TEST same(c0, "copy") | same(c0, "cp") THEN cmd_copy()
     ELSE TEST same(c0, "mem") THEN writef("%n words free, the largest block %n*n", heapfree(), maxvec() + 1)
     ELSE TEST same(c0, "help") THEN help()
     ELSE TEST same(c0, "quit") THEN BREAK

@@ -1,7 +1,7 @@
 fatwrite
 FAT16
-create "bad name.txt": refused, as it should be
-create "Mixed.txt": refused, as it should be
+create "bad:name.txt": refused, as it should be
+create "a<b.txt": refused, as it should be
 create SUBDIR: refused, as it should be
 create NOSUCH/X.TXT: refused, as it should be
 delete NOTHERE.TXT: refused, as it should be

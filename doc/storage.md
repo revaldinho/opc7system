@@ -190,7 +190,8 @@ the registers and the stack as they were.
 **The CLI itself (done 04/12/2026).** `software/cli.b`, built for 0x2000 with its heap below
 0x20000 (`cli.heapstart`, which `sysrun.sh` reads as `HEAPSTART`; its stack is the system's, at
 0xFFEFF down, shared with the programs it runs). It prints `OPC7 CLI`, mounts the card and reads
-lines from the console (the keyboard or the UART), echoed, with backspace:
+lines from the console (the keyboard or the UART), echoed, with backspace. A word in double quotes
+may have spaces (`type "A long file name.txt"`):
 
 | Command | |
 |---|---|
@@ -199,6 +200,11 @@ lines from the console (the keyboard or the UART), echoed, with backspace:
 | `type file`, `cat` | a text file |
 | `cls` | clear the screen |
 | `mount` | read the card again, after changing it |
+| `mkdir path`, `md` | a new directory (07/12/2026) |
+| `del path`, `rm` | delete a file, or an empty directory |
+| `ren from to`, `mv` | rename; to an existing directory, the entry moves into it |
+| `copy from to`, `cp` | copy a file; to an existing directory, the copy goes into it |
+| `mem` | the CLI's heap: words free, the largest block |
 | `help`, `quit` | |
 | *name* | run *name* or *name*`.BIN`, from the current directory, then the root |
 
@@ -257,12 +263,22 @@ as it started.
 
 **FAT writing** (`fat.b`): `fatcreate(path)` gives a handle for writing a file from its start; an
 existing file is emptied in place (its clusters freed, its long name kept); a new one gets an 8.3
-entry (a name in lower case stays lower case through the entry's case flags; a long name or mixed
-case in a part is refused, `fe_badname`), and a subdirectory that is full is made a cluster
-longer (FAT16's root can't be: `fe_full`). `fatwrch`, `fatwrite` add bytes; `fatclose` writes the
+entry if its name is 8.3 (a name in lower case stays lower case through the entry's case flags), and
+otherwise (07/12/2026) a long name, in pieces of 13 characters before an 8.3 alias made as Windows
+makes them: `A new long name.txt` is `ANEWLO~1.TXT`, the first of `~1` to `~4` that's free, then two
+characters and four hex digits of a hash of the long name (`LO1A2B~1`), so that many similar names
+don't each try every number. Names with `"*/:<>?\|`, control characters, or a space or dot at the end
+are refused (`fe_badname`). A subdirectory that is full is made a cluster longer, as often as a long
+name's entries need (FAT16's root can't be: `fe_full`). `fatwrch`, `fatwrite` add bytes; `fatclose` writes the
 last block, the FAT and the entry (first cluster, size, date). `fatdelete(path)` marks the entry
-and its long name's pieces deleted and frees its clusters. Directories and read-only files are
-refused (`fe_denied`). The FAT is changed through its one cached block, written to every copy;
+and its long name's pieces deleted and frees its clusters; a directory only if it is empty
+(`fe_notempty`), a read-only file not at all (`fe_denied`). `fatmkdir(path)` makes a directory: a
+cluster with its `.` and `..` (`..` is 0 for the root, FAT32's too, as the specification has it).
+`fatrename(from, to)` renames an entry or moves it to another directory: the new entry is written
+(with the old one's attributes, dates, cluster and size) before the old one and its long name's
+pieces are deleted, so a failure leaves the file under its old name; a directory that moves gets its
+`..` changed, and can't move into itself or below it (`fe_denied`); a name already taken is
+`fe_exists`, except the same entry in another case. The FAT is changed through its one cached block, written to every copy;
 free clusters are found from a hint onwards; FAT32's FSInfo free count is set to unknown at the
 first change (fsck.fat notes it, and systems count again). There is no clock yet, so files get a
 fixed date (`fat_date`). `findoutput("SD:path")` gives a stream that writes a file (`devices.b`).
@@ -277,8 +293,14 @@ stream, and reads everything back before and after mounting again; `fatwrite.sdc
 `fsck.fat -n` on the image (no errors) and reads the files with mtools. FAT16 and FAT32, SDSC
 cards, and CG at 81 MHz with the SDRAM.
 
-Not yet: making directories, renaming, long names for new files, writing at a position or
-appending, the date from a clock. Then on a spare card on the board.
+`software/fatdirs.b` (07/12/2026) makes files with long names (one in four pieces, aliases with `~2`
+and the hashed form), a directory of 20 files with long names over more than one cluster, directories
+two deep, renames in place, in a change of case, and across directories (files, and directories up
+and down, following their `..` afterwards), deletes empty directories and files by their aliases,
+checks the errors, and reads everything back before and after mounting again; `fatdirs.sdcheck` runs
+`fsck.fat -n` and lists the directories with mtools, 8.3 names beside long ones. FAT16 and FAT32.
+
+Not yet: the date from a clock (the board has none; files get `fat_date`).
 
 ## Order of work
 

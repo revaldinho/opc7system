@@ -6,10 +6,15 @@ type file    show a text file (cat)
 cls          clear the screen
 mount        read the card again
 mem          the CLI's free memory
+mkdir path   make a directory (md)
+del path     delete a file or an empty directory (rm)
+ren from to  rename, or move into a directory (mv)
+copy from to copy a file (cp)
+"a b"        a name with spaces, in quotes
 name         run name or name.BIN
 quit         end the CLI
 /> mem
-82636 words free, the largest block 82635
+76326 words free, the largest block 76325
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -56,11 +61,11 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    50824
+CLI.BIN                    68144
 HELLO.BIN                  13532
-SDDIR.BIN                  43500
-OUTTEST.BIN                42744
-BASIC.BIN                 115488
+SDDIR.BIN                  55692
+OUTTEST.BIN                54936
+BASIC.BIN                 176276
 50 entries
 /> cd subdir
 /subdir> dir
@@ -168,11 +173,11 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 50824
+  CLI.BIN 68144
   HELLO.BIN 13532
-  SDDIR.BIN 43500
-  OUTTEST.BIN 42744
-  BASIC.BIN 115488
+  SDDIR.BIN 55692
+  OUTTEST.BIN 54936
+  BASIC.BIN 176276
 50 entries
 SUBDIR:
     Deeper/
@@ -232,6 +237,38 @@ OPC7 BASIC
 *>*Q*U*I*T*
 /> hello
 Hello World!
+/> mkdir "My files"
+/> copy hello.txt "My files"
+/> copy "My files/hello.txt" "My files/Copy of hello.txt"
+/> ren "My files/Copy of hello.txt" "My files/second copy.txt"
+/> dir "My files"
+hello.txt                     37
+second copy.txt               37
+2 entries
+/> type "My files/second copy.txt"
+Hello from the SD card.
+Second line.
+/> del "My files"
+My files: not empty
+/> md subdir
+subdir: already exists
+/> ren nothere.txt x.txt
+nothere.txt: not found
+/> ren hello.txt subdir/inner.txt
+subdir/inner.txt: already exists
+/> copy subdir nowhere
+subdir: a directory
+/> rm "My files/hello.txt"
+/> mv "My files/second copy.txt" /subdir
+/> dir subdir
+Deeper/
+INNER.TXT                     15
+CMP.BIN                    14844
+bprog                         38
+second copy.txt               37
+5 entries
+/> rm "subdir/second copy.txt"
+/> rm "My files"
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -278,13 +315,13 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    50824
+CLI.BIN                    68144
 HELLO.BIN                  13532
-SDDIR.BIN                  43500
-OUTTEST.BIN                42744
-BASIC.BIN                 115488
+SDDIR.BIN                  55692
+OUTTEST.BIN                54936
+BASIC.BIN                 176276
 50 entries
 /> mem
-82636 words free, the largest block 82635
+76326 words free, the largest block 76325
 /> quit
 bye

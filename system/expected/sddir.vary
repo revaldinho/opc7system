@@ -1,0 +1,2 @@
+# the FAT type, which depends on the image (SDIMG=fat32)
+^FAT[0-9]+, root:$

@@ -1,0 +1,246 @@
+fatdirs
+FAT16
+-- long names
+mixed.txt: the same file as Mixed.txt
+A NEW LONG NAME.TXT: a long name
+LONGNA~2.TXT: the second
+-- directories
+mkdir NEWDIR: done
+mkdir NEWDIR/Inner dir: done
+mkdir NEWDIR/Lots of files: done
+mkdir NEWDIR/To move: done
+mkdir newdir: refused, as it should be
+mkdir HELLO.TXT: refused, as it should be
+mkdir NOSUCH/X: refused, as it should be
+mkdir bad:name: refused, as it should be
+create what?.txt: refused, as it should be
+create ends with a dot.: refused, as it should be
+-- renaming
+ren A new long name.txt renamed.txt: done
+ren renamed.txt Renamed.TXT: done
+ren Mixed.txt NEWDIR/Mixed.txt: done
+ren NEWDIR/Inner dir Inner moved: done
+ren NEWDIR/To move SUBDIR/Moved to subdir: done
+ren two words HELLO.TXT: refused, as it should be
+ren NEWDIR NEWDIR/Lots of files/x: refused, as it should be
+ren NEWDIR NEWDIR/y: refused, as it should be
+ren nothere.txt x.txt: refused, as it should be
+ren lower.txt a|b: refused, as it should be
+-- deleting
+delete NEWDIR: refused, as it should be
+mkdir Empty one: done
+delete Empty one: done
+delete two words: done
+delete LONGNA~1.TXT: done
+-- read back
+/:
+  HELLO.TXT 37
+  A long file name.txt 27
+  SUBDIR/
+  BIG.BIN 40000
+  EMPTY.TXT 0
+  F00.TXT 7
+  F01.TXT 7
+  F02.TXT 7
+  F03.TXT 7
+  F04.TXT 7
+  F05.TXT 7
+  F06.TXT 7
+  F07.TXT 7
+  F08.TXT 7
+  F09.TXT 7
+  F10.TXT 8
+  F11.TXT 8
+  F12.TXT 8
+  F13.TXT 8
+  F14.TXT 8
+  F15.TXT 8
+  F16.TXT 8
+  F17.TXT 8
+  F18.TXT 8
+  F19.TXT 8
+  F20.TXT 8
+  F21.TXT 8
+  F22.TXT 8
+  F23.TXT 8
+  F24.TXT 8
+  F25.TXT 8
+  F26.TXT 8
+  F27.TXT 8
+  F28.TXT 8
+  F29.TXT 8
+  F30.TXT 8
+  F31.TXT 8
+  F32.TXT 8
+  F33.TXT 8
+  F34.TXT 8
+  F35.TXT 8
+  F36.TXT 8
+  F37.TXT 8
+  F38.TXT 8
+  F39.TXT 8
+  Renamed.TXT 12
+  Inner moved/
+  lower.txt 18
+  .hidden 14
+  a+b=c.txt 34
+  Long name 2.txt 11
+  A name of more than thirteen characters, in four pieces.text 12
+  NEWDIR/
+NEWDIR:
+  Lots of files/
+  Mixed.txt 27
+NEWDIR/Lots of files: 20 entries
+NEWDIR/Lots of files/Long file name number 00.txt: one of twenty
+NEWDIR/Lots of files/long file name number 09.TXT: one of twenty
+Renamed.TXT: a long name
+NEWDIR/Mixed.txt: the same file as Mixed.txt
+Inner moved/f.txt: in Inner dir
+Inner moved/../HELLO.TXT: Hello from the SD card.
+Second line.
+SUBDIR/Moved to subdir/../INNER.TXT: Inside SUBDIR.
+SUBDIR/Moved to subdir/f2.txt: in a directory moved
+-- after mounting again
+/:
+  HELLO.TXT 37
+  A long file name.txt 27
+  SUBDIR/
+  BIG.BIN 40000
+  EMPTY.TXT 0
+  F00.TXT 7
+  F01.TXT 7
+  F02.TXT 7
+  F03.TXT 7
+  F04.TXT 7
+  F05.TXT 7
+  F06.TXT 7
+  F07.TXT 7
+  F08.TXT 7
+  F09.TXT 7
+  F10.TXT 8
+  F11.TXT 8
+  F12.TXT 8
+  F13.TXT 8
+  F14.TXT 8
+  F15.TXT 8
+  F16.TXT 8
+  F17.TXT 8
+  F18.TXT 8
+  F19.TXT 8
+  F20.TXT 8
+  F21.TXT 8
+  F22.TXT 8
+  F23.TXT 8
+  F24.TXT 8
+  F25.TXT 8
+  F26.TXT 8
+  F27.TXT 8
+  F28.TXT 8
+  F29.TXT 8
+  F30.TXT 8
+  F31.TXT 8
+  F32.TXT 8
+  F33.TXT 8
+  F34.TXT 8
+  F35.TXT 8
+  F36.TXT 8
+  F37.TXT 8
+  F38.TXT 8
+  F39.TXT 8
+  Renamed.TXT 12
+  Inner moved/
+  lower.txt 18
+  .hidden 14
+  a+b=c.txt 34
+  Long name 2.txt 11
+  A name of more than thirteen characters, in four pieces.text 12
+  NEWDIR/
+NEWDIR:
+  Lots of files/
+  Mixed.txt 27
+NEWDIR/Lots of files: 20 entries
+NEWDIR/Lots of files/Long file name number 00.txt: one of twenty
+NEWDIR/Lots of files/long file name number 09.TXT: one of twenty
+Renamed.TXT: a long name
+NEWDIR/Mixed.txt: the same file as Mixed.txt
+Inner moved/f.txt: in Inner dir
+Inner moved/../HELLO.TXT: Hello from the SD card.
+Second line.
+SUBDIR/Moved to subdir/../INNER.TXT: Inside SUBDIR.
+SUBDIR/Moved to subdir/f2.txt: in a directory moved
+fsck.fat: exit 0
+  part.img: 82 files, 121/7123 clusters
+mdir :::
+  HELLO    TXT
+  ALONGF~1 TXT  A long file name.txt
+  SUBDIR  <DIR>
+  BIG      BIN
+  EMPTY    TXT
+  F00      TXT
+  F01      TXT
+  F02      TXT
+  F03      TXT
+  F04      TXT
+  F05      TXT
+  F06      TXT
+  F07      TXT
+  F08      TXT
+  F09      TXT
+  F10      TXT
+  F11      TXT
+  F12      TXT
+  F13      TXT
+  F14      TXT
+  F15      TXT
+  F16      TXT
+  F17      TXT
+  F18      TXT
+  F19      TXT
+  F20      TXT
+  F21      TXT
+  F22      TXT
+  F23      TXT
+  F24      TXT
+  F25      TXT
+  F26      TXT
+  F27      TXT
+  F28      TXT
+  F29      TXT
+  F30      TXT
+  F31      TXT
+  F32      TXT
+  F33      TXT
+  F34      TXT
+  F35      TXT
+  F36      TXT
+  F37      TXT
+  F38      TXT
+  F39      TXT
+  RENAME~1 TXT  Renamed.TXT
+  INNERM~1  <DIR>  Inner moved
+  lower    txt
+  HIDDEN~1  .hidden
+  A_B_C~1  TXT  a+b=c.txt
+  LONGNA~2 TXT  Long name 2.txt
+  ANAMEO~1 TEX  A name of more than thirteen characters, in four pieces.text
+  NEWDIR  <DIR>
+mdir ::NEWDIR:
+  .  <DIR>
+  ..  <DIR>
+  LOTSOF~1  <DIR>  Lots of files
+  MIXED    TXT  Mixed.txt
+mdir ::SUBDIR:
+  .  <DIR>
+  ..  <DIR>
+  DEEPER  <DIR>  Deeper
+  INNER    TXT
+  MOVEDT~1  <DIR>  Moved to subdir
+mdir ::SUBDIR/Moved to subdir:
+  .  <DIR>
+  ..  <DIR>
+  f2       txt
+mdir ::Inner moved:
+  .  <DIR>
+  ..  <DIR>
+  f        txt
+mtools Long file name number 07.txt: 'one of twenty\n'

@@ -17,7 +17,7 @@ AND why() = VALOF SWITCHON fatresult2 INTO
   CASE fe_notfound: RESULTIS "not found"
   CASE fe_read: RESULTIS "a read failed"
   CASE fe_full: RESULTIS "full"
-  CASE fe_badname: RESULTIS "not an 8.3 name"
+  CASE fe_badname: RESULTIS "a bad name"
   CASE fe_denied: RESULTIS "denied"
   CASE fe_write: RESULTIS "a write failed"
   DEFAULT: RESULTIS "?"
@@ -112,12 +112,12 @@ LET start() = VALOF
     s%16, s%17 := '0' + i / 10, '0' + i REM 10
     writestr(s, "one of forty*n")
   }
-  expect("create *"bad name.txt*"", fatcreate("bad name.txt") = 0 & fatresult2 = fe_badname)
-  expect("create *"Mixed.txt*"", fatcreate("Mixed.txt") = 0 & fatresult2 = fe_badname)
+  expect("create *"bad:name.txt*"", fatcreate("bad:name.txt") = 0 & fatresult2 = fe_badname)   // (long names: fatdirs.b)
+  expect("create *"a<b.txt*"", fatcreate("a<b.txt") = 0 & fatresult2 = fe_badname)
   expect("create SUBDIR", fatcreate("SUBDIR") = 0 & fatresult2 = fe_denied)
   expect("create NOSUCH/X.TXT", fatcreate("NOSUCH/X.TXT") = 0 & fatresult2 = fe_notfound)
   expect("delete NOTHERE.TXT", NOT fatdelete("NOTHERE.TXT") & fatresult2 = fe_notfound)
-  expect("delete SUBDIR", NOT fatdelete("SUBDIR") & fatresult2 = fe_denied)
+  expect("delete SUBDIR", NOT fatdelete("SUBDIR") & fatresult2 = fe_notempty)
   s := findoutput("SD:subdir/stream.txt")
   TEST s
   THEN { LET o = output()

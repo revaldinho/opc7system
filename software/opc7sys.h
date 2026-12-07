@@ -52,7 +52,7 @@ GLOBAL {
   callrom: 257        // (slot, a, b, c, d, e) a jump block call, its arguments in r1-r5
   callr2: 258         // ()                    the last callrom's r2
   callr3: 259         // ()                    and r3
-  // the SD card's FAT filesystem, read-only (fat.b; streams: findinput("SD:dir/name"))
+  // the SD card's FAT filesystem (fat.b; streams: findinput("SD:dir/name"), findoutput, findupdate)
   fatmount: 260       // ()                    TRUE, or FALSE (fatresult2 says why)
   fatopen: 261        // (path)                a handle for a file or directory, or 0
   fatrdch: 262        // (h)                   its next byte, or endstreamch
@@ -77,7 +77,9 @@ GLOBAL {
   scrmodeinfo: 281    // (mode, v)             TRUE and v!0, v!1, v!2 its width, height, bits a pixel; or FALSE
   fatupdate: 282      // (path)                a handle for reading and writing an existing file, or 0
   fatseek: 283        // (h, pos)              the next byte's place (at most the size): TRUE, or FALSE
+  fatmkdir: 284       // (path)                a new directory: TRUE, or FALSE (07/12/2026)
+  fatrename: 285      // (from, to)            renamed or moved: TRUE, or FALSE
 }
 MANIFEST {
-  fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8; fe_nomem = 9
+  fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8; fe_nomem = 9; fe_exists = 10; fe_notempty = 11
 }

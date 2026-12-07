@@ -55,6 +55,22 @@ basic
 RUN
 QUIT
 hello
+mkdir "My files"
+copy hello.txt "My files"
+copy "My files/hello.txt" "My files/Copy of hello.txt"
+ren "My files/Copy of hello.txt" "My files/second copy.txt"
+dir "My files"
+type "My files/second copy.txt"
+del "My files"
+md subdir
+ren nothere.txt x.txt
+ren hello.txt subdir/inner.txt
+copy subdir nowhere
+rm "My files/hello.txt"
+mv "My files/second copy.txt" /subdir
+dir subdir
+rm "subdir/second copy.txt"
+rm "My files"
 dir
 mem
 quit

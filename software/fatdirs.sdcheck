@@ -1,0 +1,25 @@
+# fatdirs.b's card afterwards ($1, sysrun.sh): fsck.fat's view of its filesystem, and mtools' of the
+# directories, with each entry's 8.3 name and long name
+python3 - "$1" <<'PY'
+import sys, subprocess
+img = open(sys.argv[1], 'rb').read()
+first = int.from_bytes(img[454:458], 'little')         # the partition (mksdimg.py's images have one)
+open('part.img', 'wb').write(img[first * 512:])
+r = subprocess.run(['fsck.fat', '-n', 'part.img'], capture_output=True, text=True)
+lines = [l for l in r.stdout.splitlines()[1:] if l.strip()
+         and 'Free cluster summary uninitialized' not in l]   # FAT32: fat.b sets it unknown, on purpose
+print('fsck.fat: exit %d' % r.returncode)
+for l in lines:
+    print('  ' + l)
+for d in ['::', '::NEWDIR', '::SUBDIR', '::SUBDIR/Moved to subdir', '::Inner moved']:
+    r = subprocess.run(['mdir', '-i', 'part.img', d], capture_output=True, text=True)
+    print('mdir %s:' % d)
+    for l in r.stdout.splitlines():
+        f = l.split()
+        if not f or l.lstrip().startswith(('Volume', 'Directory')) or l.startswith('      ') or l.rstrip().endswith(('bytes', 'free')):
+            continue
+        # 8.3 name and extension (or <DIR>), then the long name after the date and time
+        print('  ' + l[:12].rstrip() + ('  <DIR>' if '<DIR>' in l else '') + ('  ' + l[42:].strip() if len(l) > 42 else ''))
+r = subprocess.run(['mtype', '-i', 'part.img', '::NEWDIR/Lots of files/Long file name number 07.txt'], capture_output=True)
+print('mtools Long file name number 07.txt: %r' % r.stdout.decode())
+PY

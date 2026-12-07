@@ -12,10 +12,14 @@
 //   fatclose(h)         and for a file being written, its last block, the FAT and its entry: TRUE, or
 //                       FALSE if a write failed
 //   fatcreate(path)     a handle for writing a file from its start: an existing file is emptied (its long
-//                       name kept), a new one needs an 8.3 name (in lower case it stays so); 0 if not
+//                       name kept); a new one gets an 8.3 entry if its name is 8.3 (in lower case it stays
+//                       so), else a long name and an 8.3 alias (NAME~1.EXT); 0 if not
 //   fatwrch(h, ch)      a byte to it: TRUE, or FALSE (the card full, or a write failed)
 //   fatwrite(h, v, n)   n bytes from v%0 onwards: how many were written
-//   fatdelete(path)     a file deleted: TRUE, or FALSE
+//   fatdelete(path)     a file or an empty directory deleted: TRUE, or FALSE
+//   fatmkdir(path)      a new directory (with its . and ..): TRUE, or FALSE (07/12/2026)
+//   fatrename(from, to) an entry renamed, or moved to another directory (to's directories must exist; a
+//                       directory not into itself): TRUE, or FALSE (07/12/2026)
 //   fatupdate(path)     a handle for reading and writing an existing file (from its start; fatrdch,
 //                       fatwrch and the rest on it), or 0 (07/12/2026, BASIC's OPENUP)
 //   fatseek(h, pos)     the next byte read or written at pos (at most the file's size): TRUE, or FALSE
@@ -24,8 +28,9 @@
 //                       directory, #x01 read-only, #x02 hidden, #x04 system, #x20 archive
 //   fatinfo()           12, 16 or 32 when mounted (FAT12 is refused), else 0
 //   fatresult2          why the last call failed: fe_nocard, fe_nofs, fe_notfound, fe_read, fe_full,
-//                       fe_badname (not 8.3), fe_denied (a directory, or read-only), fe_write,
-//                       fe_nomem (getvec gave 0)
+//                       fe_badname (not a name a file can have), fe_denied (a directory, or read-only),
+//                       fe_write, fe_nomem (getvec gave 0), fe_exists (to's name is taken), fe_notempty
+//                       (deleting a directory that has entries)
 // Writing: the FAT is changed through one cached block, written to every copy when another block is
 // needed and at fatclose; clusters are taken from a hint onwards; FAT32's FSInfo free count is set to
 // unknown (0xFFFFFFFF) at the first change, as the specification allows. Files are written in order
@@ -447,10 +452,19 @@ AND setent(b, o, ent, first, size) = VALOF
   RESULTIS TRUE
 }
 
-// the name as an entry's 11 bytes and its case flags (byte 12) in e: TRUE, or FALSE if it isn't 8.3
+// a new entry's 32 bytes in e: no name yet, the attributes attr, the dates; cluster and size 0
+AND newent(e, attr) BE
+{ FOR i = 0 TO 31 DO e%i := 0
+  e%11 := attr
+  put16(e, 16, fat_date)                  // created
+  put16(e, 18, fat_date)                  // accessed
+  put16(e, 24, fat_date)                  // written
+}
+
+// the name as an entry's 11 bytes and its case flags (byte 12) in e, the rest of e as it was: TRUE, or
+// FALSE if it isn't 8.3 (then e's name bytes are spoilt)
 AND make83(name, e) = VALOF
 { LET n, part, lower, upper = 0, 0, 0, 0     // part: 0 the name, 1 the extension
-  FOR i = 0 TO 31 DO e%i := 0
   FOR i = 0 TO 10 DO e%i := ' '
   FOR i = 1 TO name%0 DO
   { LET c = name%i
@@ -472,19 +486,89 @@ AND make83(name, e) = VALOF
   IF e%0 = #xE5 DO e%0 := #x05
   IF (lower & upper) ~= 0 RESULTIS FALSE   // mixed case in a part needs a long name
   e%12 := (lower & 1) << 3 | (lower & 2) << 3
-  e%11 := #x20
-  put16(e, 16, fat_date)                  // created
-  put16(e, 18, fat_date)                  // accessed
   RESULTIS TRUE
 }
 
-// a free entry in directory h (0x00 or 0xE5), the directory made a cluster longer if it is full: its
-// number, or -1
-AND freeent(h) = VALOF
-{ LET e = 0
+// whether name can be a long name: 1-255 characters, none below 32 nor any of " * / : < > ? \ | (or 127),
+// not ending in a space or a dot (so not . or ..)
+AND longok(name) = VALOF
+{ LET n = name%0
+  UNLESS 0 < n <= 255 RESULTIS FALSE
+  IF name%n = ' ' | name%n = '.' RESULTIS FALSE
+  FOR i = 1 TO n
+  { LET c = name%i
+    IF c < 32 | c = 127 | c = '"' | c = '**' | c = '/' | c = ':' | c = '<' | c = '>' | c = '?' |
+       c = '\' | c = '|' RESULTIS FALSE
+  }
+  RESULTIS TRUE
+}
+
+// for alias's search: TRUE if the entry's 11 name bytes are arg's
+AND samebytes(v, o, name, short, arg) = VALOF
+{ FOR i = 0 TO 10 UNLESS v%(o + i) = arg%i RESULTIS FALSE
+  RESULTIS TRUE
+}
+
+// an 8.3 alias for the long name in directory d, as Windows makes them, in e's 11 name bytes (its case
+// flags 0): the name in capitals without spaces and dots but the last, other characters an 8.3 name can't
+// have as _, up to 8 and 3 characters; that alone if nothing was lost and no entry has it, else the
+// first of NAME~1 ... NAME~4 (the name cut to fit), then NA1A2B~1 ... (two characters and four hex digits
+// of a hash of the long name, so that many similar names don't each try every number), that no entry
+// has: TRUE, or FALSE
+AND alias(d, name, e) = VALOF
+{ LET b = VEC 64                          // the base and the extension, cleaned
+  LET x = VEC 1
+  LET nb, nx, lossy, i, dot = 0, 0, FALSE, 1, 0
+  WHILE i <= name%0 & name%i = '.' DO { i := i + 1; lossy := TRUE }       // leading dots
+  FOR k = i TO name%0 IF name%k = '.' DO dot := k                         // the last
+  FOR k = i TO name%0
+  { LET c = name%k
+    IF k = dot LOOP
+    IF c = ' ' | c = '.' DO { lossy := TRUE; LOOP }
+    IF 'a' <= c <= 'z' DO c := c - 32
+    IF c > 127 | c = '+' | c = ',' | c = ';' | c = '=' | c = '[' | c = ']' DO { c := '_'; lossy := TRUE }
+    TEST dot > 0 & k > dot
+    THEN TEST nx < 3 THEN { nx := nx + 1; x%nx := c } ELSE lossy := TRUE
+    ELSE TEST nb < 8 THEN { nb := nb + 1; b%nb := c } ELSE lossy := TRUE
+  }
+  IF nb = 0 DO { nb := 1; b%1 := '_'; lossy := TRUE }
+  e%12 := 0
+  FOR k = 0 TO 999999
+  { LET t = VEC 2                         // ~k
+    LET nt, m = 0, k
+    IF k = 0 & lossy LOOP
+    IF k = 5 DO                           // the hashed basis from here: ~1 again
+    { LET hash = 0
+      FOR j = 1 TO name%0 DO hash := (hash * 31 + name%j) & #xFFFF
+      IF nb > 2 DO nb := 2
+      FOR j = 3 TO 0 BY -1 DO { nb := nb + 1; b%nb := "0123456789ABCDEF"%(((hash >> (4 * j)) & 15) + 1) }
+    }
+    IF k > 4 DO m := k - 4
+    IF k > 0 DO
+    { LET digits = VEC 6
+      LET nd = 0
+      WHILE m > 0 DO { nd := nd + 1; digits!nd := '0' + m REM 10; m := m / 10 }   // (m: k, or k - 4)
+      nt := 1; t%1 := '~'
+      FOR j = nd TO 1 BY -1 DO { nt := nt + 1; t%nt := digits!j }
+    }
+    FOR j = 0 TO 10 DO e%j := ' '
+    FOR j = 1 TO (nb > 8 - nt -> 8 - nt, nb) DO e%(j - 1) := b%j
+    FOR j = 1 TO nt DO e%((nb > 8 - nt -> 8 - nt, nb) + j - 1) := t%j
+    FOR j = 1 TO nx DO e%(7 + j) := x%j
+    fatresult2 := 0
+    UNLESS scandir(d, samebytes, e) DO RESULTIS fatresult2 = fe_read -> 0, TRUE
+  }
+  RESULTIS fail(fe_exists)
+}
+
+// n free entries in a row in directory h (0x00 or 0xE5), the directory made a cluster longer as often as
+// it needs: the first's number, or -1
+AND freeents(h, n) = VALOF
+{ LET e, run = 0, 0
   { LET p = e << 5
+    LET c = 0
     UNLESS hblock(h, p >> 9) DO
-    { LET c, last = 0, h!h_first
+    { LET last = h!h_first
       IF h!h_root16 | fatresult2 = fe_read RESULTIS fail(fe_full) - 1
       WHILE nextclus(last) DO last := nextclus(last)
       c := allocclus(last)
@@ -493,11 +577,56 @@ AND freeent(h) = VALOF
       FOR k = 0 TO spc - 1 UNLESS wrblock(datastart + ((c - 2) << spcshift) + k, h + h_buf) RESULTIS fail(fe_write) - 1
       h!h_bk, h!h_clus, h!h_cidx := -1, h!h_first, 0
       UNLESS fatflush() RESULTIS -1
-      RESULTIS e
+      LOOP                                // e again, in the new cluster
     }
-    IF (h + h_buf)%(p & 511) = 0 | (h + h_buf)%(p & 511) = #xE5 RESULTIS e
+    c := (h + h_buf)%(p & 511)
+    TEST c = 0 | c = #xE5
+    THEN { run := run + 1
+           IF run = n RESULTIS e - n + 1
+         }
+    ELSE run := 0
     e := e + 1
   } REPEAT
+}
+
+// directory d's entry e set to the 32 bytes at ent: TRUE, or FALSE
+AND putent(d, e, ent) = VALOF
+{ LET v = VEC 127
+  LET b, o = entblock(d, e), (e & 15) << 5
+  UNLESS b & rdblock(b, v) RESULTIS fail(fe_read)
+  FOR i = 0 TO 31 DO v%(o + i) := ent%i
+  UNLESS wrblock(b, v) RESULTIS fail(fe_write)
+  RESULTIS TRUE
+}
+
+// a new entry named name in directory d, from ent (its bytes 11-31; the name and case flags are set
+// here): an 8.3 entry if the name is 8.3, else a long name's pieces before an alias's entry. Its number
+// (the 8.3 entry's), or -1
+AND addentry(d, name, ent) = VALOF
+{ LET piece = VEC 7
+  LET count, e, sum = 0, 0, 0
+  UNLESS make83(name, ent) DO
+  { UNLESS longok(name) RESULTIS fail(fe_badname) - 1
+    UNLESS alias(d, name, ent) RESULTIS -1
+    count := (name%0 + 12) / 13           // 13 characters an entry
+  }
+  e := freeents(d, count + 1)
+  IF e < 0 RESULTIS -1
+  sum := sum83(ent, 0)
+  FOR k = 0 TO count - 1                  // the last piece first
+  { LET seq = count - k
+    FOR i = 0 TO 31 DO piece%i := 0
+    piece%0 := k = 0 -> seq | #x40, seq
+    piece%11, piece%13 := #x0F, sum
+    FOR j = 0 TO 12
+    { LET n = (seq - 1) * 13 + j + 1
+      put16(piece, (j < 5 -> 1 + 2 * j, j < 11 -> 4 + 2 * j, 6 + 2 * j),
+            (n <= name%0 -> name%n, n = name%0 + 1 -> 0, #xFFFF))
+    }
+    UNLESS putent(d, e + k, piece) RESULTIS -1
+  }
+  UNLESS putent(d, e + count, ent) RESULTIS -1
+  RESULTIS e + count
 }
 
 // path split into its directory, opened (a handle, or 0), and its last part in name
@@ -518,7 +647,7 @@ AND opendirof(path, name) = VALOF
 
 AND fatcreate(path) = VALOF
 { LET name = VEC 64
-  LET ent = VEC 7
+  LET ent = VEC 8
   LET arg = VEC 3
   LET d, e, b, h = 0, 0, 0, 0
   UNLESS mountfirst() RESULTIS 0
@@ -533,11 +662,11 @@ AND fatcreate(path) = VALOF
          UNLESS b & setent(b, (e & 15) << 5, 0, 0, 0) & freechain(arg!1) & fatflush() DO { fatclose(d); RESULTIS 0 }
        }
   ELSE { IF fatresult2 = fe_read DO { fatclose(d); RESULTIS 0 }
-         UNLESS make83(name, ent) DO { fatclose(d); RESULTIS fail(fe_badname) }
-         e := freeent(d)
+         newent(ent, #x20)                // archive
+         e := addentry(d, name, ent)
          IF e < 0 DO { fatclose(d); RESULTIS 0 }
          b := entblock(d, e)
-         UNLESS b & setent(b, (e & 15) << 5, ent, 0, 0) DO { fatclose(d); RESULTIS 0 }
+         UNLESS b DO { fatclose(d); RESULTIS 0 }
        }
   fatclose(d)
   h := newh(0, 0, FALSE)
@@ -652,8 +781,17 @@ AND fatdelete(path) = VALOF
   { fatclose(d)
     RESULTIS fail(fatresult2 = fe_read -> fe_read, fe_notfound)
   }
-  IF (arg!3 & #x11) ~= 0 DO { fatclose(d); RESULTIS fail(fe_denied) }
   first, last := scanlfn, scanidx
+  IF (arg!3 & #x01) ~= 0 DO { fatclose(d); RESULTIS fail(fe_denied) }     // read-only
+  IF (arg!3 & #x10) ~= 0 DO                                                // a directory: only if empty
+  { LET h = newh(arg!1, 0, TRUE)
+    LET full = 0
+    UNLESS h DO { fatclose(d); RESULTIS FALSE }
+    fatresult2 := 0
+    full := scandir(h, notdot, 0)
+    fatclose(h)
+    IF full | fatresult2 = fe_read DO { fatclose(d); RESULTIS fail((full -> fe_notempty, fe_read)) }
+  }
   FOR e = first TO last DO                // the long name's pieces and the entry
   { LET v = VEC 127
     LET b = entblock(d, e)
@@ -663,4 +801,101 @@ AND fatdelete(path) = VALOF
   }
   fatclose(d)
   RESULTIS freechain(arg!1) & fatflush()
+}
+
+// fatdelete's test of a directory: TRUE at an entry but . and ..
+AND notdot(v, o, name, short, arg) = v%o ~= '.'
+
+// cluster c as a directory's first cluster: 0 for the root (as a directory's .. has it)
+AND dirclus(c) = mounted = 32 & c = rootclus -> 0, c
+
+AND fatmkdir(path) = VALOF
+{ LET name = VEC 64
+  LET ent = VEC 8
+  LET arg = VEC 3
+  LET v = VEC 127
+  LET d, c, e = 0, 0, 0
+  UNLESS mountfirst() RESULTIS FALSE
+  d := opendirof(path, name)
+  UNLESS d RESULTIS FALSE
+  arg!0 := name
+  fatresult2 := 0
+  IF scandir(d, match, arg) DO { fatclose(d); RESULTIS fail(fe_exists) }
+  IF fatresult2 = fe_read | NOT longok(name) DO { fatclose(d); RESULTIS fail(fatresult2 = fe_read -> fe_read, fe_badname) }
+  c := allocclus(0)                       // its cluster: . and .., the rest empty
+  UNLESS c DO { fatclose(d); RESULTIS FALSE }
+  FOR i = 0 TO 127 DO v!i := 0
+  FOR k = 1 TO spc - 1 UNLESS wrblock(datastart + ((c - 2) << spcshift) + k, v) DO { fatclose(d); RESULTIS fail(fe_write) }
+  FOR k = 0 TO 1
+  { newent(v + 8 * k, #x10)
+    FOR i = 0 TO 10 DO (v + 8 * k)%i := i <= k -> '.', ' '
+  }
+  put16(v, 26, c & #xFFFF); put16(v, 20, c >> 16)
+  e := dirclus(d!h_first)
+  put16(v, 32 + 26, e & #xFFFF); put16(v, 32 + 20, e >> 16)
+  UNLESS wrblock(datastart + ((c - 2) << spcshift), v) DO { fatclose(d); RESULTIS fail(fe_write) }
+  UNLESS fatflush() DO { fatclose(d); RESULTIS FALSE }
+  newent(ent, #x10)
+  put16(ent, 26, c & #xFFFF); put16(ent, 20, c >> 16)
+  e := addentry(d, name, ent)
+  fatclose(d)
+  IF e < 0 DO { LET why = fatresult2
+                freechain(c); fatflush()
+                RESULTIS fail(why)
+              }
+  RESULTIS TRUE
+}
+
+AND fatrename(from, to) = VALOF
+{ LET name = VEC 64
+  AND name2 = VEC 64
+  LET ent = VEC 8
+  LET arg = VEC 3
+  LET v = VEC 127
+  LET d, d2, first, last, isdir, c = 0, 0, 0, 0, FALSE, 0
+  UNLESS mountfirst() RESULTIS FALSE
+  d := opendirof(from, name)
+  UNLESS d RESULTIS FALSE
+  arg!0 := name
+  fatresult2 := 0
+  UNLESS scandir(d, match, arg) DO
+  { fatclose(d)
+    RESULTIS fail(fatresult2 = fe_read -> fe_read, fe_notfound)
+  }
+  first, last, c, isdir := scanlfn, scanidx, arg!1, (arg!3 & #x10) ~= 0
+  UNLESS entblock(d, last) DO { fatclose(d); RESULTIS FALSE }
+  FOR i = 0 TO 31 DO ent%i := (d + h_buf)%(((last & 15) << 5) + i)     // its attributes, dates, cluster, size
+  d2 := opendirof(to, name2)
+  UNLESS d2 DO { fatclose(d); RESULTIS FALSE }
+  arg!0 := name2
+  fatresult2 := 0
+  IF scandir(d2, match, arg) DO
+    UNLESS d!h_first = d2!h_first & scanidx = last DO   // to is from itself: a change of case
+    { fatclose(d); fatclose(d2); RESULTIS fail(fe_exists) }
+  IF fatresult2 = fe_read DO { fatclose(d); fatclose(d2); RESULTIS FALSE }
+  IF isdir & d!h_first ~= d2!h_first DO   // a directory moved: not into itself or below it
+  { LET p = dirclus(d2!h_first)
+    FOR k = 1 TO 1000                     // up through the ..s to the root
+    { IF p = c DO { fatclose(d); fatclose(d2); RESULTIS fail(fe_denied) }
+      IF p = 0 BREAK
+      UNLESS rdblock(datastart + ((p - 2) << spcshift), v) DO { fatclose(d); fatclose(d2); RESULTIS fail(fe_read) }
+      p := dirclus(get16(v, 32 + 26) | get16(v, 32 + 20) << 16)
+    }
+  }
+  IF addentry(d2, name2, ent) < 0 DO { fatclose(d); fatclose(d2); RESULTIS FALSE }
+  FOR e = first TO last DO                // the old entry and its long name's pieces
+  { LET b = entblock(d, e)
+    UNLESS b & rdblock(b, v) DO { fatclose(d); fatclose(d2); RESULTIS fail(fe_read) }
+    v%((e & 15) << 5) := #xE5
+    UNLESS wrblock(b, v) DO { fatclose(d); fatclose(d2); RESULTIS fail(fe_write) }
+  }
+  IF isdir & d!h_first ~= d2!h_first DO   // its .. to the new parent
+  { LET b = datastart + ((c - 2) << spcshift)
+    LET p = dirclus(d2!h_first)
+    UNLESS rdblock(b, v) DO { fatclose(d); fatclose(d2); RESULTIS fail(fe_read) }
+    put16(v, 32 + 26, p & #xFFFF); put16(v, 32 + 20, p >> 16)
+    UNLESS wrblock(b, v) DO { fatclose(d); fatclose(d2); RESULTIS fail(fe_write) }
+  }
+  fatclose(d); fatclose(d2)
+  RESULTIS TRUE
 }
