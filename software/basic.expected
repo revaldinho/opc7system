@@ -242,6 +242,34 @@ x
 >*DELETE fs2
 >NEW
 >RUN
+>*CDIR "B dir"
+>*CDIR "B dir"
+
+File exists
+>F%=OPENOUT "B dir/f1": BPUT#F%,65: CLOSE#F%
+>*RENAME "B dir/f1" "B dir/Second name"
+>*CAT "B dir"
+Second name                    1
+1 entry
+>*DELETE "B dir"
+
+Dir not empty
+>*RENAME nosuch x
+
+File not found
+>*RENAME fs2
+
+Syntax
+>*RENAME "B dir/Second name" "bad:name"
+
+Bad name
+>F%=OPENIN "B dir/Second name": PRINT BGET#F%: CLOSE#F%
+        65
+>*DELETE "B dir/Second name"
+>*DELETE "B dir"
+>*CAT "B dir"
+
+File not found
 >MODE 0
 >MODE 3
 

@@ -62,6 +62,16 @@ AND plat_open(name, write) = VALOF            // a stream for the file (write: F
 AND plat_seek(scb, n) = scb!scb_endfn -> fatseek(scb!(scb_endfn + 1), n), FALSE   // an update stream to byte n
 AND plat_ext(scb) = scb!scb_endfn -> fatsize(scb!(scb_endfn + 1)), -1   // a file's length (devices.b's sd_h), or -1
 AND plat_delete(name) = VALOF { LET p = VEC 64; plat_path(name, p); RESULTIS fatdelete(p) }
+AND plat_rename(a, b) = VALOF { LET p = VEC 64 AND q = VEC 64; plat_path(a, p); plat_path(b, q); RESULTIS fatrename(p, q) }
+AND plat_mkdir(name) = VALOF { LET p = VEC 64; plat_path(name, p); RESULTIS fatmkdir(p) }
+AND plat_why() = VALOF SWITCHON fatresult2 INTO   // why the last of these failed (basic.b's why_)
+{ CASE fe_exists: RESULTIS why_exists
+  CASE fe_notempty: RESULTIS why_notempty
+  CASE fe_badname: RESULTIS why_badname
+  CASE fe_denied: RESULTIS why_denied
+  CASE fe_full: RESULTIS why_full
+  DEFAULT: RESULTIS why_notfound
+}
 AND plat_cat(name) = VALOF                    // *CAT: the directory's entries, as the CLI's dir; FALSE if none
 { LET p = VEC 64
   LET n = 0

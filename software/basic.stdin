@@ -139,6 +139,19 @@ CHAIN "fs2"
 *DELETE fs2
 NEW
 RUN
+*CDIR "B dir"
+*CDIR "B dir"
+F%=OPENOUT "B dir/f1": BPUT#F%,65: CLOSE#F%
+*RENAME "B dir/f1" "B dir/Second name"
+*CAT "B dir"
+*DELETE "B dir"
+*RENAME nosuch x
+*RENAME fs2
+*RENAME "B dir/Second name" "bad:name"
+F%=OPENIN "B dir/Second name": PRINT BGET#F%: CLOSE#F%
+*DELETE "B dir/Second name"
+*DELETE "B dir"
+*CAT "B dir"
 MODE 0
 MODE 3
 MOVE 0,0

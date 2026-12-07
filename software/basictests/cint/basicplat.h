@@ -35,5 +35,8 @@ AND plat_open(name, write) = VALOF            // (cintsys's findupdate would mak
 AND plat_seek(scb, n) = VALOF { LET v = VEC 1; v!0, v!1 := n >> 12, n & 4095; RESULTIS point(scb, v) }
 AND plat_ext(scb) = -1                        // not known: BASIC reads the file to find it
 AND plat_delete(name) = deletefile(name)
+AND plat_rename(a, b) = renamefile(a, b)
+AND plat_mkdir(name) = FALSE                  // (no directories here)
+AND plat_why() = why_notfound
 AND plat_cat(name) = FALSE
 AND plat_arg() = 0

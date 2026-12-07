@@ -22,7 +22,7 @@ Decided (05/12/2026):
 | 1 | The editor (`LIST`, `RUN`, `NEW`, `OLD`, `DELETE`, `RENUMBER`, `AUTO`), integers and strings, `PRINT`, `INPUT`, `IF`, `FOR`, `REPEAT`, `GOTO`, `GOSUB`, `ON`, errors (`ON ERROR`, `ERR`, `ERL`, `REPORT`, `ERROR`) | done 05/12/2026 |
 | 2 | Arrays (`DIM`), `DATA`, `READ`, `RESTORE`; the string functions | done 05/12/2026 |
 | 3 | `DEF PROC`, `DEF FN`, parameters, `LOCAL`, recursion; `EVAL` | done 05/12/2026 |
-| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `OSCLI` | done 05/12/2026 (`OPENUP` 07/12/2026) |
+| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `*RENAME`, `*CDIR`, `OSCLI` | done 05/12/2026 (`OPENUP`, `*RENAME`, `*CDIR` 07/12/2026) |
 | 5 | Graphics and sound-free extras: `CLS`, `MODE`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `CLG`, `VDU`; `TIME`, `RND` | done 05/12/2026 |
 | 6 | Real numbers: two words, BBC BASIC's 32-bit mantissa; `SIN`, `COS`, `SQR`, `LOG`... | done 06/12/2026 |
 
@@ -119,8 +119,12 @@ directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xF
   known (natively), `EXT#` can find it. `PRINT#` and `INPUT#` use BBC BASIC's format: a number is
   `&40` and its four bytes, high first; a string 0, its length and its characters, last first.
   `BPUT#c,string` writes the string and a newline (`;` after it: no newline), as BASIC V does.
-- `*CAT` (or `*.`) lists a directory, `*DELETE` deletes a file; other star commands are "Bad
-  command" (the CLI does the rest). `OSCLI` does the same with a string.
+- `*CAT` (or `*.`) lists a directory, `*DELETE` deletes a file or an empty directory, `*RENAME from to`
+  renames a file or directory or moves it to another directory, and `*CDIR` makes a directory
+  (07/12/2026); other star commands are "Bad command" (the CLI does the rest). A name in double quotes
+  may have spaces, and names that aren't 8.3 are kept as long names. Failures give ADFS's errors: 214
+  "File not found", 196 "File exists", 180 "Dir not empty", 204 "Bad name", 189 "Access violation",
+  198 "Disc full", and 220 "Syntax" for a missing name. `OSCLI` does the same with a string.
 - Files are closed by `CLOSE#0` and when BASIC ends (`QUIT`, or the end of its input).
 
 **Real numbers (phase 6, 06/12/2026).** A real is two words: the mantissa, 32 bits with its top bit

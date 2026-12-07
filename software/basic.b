@@ -10,6 +10,7 @@
 SECTION "BASIC"
 GET "libhdr"
 GET "opc7sys"
+MANIFEST { why_notfound = 0; why_exists = 1; why_notempty = 2; why_badname = 3; why_denied = 4; why_full = 5 }  // plat_why's
 GET "basicplat"
 
 MANIFEST {
@@ -3076,29 +3077,61 @@ AND doload(name) BE
   loadscb := 0
 }
 
-// *command and OSCLI: *CAT (or *.) [directory], *DELETE file; the CLI does the rest
+// *command and OSCLI: *CAT (or *.) [directory], *DELETE file, *RENAME from to, *CDIR directory (07/12/2026);
+// the CLI does the rest. A name in double quotes may have spaces
 AND star(s) BE
 { LET i, j = 1, 0
   LET w = VEC 3
   LET arg = VEC 64
+  AND arg2 = VEC 64
   WHILE i <= s%0 & (s%i = ' ' | s%i = '**') DO i := i + 1
   j := 0
   TEST i <= s%0 & s%i = '.' THEN { j := 1; w%1 := '.'; i := i + 1 }
   ELSE WHILE i <= s%0 & isletter(s%i) DO { IF j < 12 DO { j := j + 1; w%j := capitalch(s%i) }; i := i + 1 }
   w%0 := j
-  WHILE i <= s%0 & s%i = ' ' DO i := i + 1
-  j := 0
-  WHILE i <= s%0 & s%i ~= ' ' DO { IF s%i ~= '"' DO { j := j + 1; arg%j := s%i }; i := i + 1 }
-  arg%0 := j
+  i := starword(s, i, arg)
+  i := starword(s, i, arg2)
   TEST compstring(w, ".") = 0 | compstring(w, "CAT") = 0 THEN
   { IF count DO newl()
     UNLESS plat_cat(arg) DO error(214, "File not found")
     count := 0
   }
   ELSE TEST compstring(w, "DELETE") = 0 THEN
-  { UNLESS plat_delete(arg) DO error(214, "File not found") }
+  { UNLESS plat_delete(arg) DO fileerror() }
+  ELSE TEST compstring(w, "RENAME") = 0 THEN
+  { IF arg%0 = 0 | arg2%0 = 0 DO error(220, "Syntax")
+    UNLESS plat_rename(arg, arg2) DO fileerror()
+  }
+  ELSE TEST compstring(w, "CDIR") = 0 THEN
+  { IF arg%0 = 0 DO error(220, "Syntax")
+    UNLESS plat_mkdir(arg) DO fileerror()
+  }
   ELSE TEST compstring(w, "FX") = 0 THEN RETURN        // the BBC Micro's OS settings: none here
   ELSE error(254, "Bad command")
+}
+
+// star's next word of s from i into a: up to a space, or "in quotes" (with spaces); the place after it
+AND starword(s, i, a) = VALOF
+{ LET j = 0
+  WHILE i <= s%0 & s%i = ' ' DO i := i + 1
+  TEST i <= s%0 & s%i = '"'
+  THEN { i := i + 1
+         WHILE i <= s%0 & s%i ~= '"' DO { IF j < 255 DO { j := j + 1; a%j := s%i }; i := i + 1 }
+         i := i + 1
+       }
+  ELSE WHILE i <= s%0 & s%i ~= ' ' DO { IF j < 255 & s%i ~= '"' DO { j := j + 1; a%j := s%i }; i := i + 1 }
+  a%0 := j
+  RESULTIS i
+}
+
+// a file call failed: BBC BASIC's error for why (plat_why, ADFS's numbers)
+AND fileerror() BE SWITCHON plat_why() INTO
+{ CASE why_exists: error(196, "File exists")
+  CASE why_notempty: error(180, "Dir not empty")
+  CASE why_badname: error(204, "Bad name")
+  CASE why_denied: error(189, "Access violation")
+  CASE why_full: error(198, "Disc full")
+  DEFAULT: error(214, "File not found")
 }
 
 // a line from the console into lbuf, echoed: FALSE at the input's end or Escape
