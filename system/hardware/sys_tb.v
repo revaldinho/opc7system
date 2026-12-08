@@ -25,6 +25,7 @@ module sys_tb;
   parameter TICK_KHZ = CLK_KHZ;                  // the clock the timers report: lower for a faster tick
   parameter SD_MB = 8;                           // the SD card image's size (sd.hex)
   parameter DC_WAYS = 1;                         // the data cache's ways
+  parameter IC_HASH = 0, DC_HASH = 0;           // hashed cache sets (opc7_cache.v's HASH: an experiment)
   parameter IC_WAYS = 2;                         // the instruction cache's ways (1: direct mapped, as before 05/12/2026)
   parameter SD_TYPE = 0;                         // the card: 0 SDHC, 1 SDSC, 2 SDSC version 1 (sdcard_model.v)
   reg clk = 0, rst_n = 0;
@@ -42,7 +43,7 @@ module sys_tb;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
-             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
+             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS), .IC_HASH(IC_HASH), .DC_HASH(DC_HASH)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
@@ -166,6 +167,8 @@ module sys_tb;
   reg [16:0] ms_il = 0, ms_dl = 0;   // the last fill's line, each cache
   integer ms_dlog = 0;   // +dfills: each data fill's address and the PC in EX to dfills.txt
   initial if ($test$plusargs("dfills")) ms_dlog = $fopen("dfills.txt", "w");
+  integer ms_ilog = 0;   // +ifills (08/12/2026): each instruction fill's address and the PC in EX to ifills.txt
+  initial if ($test$plusargs("ifills")) ms_ilog = $fopen("ifills.txt", "w");
   generate if (SDRAM && CACHE) begin : memstats
     always @(negedge clk) if (!halted) begin
       if (sys.iwait) ms_iw = ms_iw + 1;
@@ -174,6 +177,7 @@ module sys_tb;
       if (sys.cached_ram.i_freq) ms_ifc = ms_ifc + 1;
       if (sys.cached_ram.d_freq) ms_dfc = ms_dfc + 1;
       if (sys.cached_ram.i_fd) begin
+        if (ms_ilog != 0) $fwrite(ms_ilog, "%h %h\n", sys.cached_ram.i_fa, sys.cpu.ex_pc_q - 20'd1);
         ms_if = ms_if + 1;
         if (sys.cached_ram.i_fa[19:3] == ms_il + 1) ms_iseq = ms_iseq + 1;
         if (sys.cached_ram.i_fa[19:13] == 0) ms_irom = ms_irom + 1;

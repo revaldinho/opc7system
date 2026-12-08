@@ -411,3 +411,38 @@ compare choosing the load's word and the wait; 43 block RAMs. So it stays direct
 on the ECP5, with the late miss above, a 2-way data cache is the way to remove such collisions. A fix in
 BASIC's layout (padding a getvec) was left alone: the next change to BASIC or the library would move them.
 
+
+### Cache misses on long programs, SDRAM ratio 1, hashed sets, 08/12/2026
+
+Measured in simulation (`sys_tb.v +memstats`, CG, 81 MHz, BASIC's start-up subtracted) to decide whether
+the SDRAM should run at the CPU's clock (ratio 1). BASIC ran ClockSP5's loops with fixed counts, one
+RStextBM pass, RSelpBM with `N%=30` and `3d.bas` with every 8th column; with the BCPL suite (59 programs):
+
+| Workload | Cycles, ratio 2 | Ratio 1 saves | I waits | D waits | Hashed sets save |
+|---|---|---|---|---|---|
+| ClockSP5 REPEAT loops | 6.3M each | 9% | 21% | 3% | 13-15% |
+| ClockSP5 FOR loops | 0.9M each | 2-3% | 2% | 3% | -2% |
+| ClockSP5 trig/log | 12.9M | 3% | 4% | 2% | 0.5% |
+| ClockSP5 string | 4.7M | 4.5% | 4% | 7% | 1% |
+| ClockSP5 procedure call | 3.2M | 8.5% | 0.4% | 21% | 17% |
+| ClockSP5 GOSUB | 1.6M | 4.4% | 7% | 2% | 5% |
+| RStextBM, one pass | 47M | 13% | 16% | 16% | 7% |
+| RSelpBM, `N%=30` | 63M | 6% | 8% | 5% | -1% |
+| `3d.bas` | 108M | 5% | 9% | 4% | 1% |
+| All BASIC | | 6.8% | | | 2.4% |
+| BCPL suite | 202M | 1.5% | | | -0.5% |
+
+The misses are mostly collisions, not size. `C%=B%+C%` runs BASIC's `varref`, `intexpr` and
+`doassign`, 0x1000 words apart: three lines in one 2-way set, refilled about 14 times an iteration.
+RStextBM's hottest data lines, 0x0b890, 0xfb890 and 0x4a890 (statics, stack, BASIC's memory), share one
+direct-mapped line. RStextBM's code is also larger than the cache: 829 lines (6,600 words) against 4K
+words. `sys_tb.v`'s `+ifills` writes each instruction fill's address and the PC in EX to `ifills.txt`.
+
+`opc7_cache.v`'s HASH (an experiment, default 0; `sysrun.sh ICHASH=1 DCHASH=1`, opc7hsys.v IC_HASH,
+DC_HASH) makes a line's set its index bits XOR the tag's bits, so code or data a way's size apart goes to
+different sets. It cures the collisions above but makes others (cmp32test -12%, divmod -7%), and adds an
+XOR to the cache's address path, which is timing-critical; not synthesised. Off, the simulation is
+cycle-identical to before.
+
+Ratio 1 is worth about 7% on BASIC and 1.5% on BCPL: small against the board work it needs (capture of
+the SDRAM's data mid-cycle, a burst test at 81/81). More cache or more ways, on the ECP5, would do more.

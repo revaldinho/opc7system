@@ -27,7 +27,7 @@
 // cpu_rst is high a request taken is dropped. xwait is more wait, from the system's registers.
 // HIT2 1 makes a read wait in its compare cycle as well (a hit then answers in two cycles), so that
 // wait depends on the cache's registers only, not on its RAMs: a shorter path into the CPU.
-module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HIT2 = 0, TAG_LUTRAM = 0, RO_AW = 12) (
+module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HIT2 = 0, TAG_LUTRAM = 0, RO_AW = 12, HASH = 0) (
   input clk, input rst_n, input cpu_rst, input inv, input xwait,
   input take, input [19:0] addr, input we, input [31:0] wdata,
   output wait_o, output [31:0] rdata,
@@ -41,6 +41,13 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
   reg  [1:0]  state = S_CLR;
   reg         run = 1'b0;                     // state == S_RUN, in a register of its own (for wait)
   reg  [LINES_AW-1:0] clr_i = 0;
+  // HASH (08/12/2026, an experiment): a line's set is its index bits XOR the address bits above them
+  // (the tag's), so code or data a way's size apart (0x1000 words, 0x800) goes to different sets. The
+  // tag is still all the upper bits, so an address has one place. Without HASH, the index bits alone
+  function [LINES_AW-1:0] set_of(input [19:0] a);
+    set_of = HASH ? a[WAY_AW-1:LINE_AW] ^ a[19:WAY_AW] : a[WAY_AW-1:LINE_AW];
+  endfunction
+  wire [LINES_AW-1:0] a_set = set_of(addr), q_set;   // the take's set and the request's
 
   // the RAMs, one data and one tag RAM a way: read at a take, written by fills, store hits and
   // invalidation. The tags: in block RAM, or with TAG_LUTRAM in distributed RAM, read into a register
@@ -61,19 +68,19 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
     reg [31:0]    d_q = 0;
     reg [TAG_W:0] t_q = 0;
     always @(posedge clk) begin
-      d_q <= dram[addr[WAY_AW-1:0]];
+      d_q <= dram[{a_set, addr[LINE_AW-1:0]}];
       if (dw_en && dw_way[g]) dram[dw_a] <= dw_d;
     end
     if (TAG_LUTRAM) begin : tag_lut
       (* ram_style = "distributed" *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
       always @(posedge clk) begin
-        t_q <= tram[addr[WAY_AW-1:LINE_AW]];
+        t_q <= tram[a_set];
         if (tw_en && tw_way[g]) tram[tw_a] <= tw_d;
       end
     end else begin : tag_bram
       (* no_rw_check *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
       always @(posedge clk) begin
-        t_q <= tram[addr[WAY_AW-1:LINE_AW]];
+        t_q <= tram[a_set];
         if (tw_en && tw_way[g]) tram[tw_a] <= tw_d;
       end
     end
@@ -91,9 +98,10 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
   reg         s_upd_q = 1'b0;
   reg  [19:0] s_a_q = 0;
   reg  [31:0] s_wd_q = 0;
-  wire        byp = WRITE && s_upd_q && (WAYS == 2 ? s_a_q == q_a : s_a_q[SIZE_AW-1:0] == q_a[SIZE_AW-1:0]);
+  wire        byp = WRITE && s_upd_q && (WAYS == 2 || HASH ? s_a_q == q_a : s_a_q[SIZE_AW-1:0] == q_a[SIZE_AW-1:0]);
   reg  [31:0] rep_q = 0;
   reg  [LINE_AW-1:0] f_k = 0;
+  assign q_set = set_of(q_a);
 
   wire [WAYS-1:0] hitw;                                            // the way that hits (one at most)
   generate for (g = 0; g < WAYS; g = g + 1) begin : cmp
@@ -112,10 +120,10 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
     reg mru [0:(1 << LINES_AW) - 1];                                // the way used last, a set
     integer i;
     initial for (i = 0; i < (1 << LINES_AW); i = i + 1) mru[i] = 1'b0;
-    assign victim = !t_qv[TAG_W] ? 2'b01 : !t_qv[2*TAG_W+1] ? 2'b10 : mru[q_a[WAY_AW-1:LINE_AW]] ? 2'b01 : 2'b10;
+    assign victim = !t_qv[TAG_W] ? 2'b01 : !t_qv[2*TAG_W+1] ? 2'b10 : mru[q_set] ? 2'b01 : 2'b10;
     always @(posedge clk)
-      if (look && hit) mru[q_a[WAY_AW-1:LINE_AW]] <= hitw[1];
-      else if (state == S_RUN && miss) mru[q_a[WAY_AW-1:LINE_AW]] <= victim[1];
+      if (look && hit) mru[q_set] <= hitw[1];
+      else if (state == S_RUN && miss) mru[q_set] <= victim[1];
   end else begin : one
     assign victim = 1'b1;
   end endgenerate
@@ -130,12 +138,12 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
 
   // data RAM writes: a fill's words (to f_way), or a store hit (to the way it hit)
   assign      dw_en = (state == S_FILL && f_valid) || upd;
-  assign      dw_a = state == S_FILL ? {q_a[WAY_AW-1:LINE_AW], f_k} : q_a[WAY_AW-1:0];
+  assign      dw_a = state == S_FILL ? {q_set, f_k} : {q_set, q_a[LINE_AW-1:0]};
   assign      dw_d = state == S_FILL ? f_data : q_wd;
   assign      dw_way = state == S_FILL ? f_way : hitw;
   // tag RAM writes: a fill's tag at its end (to f_way), or invalidation (every way)
   assign      tw_en = (state == S_FILL && f_done) || state == S_CLR;
-  assign      tw_a = state == S_CLR ? clr_i : q_a[WAY_AW-1:LINE_AW];
+  assign      tw_a = state == S_CLR ? clr_i : q_set;
   assign      tw_d = state == S_CLR ? {TAG_W+1{1'b0}} : {1'b1, q_a[19:WAY_AW]};
   assign      tw_way = state == S_CLR ? {WAYS{1'b1}} : f_way;
 

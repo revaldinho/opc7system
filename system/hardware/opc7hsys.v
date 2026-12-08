@@ -50,7 +50,7 @@
 // SDRAM_CAP_T is the read capture in cycles of clk (sdram_ctrl.v's CAP_T): it depends on the SDRAM's
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", UART_DIV = 469,
-                  BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, IC_WAYS = 2, DC_AW = 12, DC_WAYS = 1, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
+                  BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, IC_WAYS = 2, DC_AW = 12, DC_WAYS = 1, IC_HASH = 0, DC_HASH = 0, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
                   SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1,
                   TIMER_KHZ = CLK_KHZ) (
   input clk, input rst_n,
@@ -146,11 +146,11 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
     wire        i_freq, d_freq, i_fv, i_fd, d_fv, d_fd, w_push, w_full, w_empty;
     wire [19:0] i_fa, d_fa, w_a;
     wire [31:0] f_data, w_d;
-    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .WRITE(0), .HIT2(IC_HIT2), .RO_AW(ROM_AW)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .HASH(IC_HASH), .WRITE(0), .HIT2(IC_HIT2), .RO_AW(ROM_AW)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
       .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take), .addr(iaddr), .we(1'b0), .wdata(32'h0),
       .wait_o(iwait), .rdata(ram_ri), .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd),
       .f_data(f_data), .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
-    opc7_cache #(.SIZE_AW(DC_AW), .WAYS(DC_WAYS), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM), .RO_AW(ROM_AW)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+    opc7_cache #(.SIZE_AW(DC_AW), .WAYS(DC_WAYS), .HASH(DC_HASH), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM), .RO_AW(ROM_AW)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
       .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda), .addr(address), .we(!rnw), .wdata(dout),
       .wait_o(dwait), .rdata(ram_rd), .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd),
       .f_data(f_data), .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));
