@@ -30,8 +30,9 @@ Added 06/12/2026: `WIDTH n` (a new line after n printed characters, as on the BB
 ignores it; `WIDTH 0` none; not the echo of a typed line), `ADVAL` (0: no analogue inputs or buffers),
 `SOUND` and `ENVELOPE` (no sound: the arguments are checked, then ignored), and `CALL` and `USR`:
 machine code at a byte address that is a word's, called as a jump block call
-(`jumpblock.md`) whichever compiler built BASIC: `A%`, `X%`, `Y%` in r1-r3, the result (`USR`) r1, return
-by `mov pc, r13`, keeping r8-r12 and r14. The instruction cache is flushed first, so code just stored
+(`jumpblock.md`) whichever compiler built BASIC: `A%` to `G%` in r1 to r7 (08/12/2026; it was `A%`, `X%`,
+`Y%` in r1-r3, as the 6502's; now as BBC BASIC for ARM, whose `A%` to `H%` go in R0 to R7, OPC7's r0 being
+0), the result (`USR`) r1, return by `mov pc, r13`, keeping r8-r12 and r14. The instruction cache is flushed first, so code just stored
 with `!` runs. `CALL`'s parameter list isn't supported. An `ON ERROR` handler now ends when BASIC
 returns to the prompt (as Brandy). Tests: `sound.bas`, `onerror.txt` (against Brandy); `ours-width.txt`,
 `ours-call.txt` (the system only: natively `CALL` just prints its address).

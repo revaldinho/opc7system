@@ -176,10 +176,12 @@ AND out(c) BE
 
 AND outs(s) BE FOR i = 1 TO s%0 DO out(s%i)
 
-// CALL and USR: machine code at byte address a (a word's: OPC7 code is words), given A%, X% and Y%
+// CALL and USR: machine code at byte address a (a word's: OPC7 code is words), given A% to G% in r1 to r7
+// (08/12/2026; as BBC BASIC for ARM gives A% to H% in R0 to R7: OPC7's r0 is 0). The static variables A%-G%
+// are statics!1 to statics!7, so plat_call gets them as a vector
 AND mcall(a) = VALOF
 { IF (a & 3) ~= 0 | a < 0 DO error(0, "Bad address")
-  RESULTIS plat_call(a / 4, statics!('A' - '@'), statics!('X' - '@'), statics!('Y' - '@'))
+  RESULTIS plat_call(a / 4, statics + ('A' - '@'))
 }
 
 AND newl() BE out('*n')

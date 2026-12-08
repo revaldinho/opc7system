@@ -3,7 +3,9 @@
 # (default build/card): CLI.BIN (software/cli.b, at 0x2000) and programs built for 0x20000, to run from
 # it by name. Copy dir's files to the card's root. CG=1 builds them with the system's own compiler.
 # SIAL/ and CG/ hold the programs built both ways, for comparisons (05/12/2026): at the CLI,
-# sial/basic or cg/basic (a name with a directory isn't looked for in the root).
+# sial/basic or cg/basic (a name with a directory isn't looked for in the root). BASIC programs kept
+# outside the repository, in ../../extras (EXTRAS), are copied to the root too when they are there
+# (08/12/2026): the BBC Literacy Project's 3D plot.
 d=$(cd "$(dirname "$0")" && pwd); out=${1:-$d/build/card}
 PROGS="hello sortdemo viddemo sphere7 kochcurve dragoncurves screenspeed sddir kbtest basic"
 mkdir -p $out
@@ -18,5 +20,9 @@ for p in $PROGS; do
   cp $d/build/$p.cg.at0x20000/$p.bin $out/CG/$P
   cp $out/$root/$P $out/$P                            # the root: the route CG chooses
 done
-( cd $out; ls -l *.BIN SIAL CG | awk '/:$/ {print} /^-/ {print "  " $9, $5}' )
+extras=${EXTRAS:-$d/../../extras}
+for f in BBCLiteracy/3d.bas; do                     # (not the repository's: copied if present)
+  if [ -e $extras/$f ]; then cp $extras/$f $out/; else echo "mkcard.sh: no $extras/$f, left out"; fi
+done
+( cd $out; ls -l *.BIN *.bas SIAL CG 2>/dev/null | awk '/:$/ {print} /^-/ {print "  " $9, $5}' )
 echo "mkcard.sh: copy $out's files to the card's root"

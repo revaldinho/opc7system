@@ -98,9 +98,11 @@ ROM's routines, CON WRCH to the UART alone, no interrupt handlers, the keyboard 
 ### From BASIC's assembler
 
 BASIC's inline assembler (`[ ... ]`, [basic.md](basic.md)) assembles OPC7 code; `CALL` and `USR`
-run it with `A%`, `X%` and `Y%` in r1, r2 and r3, and `USR` returns r1. Code called this way
-must keep r8-r12 and r14 and return with `mov pc, r13`: the same rules as a firmware call, so a
-routine that makes no calls of its own just uses r1-r7.
+run it with `A%` to `G%` in r1 to r7 (as BBC BASIC for ARM passes `A%` to `H%` in R0 to R7; OPC7's
+r0 is always 0), and `USR` returns r1. So any firmware call, up to GRA LINE's five arguments, can be
+made straight from BASIC. Code called this way must keep r8-r12 and r14 and return with
+`mov pc, r13`: the same rules as a firmware call, so a routine that makes no calls of its own just
+uses r1-r7.
 
 **Slot names.** BASIC has no names for the slots; put them in variables (lower-case names keep
 clear of BASIC's keywords), from the table in section 5:
@@ -122,6 +124,21 @@ returns straight to BASIC through r13, and `USR` gives its r1.
 70 PRINT USR(khz*4);" kHz", USR(ms*4);" ms since reset"
 ```
 
+A firmware call with more arguments works the same way, `A%` to `E%` in r1 to r5:
+
+```
+10 gra_line=&842
+20 DIM code% 4:P%=code% DIV 4
+30 [OPT 0:.line lmov pc, gra_line:]
+40 MODE 0
+50 FOR I%=0 TO 255 STEP 15
+60 A%=0:B%=I%:C%=511:D%=255-I%:E%=1:CALL line*4:REM x0, y0, x1, y1, mode 1 (set)
+70 NEXT
+```
+
+draws a fan of lines in the firmware's own pixel coordinates (0-511, 0-255, from the top left), not
+BASIC's scaled BBC ones.
+
 **Calls within a routine.** `ljsr r13, slot` overwrites r13, which holds the way back to BASIC,
 and the call may change r1-r7. So push r13 first, keep anything that must live across a call in
 r8-r12, and push those too, since BASIC needs them kept. The stack descends from r14: a push is
@@ -129,7 +146,7 @@ r8-r12, and push those too, since BASIC needs them kept. The stack descends from
 (the `PUSH` and `POP` macros of `opc/include/opc7/macros.s`, which BASIC's assembler doesn't have).
 
 ```
-10 REM CON WRCH from the assembler: CALL chars*4 prints CHR$A% to CHR$X%
+10 REM CON WRCH from the assembler: CALL chars*4 prints CHR$A% to CHR$B%
 20 con_wrch=&8C0
 30 DIM code% 100
 40 FOR pass=0 TO 2 STEP 2
@@ -138,7 +155,7 @@ r8-r12, and push those too, since BASIC needs them kept. The stack descends from
 70 .chars mov r14, r14, -1:sto r13, r14, 1  \ push r13 (CALL's return)
 80 mov r14, r14, -1:sto r8, r14, 1          \ and r8, r9, which BASIC needs kept
 90 mov r14, r14, -1:sto r9, r14, 1
-100 mov r8, r1:mov r9, r2, 1                \ r8 from A%, r9 X%+1
+100 mov r8, r1:mov r9, r2, 1                \ r8 from A%, r9 B%+1
 110 .next mov r1, r8:ljsr r13, con_wrch     \ the firmware may change r1-r7
 120 add r8, r0, 1:cmp r8, r9:nz.lmov pc, next
 130 mov r1, r0, 10:ljsr r13, con_wrch
@@ -148,8 +165,8 @@ r8-r12, and push those too, since BASIC needs them kept. The stack descends from
 170 mov pc, r13
 180 ]
 190 NEXT
-200 A%=ASC"A":X%=ASC"Z":CALL chars*4
-210 A%=48:X%=57:CALL code%
+200 A%=ASC"A":B%=ASC"Z":CALL chars*4
+210 A%=48:B%=57:CALL code%
 ```
 
 prints `ABCDEFGHIJKLMNOPQRSTUVWXYZ` and `0123456789` (both examples were run on the board,

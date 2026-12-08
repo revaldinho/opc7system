@@ -1,8 +1,15 @@
 // basicplat.h - OPC7 BASIC's platform part on the OPC7 system (basic.b GETs it after opc7sys.h). A
 // cintsys version of it lets the interpreter be built and tested natively.
 MANIFEST { plat_reserve = 8192 }              // words of heap left free beside BASIC's memory
+STATIC { plat_tramp = 0 }                     // plat_call's trampoline: r6 and r7, then the code
 
-LET plat_init() BE { initstreams(); setpen(1, 0) }
+LET plat_init() BE
+{ initstreams(); setpen(1, 0)
+  plat_tramp := getvec(5)
+  plat_tramp!0 := #x1B6F0002                  // ld r6, pc, 2     (pc: the next instruction's address)
+  plat_tramp!1 := #x1B7F0002                  // ld r7, pc, 2
+  plat_tramp!2 := #x1BFF0002                  // ld pc, pc, 2     (the code returns through r13 to JB_BCPL)
+}
 AND plat_memsize() = maxvec() - plat_reserve  // the words BASIC can have, after its other vectors
 AND plat_time() = sys(Sys_cputime) / 10       // centiseconds
 AND plat_escape() = sys(Sys_ext, KM_TEST_ESCAPE, 0) = 1
@@ -20,10 +27,15 @@ AND plat_line(x0, y0, x1, y1, m) BE drawline(x0, y0, x1, y1, m)
 AND plat_rect(x, y, w, h, m) BE fillrect(x, y, w, h, m)
 AND plat_tri(v, m) BE filltri(v, m)
 AND plat_point(x, y) = point(x, y)
-// CALL and USR: machine code at word address a, called as a jump block call (../doc/jumpblock.md): r1-r3
-// x, y, z, the result r1, return by mov pc, r13, r8-r12 and r14 kept. The instruction cache is flushed
-// first, as the code may just have been stored (the data cache writes through)
-AND plat_call(a, x, y, z) = VALOF { sys(Sys_ext, KL_FLUSH_CACHES, 1); RESULTIS callrom(a, x, y, z, 0, 0) }
+// CALL and USR: machine code at word address a, called as a jump block call (../doc/jumpblock.md): r1-r7
+// v!0 to v!6 (A% to G%), the result r1, return by mov pc, r13, r8-r12 and r14 kept. callrom (JB_BCPL) gives
+// r1-r5; the trampoline loads r6 and r7 from its words 3 and 4 and jumps to word 5's address. The
+// instruction cache is flushed first, as the code may just have been stored (the data cache writes through)
+AND plat_call(a, v) = VALOF
+{ plat_tramp!3, plat_tramp!4, plat_tramp!5 := v!5, v!6, a
+  sys(Sys_ext, KL_FLUSH_CACHES, 1)
+  RESULTIS callrom(plat_tramp, v!0, v!1, v!2, v!3, v!4)
+}
 AND plat_colours(fg, bg) BE scrcolours(fg, bg, bg)
 
 // files (05/12/2026): a name with a : is a stream's as it is (UART:, SD:path...); any other is a file on the
