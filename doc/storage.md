@@ -207,6 +207,7 @@ may have spaces (`type "A long file name.txt"`):
 | `ren from to`, `mv` | rename; to an existing directory, the entry moves into it |
 | `copy from to`, `cp` | copy a file; to an existing directory, the copy goes into it |
 | `mem` | the CLI's heap: words free, the largest block |
+| `fm` | the file manager (below, 08/12/2026) |
 | `help`, `quit` | |
 | *name* | run *name* or *name*`.BIN`, from the current directory, then the root |
 
@@ -228,9 +229,57 @@ commands, against `cli.expected` (`expected/cli.vary`: the program files' sizes 
 For a real card, `system/mkcard.sh` makes `build/card/`: `CLI.BIN` and a set of programs built for
 0x20000; copy its files to the card's root.
 
-Later ideas: the serial loader's commands for receiving a program over the UART; a BASIC in its
-place, as vintage computers had, or a file browser and launcher in the style of Norton Commander /
-Midnight Commander on the display.
+### fm, the file manager (08/12/2026)
+
+`fm` (`software/fm.h`, part of the CLI) shows two panels of directory entries on the display, in
+the style of Norton Commander. Both start in the current directory; on leaving, the CLI's directory
+is the active panel's.
+
+```
+/                              |/SUBDIR                     (row 0: the active one inverted)
+ SUBDIR                   <DIR>| ..                    <DIR>
+ A long file name.txt        27| Deeper                <DIR>
+*BIG.BIN                  40000| CMP.BIN               14844
+ ...                           |                            (rows 1-26)
+----------------------------------------------------------- (row 27)
+BIG.BIN 40000 bytes                          49 files 1 dir (row 28: the selection, or the marked)
+Delete BIG.BIN? (Y/N)                                       (row 29: messages and questions)
+> dir                                                       (row 30: the command line)
+1 Help 2 Name 3 View 5 Copy 6 Move 7 Mkdir 8 Del 10 Quit  ? help
+```
+
+Directories come first, then files by name (either case); `*` marks an entry, and the selected one is
+inverted in the active panel. Every key has a Ctrl one, for a keyboard without function, page or
+arrow keys (the MAX II to come) or a terminal on the UART:
+
+| Keys | | |
+|---|---|---|
+| Up, Down, PgUp, PgDn, Home, End | ^P ^N ^B ^F ^A ^E | move the selection |
+| Tab | ^I | the other panel |
+| Enter | ^M | run the command typed; else open a directory, run a `.BIN`, BASIC with a `.BAS`, view anything else |
+| Right | ^O | into a directory |
+| Left; Backspace with nothing typed | ^U | up a directory (the one left selected) |
+| Insert | ^T | mark or unmark, and down: Copy, Move and Delete act on the marked entries, else the selected one |
+| F1 | `?` with nothing typed | help |
+| F2 | ^G | the selected name into the command line (`basic` before a `.BAS`), for arguments |
+| F3 | ^V | view a file, a screen at a time |
+| F5, F6 | ^C, ^R | copy, move: to the other panel's directory, asked first (so it can be changed: a new name renames) |
+| F7 | ^K | make a directory |
+| F8 | ^D | delete, asked first (a directory only when empty) |
+| F10 | ^Q | back to the CLI |
+| | ^L | draw the screen again |
+| Esc | | clear the command line; at a question, no |
+
+What is typed goes to the command line; Enter runs it as a CLI command in the active panel's
+directory, on the plain console (so its output also goes to the UART), then waits for a key. A
+program run from `fm` comes back to it the same way. A name with spaces is given in quotes, which
+BASIC now takes too (`basic "My program.bas"`). The panels hold up to 1000 entries each (12,000
+words of names); `fm` takes about 26K words of the CLI's heap while it runs and gives them back.
+Copying directories isn't done (moving them is). `cli.stdin`'s `fm` part drives it with the Ctrl
+keys over the UART: a directory made, files copied (two marked), one renamed by editing the move's
+destination, one deleted, a command and a program run, and the results checked from the CLI.
+
+Later ideas: the serial loader's commands for receiving a program over the UART.
 
 ## The heap (04/12/2026)
 

@@ -12,9 +12,10 @@ ren from to  rename, or move into a directory (mv)
 copy from to copy a file (cp)
 "a b"        a name with spaces, in quotes
 name         run name or name.BIN
+fm           the file manager
 quit         end the CLI
 /> mem
-76326 words free, the largest block 76325
+71603 words free, the largest block 71602
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -61,11 +62,11 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    68144
+CLI.BIN                    93380
 HELLO.BIN                  13532
 SDDIR.BIN                  55692
 OUTTEST.BIN                54936
-BASIC.BIN                 176276
+BASIC.BIN                 178396
 50 entries
 /> cd subdir
 /subdir> dir
@@ -173,11 +174,11 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 68144
+  CLI.BIN 93380
   HELLO.BIN 13532
   SDDIR.BIN 55692
   OUTTEST.BIN 54936
-  BASIC.BIN 176276
+  BASIC.BIN 178396
 50 entries
 SUBDIR:
     Deeper/
@@ -269,6 +270,39 @@ second copy.txt               37
 5 entries
 /> rm "subdir/second copy.txt"
 /> rm "My files"
+/> fm
+/fmdir> dir
+HELLO.TXT                     37
+F01.TXT                        7
+2 entries
+
+Press a key
+/> HELLO.BIN
+Hello World!
+
+Press a key
+/> dir fmdir
+HELLO.TXT                     37
+F01.TXT                        7
+2 entries
+/> type moved.txt
+file 2
+/> ren moved.txt F02.TXT
+/> del fmdir/F01.TXT
+/> del fmdir/HELLO.TXT
+/> del fmdir
+/> basic
+OPC7 BASIC
+
+>10 PRINT "a name with a space"
+>SAVE "my prog.bas"
+>QUIT
+/> basic "my prog.bas"
+OPC7 BASIC
+
+a name with a space
+>QUIT
+/> del "my prog.bas"
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -315,13 +349,13 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    68144
+CLI.BIN                    93380
 HELLO.BIN                  13532
 SDDIR.BIN                  55692
 OUTTEST.BIN                54936
-BASIC.BIN                 176276
+BASIC.BIN                 178396
 50 entries
 /> mem
-76326 words free, the largest block 76325
+71603 words free, the largest block 71602
 /> quit
 bye

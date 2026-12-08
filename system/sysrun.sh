@@ -130,7 +130,7 @@ fi
 par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ} ${ICWAYS:+IC_WAYS=$ICWAYS} ${DCWAYS:+DC_WAYS=$DCWAYS} ${ICHASH:+IC_HASH=1} ${DCHASH:+DC_HASH=1}"
 hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/sdcard_model.v $d/../cpu/opc7hpcpu.v"
 rm -f sdwrites.hex sdafter.img
-if [ $p = basic -o $p = cli ]; then tmo=7000; SIMARGS="+maxcycles=600000000 $SIMARGS"; else tmo=3600; fi   # BASIC's suite, the CLI's (BASIC loaded 3 times): over 200M cycles
+if [ $p = basic -o $p = cli ]; then tmo=7000; SIMARGS="$SIMARGS +maxcycles=600000000"; else tmo=3600; fi   # BASIC's suite, the CLI's (BASIC loaded 3 times): over 200M cycles
 if [ "$SIM" != icarus ]; then
   vd=$d/build/vl/$( (echo $par $hdl; cat $hdl) | md5sum | cut -c1-12); mkdir -p $d/build/vl
   ( flock 9

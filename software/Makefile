@@ -8,6 +8,10 @@ SIALS  = $(patsubst %.b,%.sial,$(SRCS))
 %.sial : %.b opc7sys.h opc7sys_slots.h
 	cintsys -c bcpl2sial $< to $*.sial
 
+# those that GET more headers
+cli.sial : fm.h
+basic.sial : basicplat.h
+
 clean :
 	rm -f *~ *sial
 

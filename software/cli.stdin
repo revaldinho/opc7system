@@ -71,6 +71,27 @@ mv "My files/second copy.txt" /subdir
 dir subdir
 rm "subdir/second copy.txt"
 rm "My files"
+fm
+fmdir
+	
+	
+
+moved.txt
+	ydir
+ 	
+ dir fmdir
+type moved.txt
+ren moved.txt F02.TXT
+del fmdir/F01.TXT
+del fmdir/HELLO.TXT
+del fmdir
+basic
+10 PRINT "a name with a space"
+SAVE "my prog.bas"
+QUIT
+basic "my prog.bas"
+QUIT
+del "my prog.bas"
 dir
 mem
 quit

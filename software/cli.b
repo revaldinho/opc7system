@@ -13,9 +13,12 @@
 //   ren from to, mv    rename, or move to another directory          copy from to, cp   copy a file
 // A word in double quotes may have spaces: type "A long file name.txt" (07/12/2026).
 //   name               run name or name.BIN, from the current directory or the root
+//   fm                 the two-panel file manager (08/12/2026, fm.h)
 GET "libhdr"
 GET "opc7sys"
-GLOBAL { cwd: ug2; line: ug2 + 1; words: ug2 + 2; nwords: ug2 + 3; quitting: ug2 + 4 }
+GLOBAL { cwd: ug2; line: ug2 + 1; words: ug2 + 2; nwords: ug2 + 3; quitting: ug2 + 4
+         docommand: ug2 + 5; fm: ug2 + 6                // (fm.h's own: ug2 + 10 on)
+}
 
 MANIFEST {
   con_out = #xFFF03                                     // the system space (opc7sys_defs.s)
@@ -41,6 +44,12 @@ LET readline() BE
   } REPEAT
   line%0 := n
   newline()
+  splitwords()
+}
+
+// line's words into words!0...: at spaces, or "a word with spaces" in double quotes
+AND splitwords() BE
+{ LET n = line%0
   nwords := 0
   { LET i = 1
     WHILE i <= n DO
@@ -98,12 +107,39 @@ AND isdir(path) = VALOF
   RESULTIS d
 }
 
-AND fail(what) BE
-{ LET why = fatresult2
-  writef("%s: %s*n", what, (why = fe_nocard -> "no SD card", why = fe_nofs -> "no FAT filesystem",
+AND failmsg(why) = why = fe_nocard -> "no SD card", why = fe_nofs -> "no FAT filesystem",
          why = fe_read -> "can't read the card", why = fe_full -> "no room", why = fe_badname -> "not a name a file can have",
          why = fe_denied -> "not allowed", why = fe_write -> "can't write the card", why = fe_nomem -> "no memory",
-         why = fe_exists -> "already exists", why = fe_notempty -> "not empty", "not found"))
+         why = fe_exists -> "already exists", why = fe_notempty -> "not empty", why = -1 -> "a directory", "not found"
+
+AND fail(what) BE writef("%s: %s*n", what, failmsg(fatresult2))
+
+// to (a full path) a directory that exists, and not from itself: from's last part added to it
+AND intodir(from, to) BE IF isdir(to) & to%0 + from%0 < 250 & NOT same(from, to) DO
+{ LET j = 0
+  FOR i = 1 TO from%0 IF from%i = '/' DO j := i
+  IF to%0 > 0 DO { to%0 := to%0 + 1; to%(to%0) := '/' }
+  FOR i = j + 1 TO from%0 DO { to%0 := to%0 + 1; to%(to%0) := from%i }
+}
+
+// a file copied (full paths; to already made into a name, as intodir): 0, or why not (fe_..., -1 a
+// directory), with fatresult2 set; which says which one failed: 1 from, 2 to
+AND copyfile(from, to, which) = VALOF
+{ LET buf = VEC 127
+  LET hi, ho, n, why = 0, 0, 0, 0
+  hi := fatopen(from)
+  UNLESS hi DO { !which := 1; RESULTIS fatresult2 }
+  IF fatsize(hi) = maxint DO { fatclose(hi); !which := 1; fatresult2 := -1; RESULTIS -1 }
+  ho := fatcreate(to)
+  UNLESS ho DO { why := fatresult2; fatclose(hi); !which, fatresult2 := 2, why; RESULTIS why }
+  { n := fatread(hi, buf, 512)
+    IF n = 0 BREAK
+    UNLESS fatwrite(ho, buf, n) = n DO { why := fatresult2; BREAK }
+  } REPEAT
+  fatclose(hi)
+  UNLESS fatclose(ho) | why DO why := fatresult2
+  !which, fatresult2 := 2, why
+  RESULTIS why
 }
 
 // dir: name and size, directories marked
@@ -161,12 +197,7 @@ AND cmd_ren() BE
   AND q = VEC 64
   fullpath(word(1), p)
   fullpath(word(2), q)
-  IF isdir(q) & q%0 + p%0 < 250 & NOT same(p, q) DO
-  { LET j = 0
-    FOR i = 1 TO p%0 IF p%i = '/' DO j := i
-    IF q%0 > 0 DO { q%0 := q%0 + 1; q%(q%0) := '/' }
-    FOR i = j + 1 TO p%0 DO { q%0 := q%0 + 1; q%(q%0) := p%i }
-  }
+  intodir(p, q)
   UNLESS fatrename(p, q) DO fail((fatresult2 = fe_exists | fatresult2 = fe_badname -> word(2), word(1)))
 }
 
@@ -174,27 +205,11 @@ AND cmd_ren() BE
 AND cmd_copy() BE
 { LET p = VEC 64
   AND q = VEC 64
-  AND buf = VEC 127
-  LET hi, ho, n = 0, 0, 0
+  LET which = 0
   fullpath(word(1), p)
   fullpath(word(2), q)
-  IF isdir(q) & q%0 + p%0 < 250 & NOT same(p, q) DO
-  { LET j = 0
-    FOR i = 1 TO p%0 IF p%i = '/' DO j := i
-    IF q%0 > 0 DO { q%0 := q%0 + 1; q%(q%0) := '/' }
-    FOR i = j + 1 TO p%0 DO { q%0 := q%0 + 1; q%(q%0) := p%i }
-  }
-  hi := fatopen(p)
-  UNLESS hi DO { fail(word(1)); RETURN }
-  IF fatsize(hi) = maxint DO { writef("%s: a directory*n", word(1)); fatclose(hi); RETURN }
-  ho := fatcreate(q)
-  UNLESS ho DO { fail(word(2)); fatclose(hi); RETURN }
-  { n := fatread(hi, buf, 512)
-    IF n = 0 BREAK
-    UNLESS fatwrite(ho, buf, n) = n DO { fail(word(2)); BREAK }
-  } REPEAT
-  fatclose(hi)
-  UNLESS fatclose(ho) DO fail(word(2))
+  intodir(p, q)
+  IF copyfile(p, q, @which) DO fail(word(which))
 }
 
 // a program file: open it (name, or name.BIN; here, then in the root), check, load, run
@@ -288,7 +303,30 @@ AND help() BE
   writes("copy from to copy a file (cp)*n")
   writes("*"a b*"        a name with spaces, in quotes*n")
   writes("name         run name or name.BIN*n")
+  writes("fm           the file manager*n")
   writes("quit         end the CLI*n")
+}
+
+GET "fm"
+
+// the command in line (words): FALSE for quit
+LET docommand() = VALOF
+{ LET c0 = word(0)
+  TEST same(c0, "dir") | same(c0, "ls") THEN cmd_dir()
+  ELSE TEST same(c0, "cd") THEN cmd_cd()
+  ELSE TEST same(c0, "type") | same(c0, "cat") THEN cmd_type()
+  ELSE TEST same(c0, "cls") THEN sys(Sys_ext, TXT_CLEAR, 0)
+  ELSE TEST same(c0, "mount") THEN { cwd%0 := 0; UNLESS fatmount() DO fail("SD:") }
+  ELSE TEST same(c0, "mkdir") | same(c0, "md") THEN cmd_mkdir()
+  ELSE TEST same(c0, "del") | same(c0, "rm") THEN cmd_del()
+  ELSE TEST same(c0, "ren") | same(c0, "mv") THEN cmd_ren()
+  ELSE TEST same(c0, "copy") | same(c0, "cp") THEN cmd_copy()
+  ELSE TEST same(c0, "mem") THEN writef("%n words free, the largest block %n*n", heapfree(), maxvec() + 1)
+  ELSE TEST same(c0, "help") THEN help()
+  ELSE TEST same(c0, "fm") THEN fm()
+  ELSE TEST same(c0, "quit") THEN RESULTIS FALSE
+  ELSE UNLESS runprog(c0) DO writef("%s: not a command or a program*n", c0)
+  RESULTIS TRUE
 }
 
 AND start() = VALOF
@@ -300,25 +338,11 @@ AND start() = VALOF
   initstreams()
   writes("OPC7 CLI*n")
   UNLESS fatmount() DO fail("SD:")
-  { LET c0 = 0
-    writef("/%s> ", cwd)
+  { writef("/%s> ", cwd)
     readline()
     IF quitting BREAK
     IF nwords = 0 LOOP
-    c0 := word(0)
-    TEST same(c0, "dir") | same(c0, "ls") THEN cmd_dir()
-    ELSE TEST same(c0, "cd") THEN cmd_cd()
-    ELSE TEST same(c0, "type") | same(c0, "cat") THEN cmd_type()
-    ELSE TEST same(c0, "cls") THEN sys(Sys_ext, TXT_CLEAR, 0)
-    ELSE TEST same(c0, "mount") THEN { cwd%0 := 0; UNLESS fatmount() DO fail("SD:") }
-    ELSE TEST same(c0, "mkdir") | same(c0, "md") THEN cmd_mkdir()
-    ELSE TEST same(c0, "del") | same(c0, "rm") THEN cmd_del()
-    ELSE TEST same(c0, "ren") | same(c0, "mv") THEN cmd_ren()
-    ELSE TEST same(c0, "copy") | same(c0, "cp") THEN cmd_copy()
-    ELSE TEST same(c0, "mem") THEN writef("%n words free, the largest block %n*n", heapfree(), maxvec() + 1)
-    ELSE TEST same(c0, "help") THEN help()
-    ELSE TEST same(c0, "quit") THEN BREAK
-    ELSE UNLESS runprog(c0) DO writef("%s: not a command or a program*n", c0)
+    UNLESS docommand() BREAK
   } REPEAT
   writes("bye*n")
   RESULTIS 0

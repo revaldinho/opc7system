@@ -99,8 +99,8 @@ AND plat_catent(name, attr, size) BE
   TEST (attr & #x10) ~= 0 THEN writes("/") ELSE { FOR i = name%0 TO 22 DO wrch(' '); writef(" %i8", size) }
   newline()
 }
-AND plat_arg() = VALOF                        // the CLI command's second word (BASIC name: CHAIN it), or 0
-{ LET l, i, s = 0, 1, 0
+AND plat_arg() = VALOF                        // the CLI command's second word (BASIC name: CHAIN it), or 0;
+{ LET l, i, s, q = 0, 1, 0, FALSE             // "in quotes" for a name with spaces (08/12/2026)
   UNLESS !cli_run RESULTIS 0
   l := !cli_line
   WHILE i <= l%0 & l%i = ' ' DO i := i + 1
@@ -109,6 +109,7 @@ AND plat_arg() = VALOF                        // the CLI command's second word (
   IF i > l%0 RESULTIS 0
   s := getvec(64)
   s%0 := 0
-  WHILE i <= l%0 & l%i ~= ' ' DO { s%0 := s%0 + 1; s%(s%0) := l%i; i := i + 1 }
+  IF l%i = '"' DO { q := TRUE; i := i + 1 }
+  WHILE i <= l%0 & (q -> l%i ~= '"', l%i ~= ' ') DO { s%0 := s%0 + 1; s%(s%0) := l%i; i := i + 1 }
   RESULTIS s
 }
