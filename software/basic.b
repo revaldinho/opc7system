@@ -2725,6 +2725,7 @@ AND domode(n) BE
 { LET v = VEC 2
   UNLESS plat_modeinfo(n, v) DO error(25, "Bad MODE")
   plat_setmode(n)
+  plat_cursor(TRUE)                                     // as on the BBC Micro, a new mode shows the cursor
   count := 0
   gfxinit()
   gw, gh := v!0, v!1
@@ -2788,8 +2789,9 @@ AND gpoint(x, y) = VALOF                                // POINT: the pixel's co
 }
 
 // VDU: each item a byte (followed by ;, two: its low byte, then its high), to the VDU codes here: the
-// characters are printed; 12 CLS, 16 CLG, 17 COLOUR, 18 GCOL, 19 the palette, 22 MODE, 25 PLOT, 26 the
-// origin reset, 29 the origin, 30 home, 31 TAB; the rest are taken with their parameters and ignored.
+// characters are printed; 12 CLS, 16 CLG, 17 COLOUR, 18 GCOL, 19 the palette, 22 MODE, 23,1,n the text
+// cursor (0 off, else on; 08/12/2026), 25 PLOT, 26 the origin reset, 29 the origin, 30 home, 31 TAB; the rest
+// are taken with their parameters and ignored.
 AND dovdu() BE
 { LET c = nextc()
   UNTIL c = ':' | c = 13 | c = tk_else DO
@@ -2829,6 +2831,7 @@ AND vducmd() BE SWITCHON vducode INTO
     ENDCASE
   }
   CASE 22: domode(vduq!0); ENDCASE
+  CASE 23: IF vduq!0 = 1 DO plat_cursor(vduq!1 ~= 0); ENDCASE   // the others (character shapes...) ignored
   CASE 25: gplot(vduq!0, w16(1), w16(3)); ENDCASE
   CASE 26: gox, goy := 0, 0; ENDCASE
   CASE 29: gox, goy := w16(0), w16(2); ENDCASE

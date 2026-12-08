@@ -9,6 +9,7 @@ AND plat_escape() = sys(Sys_ext, KM_TEST_ESCAPE, 0) = 1
 AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is waiting
 AND plat_cls() BE scrclear()
 AND plat_tab(x, y) BE scrgoto(x, y)
+AND plat_cursor(on) BE scrcursor(on)         // the text cursor shown or not (VDU 23,1,n)
 // graphics (05/12/2026): pixels, the ROM's calls (devices.b; ../doc/jumpblock.md)
 AND plat_getmode() = scrgetmode()
 AND plat_modeinfo(n, v) = scrmodeinfo(n, v)    // v!0, v!1: width, height

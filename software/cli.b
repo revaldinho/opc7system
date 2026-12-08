@@ -23,6 +23,8 @@ MANIFEST {
   gra_state = #xFFF27; n_gra_state = 4                  // the screen mode and the graphics pen
   jv = #xFFF40; n_jv = 64                               // the jump block's vectors (KL SET VECTOR)
   env_mask = n_int_h + n_gra_state + n_jv               // savenv's vector: where the interrupt mask goes
+  env_vid = env_mask + 1                                // and the display's control register
+  io_vidctl = #x40
   app_lo = #x20000; app_hi = #xFE000                    // a program's words; its heap and stack above
   bin_magic = #x3743504F
   maxline = 160
@@ -216,7 +218,8 @@ AND findprog(name, p) = VALOF
 }
 
 // The CLI's environment, as a program may change it: the jump block's vectors, the interrupt handlers and
-// mask, and the graphics pen. saveenv copies it before a program runs; restoreenv puts it back after (07/12/2026),
+// mask, the graphics pen, and the display's control register (the text cursor shown or not, the colours;
+// 08/12/2026). saveenv copies it before a program runs; restoreenv puts it back after (07/12/2026),
 // as the loader's g resets it, so that nothing is left pointing into the program's region, which the next
 // program's load clears and overwrites. Timer 2, which a program may have left running, is stopped.
 AND copywords(to, from, n) BE FOR i = 0 TO n - 1 DO to!i := from!i   // (the addresses as arguments: the SIAL
@@ -226,6 +229,7 @@ AND saveenv(v) BE
   copywords(v + n_int_h, gra_state, n_gra_state)
   copywords(v + n_int_h + n_gra_state, jv, n_jv)
   v!env_mask := inw(io_intmask)
+  v!env_vid := inw(io_vidctl) & #x7FFF                 // (bit 31 is the vertical blanking, read only)
 }
 
 AND restoreenv(v) BE
@@ -235,12 +239,13 @@ AND restoreenv(v) BE
   copywords(int_h, v, n_int_h)
   copywords(gra_state, v + n_int_h, n_gra_state)
   copywords(jv, v + n_int_h + n_gra_state, n_jv)
+  outw(io_vidctl, v!env_vid)                           // (0 without a display: written, ignored)
 }
 
 AND runprog(name) = VALOF
 { LET p = VEC 64
   LET hdr = VEC 7
-  LET env = VEC env_mask
+  LET env = VEC env_vid
   LET h, load, n, entry, sum, out = 0, 0, 0, 0, 0, 0
   h := findprog(name, p)
   UNLESS h RESULTIS FALSE

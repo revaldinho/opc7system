@@ -160,7 +160,7 @@ scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a 
 drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
 MODE, MODE INFO), so BCPL programs have the same.
 - `MODE n`: a mode the build has (SCR MODE INFO; only 0 on the Tang Nano), else "Bad MODE". It
-  clears the screen, and resets the colours, the pen and the origin.
+  clears the screen, shows the cursor, and resets the colours, the pen and the origin.
 - `GCOL a,c` (or `GCOL c`): c < 128 the foreground, else the background (c - 128); a BBC BASIC's
   action (0 store, 1 OR, 2 AND, 3 EOR, 4 invert). With one bit a pixel, a colour's bit 0 is the pixel.
 - `PLOT k,x,y`: k & 4 absolute (else from the last point), k & 3 nothing (a move), the foreground,
@@ -170,7 +170,8 @@ MODE, MODE INFO), so BCPL programs have the same.
 - `POINT(x,y)`: the pixel's colour, -1 off the screen. `CLG`: the screen in the background colour.
 - `VDU`: each item a byte (`;` after it: two, low first), to the codes here: characters are printed;
   12 `CLS`, 16 `CLG`, 18 `GCOL`, 19 the palette (logical 0 or 1, BBC physical colour 0-7, as the
-  display's two colours), 22 `MODE`, 25 `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
+  display's two colours), 22 `MODE`, 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
+  `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
   taken with their parameters and ignored. `COLOUR` is accepted and ignored: text has one pair of
   colours (`VDU 19`).
 - `software/basicdemos/shapes.bas` draws some of it.

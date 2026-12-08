@@ -162,7 +162,8 @@ calls its entry; the application returns to the CLI when it ends. Its region is 
 words a turn: about 26 ms at 81 MHz (07/12/2026; 90 ms a word a turn). If it crashes, the reset button
 brings the CLI back from the card. When the application returns, the CLI puts back what it may have
 changed (07/12/2026): the jump block's vectors, the interrupt handlers and mask, the graphics pen and
-the console's outputs, as they were before it ran, and it stops timer 2. Otherwise a program that
+the console's outputs, and (08/12/2026) the display's control register, so the text cursor and the
+colours (BASIC's `VDU 23,1,0` and `VDU 19`), as they were before it ran, and it stops timer 2. Otherwise a program that
 redirected a call or installed a handler (BASIC's assembler makes that easy) would leave it pointing
 into its region, which the next program's load clears.
 

@@ -23,6 +23,7 @@ AND plat_rect(x, y, w, h, m) BE writef("{rect %n,%n %nx%n %n}*n", x, y, w, h, m)
 AND plat_tri(v, m) BE writef("{tri %n,%n %n,%n %n,%n %n}*n", v!0, v!1, v!2, v!3, v!4, v!5, m)
 AND plat_point(x, y) = VALOF { writef("{point %n,%n}*n", x, y); RESULTIS 0 }
 AND plat_colours(fg, bg) BE writef("{colours %n,%n}*n", fg, bg)
+AND plat_cursor(on) BE RETURN                 // (no screen here)
 AND plat_open(name, write) = VALOF            // (cintsys's findupdate would make a file that isn't there)
 { IF write = 2 DO
   { LET s = findinput(name)
