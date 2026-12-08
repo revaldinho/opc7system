@@ -14,6 +14,7 @@
 // A word in double quotes may have spaces: type "A long file name.txt" (07/12/2026).
 //   name               run name or name.BIN, from the current directory or the root
 //   fm                 the two-panel file manager (08/12/2026, fm.h)
+//   recv name          a file received over the UART to the card (08/12/2026; system/sendfile.py sends it)
 GET "libhdr"
 GET "opc7sys"
 GLOBAL { cwd: ug2; line: ug2 + 1; words: ug2 + 2; nwords: ug2 + 3; quitting: ug2 + 4
@@ -31,6 +32,8 @@ MANIFEST {
   app_lo = #x20000; app_hi = #xFE000                    // a program's words; its heap and stack above
   bin_magic = #x3743504F
   maxline = 160
+  rx_ack = 6; rx_nak = 21; rx_can = 24; rx_block = 1024    // recv's protocol
+  rx_wait = 5000                                        // ms a byte may take before recv gives up
 }
 
 // a line from the console into line, echoed, with backspace; words split at spaces into words!0...
@@ -212,6 +215,79 @@ AND cmd_copy() BE
   IF copyfile(p, q, @which) DO fail(word(which))
 }
 
+// recv name: a file received over the UART (08/12/2026), from system/sendfile.py. After "recv: ready",
+// the sender sends "OPCS" and the length (4 bytes, low first), answered by ACK; then blocks of 1024 bytes
+// (the last shorter), each followed by its CRC-32 (zlib's, low byte first). Each block is written to the
+// file, then answered: ACK, or NAK (its CRC wrong: it is sent again), or CAN (stopped: a write failed, or
+// too many NAKs). The last block's ACK comes after the file is closed. A byte that takes over 5 s, or Esc
+// on the keyboard, stops it; a stopped file is deleted. The sender waits for each answer, so the UART's
+// 64 byte FIFO never overflows while a block goes to the card.
+AND crc32(v, n) = VALOF
+{ LET c = -1
+  FOR i = 0 TO n - 1 DO
+  { c := c NEQV v%i
+    FOR k = 1 TO 8 DO c := (c & 1) = 0 -> c >> 1, (c >> 1) NEQV #xEDB88320
+  }
+  RESULTIS NOT c
+}
+
+AND sio(ch) BE sys(Sys_ext, SIO_WRITE_CHAR, ch)
+
+// n bytes from the UART into v%0...: FALSE if one takes over rx_wait ms, or Esc is pressed
+AND rxbytes(v, n) = VALOF
+{ FOR i = 0 TO n - 1 DO
+  { LET t = !sys_ticks
+    LET b = sys(Sys_ext, SIO_READ_CHAR)
+    WHILE b < 0 DO
+    { IF !sys_ticks - t > rx_wait | sys(Sys_ext, KM_TEST_ESCAPE) ~= 0 RESULTIS FALSE
+      b := sys(Sys_ext, SIO_READ_CHAR)
+    }
+    v%i := b
+  }
+  RESULTIS TRUE
+}
+
+AND rxword(v, i) = v%i | v%(i + 1) << 8 | v%(i + 2) << 16 | v%(i + 3) << 24
+
+AND cmd_recv() BE
+{ LET p = VEC 64
+  AND buf = VEC rx_block / 4 + 1
+  LET h, len, got, n, naks, why = 0, 0, 0, 0, 0, 0
+  IF nwords < 2 DO { writes("recv: a name for the file*n"); RETURN }
+  fullpath(word(1), p)
+  h := fatcreate(p)
+  UNLESS h DO { fail(word(1)); RETURN }
+  sys(Sys_ext, KM_TEST_ESCAPE, 0)                       // (an Esc from before isn't a stop)
+  writes("recv: ready*n")
+  TEST NOT rxbytes(buf, 8) THEN why := "nothing came"
+  ELSE TEST NOT (buf%0 = 'O' & buf%1 = 'P' & buf%2 = 'C' & buf%3 = 'S') THEN why := "not sendfile.py"
+  ELSE
+  { len := rxword(buf, 4)
+    sio(rx_ack)
+    WHILE got < len DO
+    { n := len - got < rx_block -> len - got, rx_block
+      UNLESS rxbytes(buf, n + 4) DO { why := "stopped (a byte took too long, or Esc)"; BREAK }
+      UNLESS crc32(buf, n) = rxword(buf, n) DO
+      { naks := naks + 1
+        IF naks > 10 DO { why := "too many bad blocks"; BREAK }
+        sio(rx_nak)
+        LOOP
+      }
+      UNLESS fatwrite(h, buf, n) = n DO { why := failmsg(fatresult2); BREAK }
+      got := got + n
+      IF got < len DO sio(rx_ack)
+    }
+  }
+  TEST why
+  THEN { fatclose(h); fatdelete(p); sio(rx_can); writef("recv: %s: %s*n", word(1), why) }
+  ELSE TEST NOT fatclose(h)
+  THEN { why := failmsg(fatresult2); fatdelete(p); sio(rx_can); writef("recv: %s: %s*n", word(1), why) }
+  ELSE { sio(rx_ack); writef("recv: %s, %n bytes", word(1), len)
+         IF naks DO writef(" (%n sent again)", naks)
+         newline()
+       }
+}
+
 // a program file: open it (name, or name.BIN; here, then in the root), check, load, run
 AND findprog(name, p) = VALOF
 { LET q = VEC 64
@@ -304,6 +380,7 @@ AND help() BE
   writes("*"a b*"        a name with spaces, in quotes*n")
   writes("name         run name or name.BIN*n")
   writes("fm           the file manager*n")
+  writes("recv name    a file from the UART (sendfile.py)*n")
   writes("quit         end the CLI*n")
 }
 
@@ -324,6 +401,7 @@ LET docommand() = VALOF
   ELSE TEST same(c0, "mem") THEN writef("%n words free, the largest block %n*n", heapfree(), maxvec() + 1)
   ELSE TEST same(c0, "help") THEN help()
   ELSE TEST same(c0, "fm") THEN fm()
+  ELSE TEST same(c0, "recv") THEN cmd_recv()
   ELSE TEST same(c0, "quit") THEN RESULTIS FALSE
   ELSE UNLESS runprog(c0) DO writef("%s: not a command or a program*n", c0)
   RESULTIS TRUE

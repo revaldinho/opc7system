@@ -13,9 +13,10 @@ copy from to copy a file (cp)
 "a b"        a name with spaces, in quotes
 name         run name or name.BIN
 fm           the file manager
+recv name    a file from the UART (sendfile.py)
 quit         end the CLI
 /> mem
-71603 words free, the largest block 71602
+71052 words free, the largest block 71051
 /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -62,7 +63,7 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    93380
+CLI.BIN                    96320
 HELLO.BIN                  13532
 SDDIR.BIN                  55692
 OUTTEST.BIN                54936
@@ -174,7 +175,7 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 93380
+  CLI.BIN 96320
   HELLO.BIN 13532
   SDDIR.BIN 55692
   OUTTEST.BIN 54936
@@ -349,13 +350,13 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    93380
+CLI.BIN                    96320
 HELLO.BIN                  13532
 SDDIR.BIN                  55692
 OUTTEST.BIN                54936
 BASIC.BIN                 178396
 50 entries
 /> mem
-71603 words free, the largest block 71602
+71052 words free, the largest block 71051
 /> quit
 bye

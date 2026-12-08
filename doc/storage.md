@@ -208,6 +208,7 @@ may have spaces (`type "A long file name.txt"`):
 | `copy from to`, `cp` | copy a file; to an existing directory, the copy goes into it |
 | `mem` | the CLI's heap: words free, the largest block |
 | `fm` | the file manager (below, 08/12/2026) |
+| `recv name` | a file received over the UART, from `system/sendfile.py` (below, 08/12/2026) |
 | `help`, `quit` | |
 | *name* | run *name* or *name*`.BIN`, from the current directory, then the root |
 
@@ -279,7 +280,29 @@ Copying directories isn't done (moving them is). `cli.stdin`'s `fm` part drives 
 keys over the UART: a directory made, files copied (two marked), one renamed by editing the move's
 destination, one deleted, a command and a program run, and the results checked from the CLI.
 
-Later ideas: the serial loader's commands for receiving a program over the UART.
+### recv and sendfile.py: files over the UART (08/12/2026)
+
+So that programs and BASIC files needn't go by swapping the card: with the CLI at its prompt,
+
+```
+system/sendfile.py build/card/BASIC.BIN             # to BASIC.BIN in the CLI's directory
+system/sendfile.py prog.bas games/prog.bas --run    # then run it (basic games/prog.bas)
+system/sendfile.py x.BIN --cmd "x 10" --terminal    # or a command, with a terminal after
+```
+
+`sendfile.py` types `recv name` (in quotes if it has spaces), waits for `recv: ready`, then sends
+`OPCS` and the length, and the file in blocks of 1024 bytes, each followed by its CRC-32 (zlib's).
+The CLI writes each block to the card before answering it: ACK; NAK if the CRC is wrong (the block
+is sent again, up to 10 times); CAN if it stops (a card error), with its reason. As the sender
+waits for each answer, the UART's 64-byte FIFO can't overflow during a card write. A byte that
+takes over 5 s, or Esc on the keyboard, stops `recv`; a stopped file is deleted. With `--run` the
+file is then run (a `.bas` with BASIC) and the output shown until quiet (`--idle`), or with
+`--terminal` an interactive terminal. At 115200 baud a file goes at about 10 KB/s.
+
+Tests: `system/recvtest.sh` (and `CG=1`) boots the CLI with `sendfile.py --stream`'s bytes as its
+input: a program received with one block's CRC spoiled, then run; a text file with a space in its
+name, typed; `recv` without a name, and a stream that isn't `sendfile.py`'s; against
+`software/recvtest.expected`.
 
 ## The heap (04/12/2026)
 
