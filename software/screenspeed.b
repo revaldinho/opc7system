@@ -2,13 +2,17 @@
 // repeated n times: 1 in simulation, some hundreds on the board), then sends a letter to the UART before
 // each test and one after the last, so that the time between two letters is a test's (+ a constant, small
 // against the test). Counts per repetition are below. The letters are the only output.
-//   A  wrch by the ROM call (TXT OUTPUT), 640 characters (10 lines, return, no new line)
+//   A  wrch by the ROM call (TXT OUTPUT RAW; TXT OUTPUT until 09/12/2026), 640 characters (10 lines, return,
+//      no new line)
 //   B  the same through the SCREEN: stream
 //   C  the same through the NIL: stream (the streams' own cost)
 //   D  10 full lines through SCREEN: at the bottom of the screen (640 characters, 10 scrolls)
 //   E  10 lines by writef through SCREEN: (36 characters each), at the bottom
 //   F  10 scrolls        G  10 clears        H  1000 plots        I  10 lines of 200 pixels by drawline
 //   J  an empty loop of 640 (the loop's own cost)
+//   K  CON WRCH with the console's output the screen alone, 640 characters (09/12/2026: the console's path,
+//      BASIC's PRINT's and the CLI's)
+//   L  TXT OUTPUT, which keeps the registers (assembler's), 640 characters
 GET "libhdr"
 GET "opc7sys"
 
@@ -30,8 +34,8 @@ AND start() = VALOF
   scrclear()
   mark('A')
   FOR r = 1 TO n FOR l = 1 TO 10 DO
-  { FOR i = 1 TO 64 DO sys(Sys_ext, TXT_OUTPUT, 'x')
-    sys(Sys_ext, TXT_OUTPUT, 13)
+  { FOR i = 1 TO 64 DO sys(Sys_ext, TXT_OUTPUT_RAW, 'x')
+    sys(Sys_ext, TXT_OUTPUT_RAW, 13)
   }
   mark('B')
   selectoutput(screen)
@@ -65,6 +69,19 @@ AND start() = VALOF
   mark('J')
   FOR r = 1 TO n FOR l = 1 TO 10 FOR i = 1 TO 64 LOOP
   mark('K')
+  { LET old = sys(Sys_ext, CON_SET_OUTPUT, 2)
+    FOR r = 1 TO n FOR l = 1 TO 10 DO
+    { FOR i = 1 TO 64 DO sys(Sys_ext, CON_WRCH, 'x')
+      sys(Sys_ext, CON_WRCH, 13)
+    }
+    sys(Sys_ext, CON_SET_OUTPUT, old)
+  }
+  mark('L')
+  FOR r = 1 TO n FOR l = 1 TO 10 DO
+  { FOR i = 1 TO 64 DO sys(Sys_ext, TXT_OUTPUT, 'x')
+    sys(Sys_ext, TXT_OUTPUT, 13)
+  }
+  mark('M')
   selectoutput(findoutput("UART:"))
   wrch('*n')
   RESULTIS 0

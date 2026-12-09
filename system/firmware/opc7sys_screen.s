@@ -11,9 +11,31 @@
         EQU     FONT, 0x0600
 
         # ---------------------------------------------------------------- TXT: text
-        # TXT OUTPUT: r1 a character: 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; other codes
-        # below 32 nothing; the rest drawn, wrapping and scrolling. Uses r1-r6.
+        # TXT OUTPUT (09/12/2026): TXT OUTPUT RAW, through its slot (so redirecting that redirects both),
+        # keeping every register but the flags, as the CPC's TXT OUTPUT does: for assembler, and CON WRCH
 txt_output:
+        mov     r14, r14, -7
+        sto     r1, r14, 1
+        sto     r2, r14, 2
+        sto     r3, r14, 3
+        sto     r4, r14, 4
+        sto     r5, r14, 5
+        sto     r6, r14, 6
+        sto     r13, r14, 7
+        ljsr    r13, TXT_OUTPUT_RAW
+        ld      r1, r14, 1
+        ld      r2, r14, 2
+        ld      r3, r14, 3
+        ld      r4, r14, 4
+        ld      r5, r14, 5
+        ld      r6, r14, 6
+        ld      r13, r14, 7
+        mov     r14, r14, 7
+        mov     pc, r13
+        # TXT OUTPUT RAW: r1 a character: 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; other
+        # codes below 32 nothing; the rest drawn, wrapping and scrolling. Uses r1-r6 (BCPL's SCREEN: calls
+        # this one, keeping nothing itself; TXT OUTPUT until 09/12/2026)
+txt_output_raw:
         and     r1, r0, 0xFF
         in      r4, r0, VID_CUR
         cmp     r1, r0, 32

@@ -78,8 +78,11 @@ module sys_tb;
       if (tx !== 1'b1) $display("sys_tb: framing error at cycle %0d", cycles);
       nchars = nchars + 1;
       if (byte_in != 8'h0d) begin $fwrite(out_f, "%c", byte_in); $write("%c", byte_in); end
+      if (ut_f != 0) $fwrite(ut_f, "%0d %h\n", cycles, byte_in);
     end
   end
+  integer ut_f = 0;   // +uarttimes (09/12/2026): each byte sent, with the cycle it arrived, to uarttimes.txt
+  initial if ($test$plusargs("uarttimes")) ut_f = $fopen("uarttimes.txt", "w");
   // UART RX line driver: one byte at a time from uart.in, when the RX FIFO is empty
   task send(input [7:0] v); begin
     rx <= 1'b0; repeat (DIV) @(negedge clk);

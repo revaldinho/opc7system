@@ -283,7 +283,7 @@ putc:
         PUSH    (r5)
         PUSH    (r6)
         PUSH    (r7)
-        ljsr    r13, txt_output        # directly, not through TXT OUTPUT's vector: RAM can't break the loader
+        ljsr    r13, txt_output_raw    # directly, not through TXT OUTPUT's vector: RAM can't break the loader
         POP     (r7)
         POP     (r6)
         POP     (r5)

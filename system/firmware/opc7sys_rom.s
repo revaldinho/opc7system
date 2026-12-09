@@ -148,20 +148,8 @@ con_wrch:
         z.lmov  pc, SIO_WRITE_CHAR     # the usual case: the UART alone
         and     r2, r0, 2
         z.mov   pc, r0, cw_uart
-        PUSH    (r13)                  # the screen too: TXT OUTPUT may change r1-r7
-        PUSH    (r1)
-        PUSH    (r3)
-        PUSH    (r4)
-        PUSH    (r5)
-        PUSH    (r6)
-        PUSH    (r7)
+        PUSH    (r13)                  # the screen too: TXT OUTPUT keeps r1-r7 (09/12/2026)
         ljsr    r13, TXT_OUTPUT
-        POP     (r7)
-        POP     (r6)
-        POP     (r5)
-        POP     (r4)
-        POP     (r3)
-        POP     (r1)
         POP     (r13)
 cw_uart:
         lld     r2, CON_OUT

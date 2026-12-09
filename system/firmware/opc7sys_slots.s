@@ -19,6 +19,7 @@
         EQU     TXT_CUR_OFF,       0x0827
         EQU     TXT_SET_COLOURS,   0x0828
         EQU     TXT_GET_COLOURS,   0x0829
+        EQU     TXT_OUTPUT_RAW,    0x082A
         EQU     GRA_PLOT,          0x0840
         EQU     GRA_TEST,          0x0841
         EQU     GRA_LINE,          0x0842
@@ -57,4 +58,4 @@
         EQU     SD_STATUS,         0x0902
         EQU     SD_WRITE_BLOCK,    0x0903
         EQU     JB_BCPL,           0x09E0    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)
-        EQU     JB_N,              56          # the number of vectors
+        EQU     JB_N,              57          # the number of vectors

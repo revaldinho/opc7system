@@ -95,7 +95,7 @@ without a handler is masked off.
 
 | n | Name | In | Out | Notes |
 |---|---|---|---|---|
-| 0 | TXT OUTPUT | r1 char | | 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; wraps and scrolls |
+| 0 | TXT OUTPUT | r1 char | | 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; wraps and scrolls; keeps all registers (09/12/2026), calling TXT OUTPUT RAW through its slot |
 | 1 | TXT CLEAR | | | the cursor to the top left |
 | 2 | TXT DRAW CHAR | r1 char (0-255), r2 col, r3 row | | the cursor left alone |
 | 3 | TXT SCROLL | | | up a line |
@@ -105,6 +105,7 @@ without a handler is masked off.
 | 7 | TXT CUR OFF | | | |
 | 8 | TXT SET COLOURS | r1 fg, r2 bg, r3 border (each 0-7) | | 4 red, 2 green, 1 blue |
 | 9 | TXT GET COLOURS | | r1 fg, r2 bg, r3 border | |
+| 10 | TXT OUTPUT RAW | r1 char | | TXT OUTPUT without keeping the registers (09/12/2026): BCPL's |
 
 ### 0x0840 GRA: graphics (pack 2)
 

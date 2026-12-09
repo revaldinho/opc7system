@@ -31,8 +31,9 @@ at the end of their pack.
   no character, 0 for a refusal), for languages that can't see the flags.
 - **Registers:** unless its entry says otherwise, a call may **corrupt r1-r7 and the flags** and
   **preserves r8-r12 and r14**. It may use the stack below r14 (descending; see section 3), and
-  returns with `mov pc, r13`. The calls that promise more are marked: the SIO and CON calls, KL
-  TIME PLEASE, KL CYCLES, KM READ CHAR and KM WAIT CHAR change only r1, r2 and the flags.
+  returns with `mov pc, r13`. The calls that promise more are marked: TXT OUTPUT keeps every
+  register (09/12/2026, as the CPC's does; TXT OUTPUT RAW is the same without that); the SIO and CON calls, KL TIME PLEASE, KL CYCLES, KM
+  READ CHAR and KM WAIT CHAR change only r1, r2 and the flags.
 - **Interrupts:** calls neither enable nor disable interrupts, except KL SET INTERRUPT (briefly).
   The 1 kHz tick runs with interrupts on, so the KL timing calls and KM WAIT CHAR need them on.
 - **Without a display** (a build or board without one), the TXT, GRA and SCR calls do nothing
@@ -293,9 +294,15 @@ Write a character, obeying control codes.
   10 new line (the start of the next, scrolling at the bottom); 12 clear the screen, cursor home;
   13 the start of the line. Other codes below 32 do nothing. 32-255 are drawn (the font has
   Latin-1, so 0xA3 is the pound sign).
-- **Exit:** Corrupt: r1-r7, flags.
-- **Notes:** this is the screen alone; CON WRCH is the console (screen and/or UART).
-- **Related:** TXT DRAW CHAR, CON WRCH, TXT SET CURSOR.
+- **Exit:** **all registers kept** (r1 too); only the flags change (09/12/2026; it was r1-r7, so
+  callers pushed and popped around it, CON WRCH among them).
+- **Notes:** this is the screen alone; CON WRCH is the console (screen and/or UART). It saves the
+  registers and calls TXT OUTPUT RAW through its slot, so redirecting TXT OUTPUT RAW (KL SET VECTOR)
+  redirects this, CON WRCH and BCPL's `SCREEN:` too, and its replacement may change r1-r7 as usual.
+  A routine replacing TXT OUTPUT itself must keep the registers: CON WRCH relies on it. Keeping them
+  costs 27 cycles a character over TXT OUTPUT RAW (170 to 143) and made CON WRCH to the screen 10%
+  faster, its own saving gone (`screenspeed` tests A, K and L, in simulation).
+- **Related:** TXT OUTPUT RAW, TXT DRAW CHAR, CON WRCH, TXT SET CURSOR.
 
 #### TXT CLEAR (0x0821)
 Clear the screen.
@@ -344,6 +351,13 @@ Set the display's colours.
 
 #### TXT GET COLOURS (0x0829)
 - **Exit:** r1 the foreground, r2 the background, r3 the border. Corrupt: r1-r7, flags.
+
+#### TXT OUTPUT RAW (0x082A)
+TXT OUTPUT's work without its saving of the registers (09/12/2026): for callers that keep nothing in
+r1-r7 across a call anyway, as compiled BCPL doesn't (BCPL's `SCREEN:` stream uses it).
+- **Entry:** r1 the character, as TXT OUTPUT.
+- **Exit:** Corrupt: r1-r7, flags.
+- **Related:** TXT OUTPUT.
 
 ### GRA: graphics (pack 2, 0x0840)
 
@@ -593,14 +607,14 @@ Write a block.
 | 0x0827 | TXT CUR OFF | | 0x08A4 | SIO FLUSH |
 | 0x0828 | TXT SET COLOURS | | 0x08C0 | CON WRCH |
 | 0x0829 | TXT GET COLOURS | | 0x08C1 | CON RDCH |
-| 0x0840 | GRA PLOT | | 0x08C2 | CON READ CHAR |
-| 0x0841 | GRA TEST | | 0x08C3 | CON SET OUTPUT |
-| 0x0842 | GRA LINE | | 0x08E0 | IO IN |
-| 0x0843 | GRA FILL RECT | | 0x08E1 | IO OUT |
-| 0x0844 | GRA FILL TRIANGLE | | 0x08E2 | IO IN BLOCK |
-| 0x0845 | GRA SET PEN | | 0x08E3 | IO OUT BLOCK |
-| 0x0846 | GRA GET PEN | | 0x08E4 | IO FILL |
-| | | | 0x0900 | SD INIT |
+| 0x082A | TXT OUTPUT RAW | | 0x08C2 | CON READ CHAR |
+| 0x0840 | GRA PLOT | | 0x08C3 | CON SET OUTPUT |
+| 0x0841 | GRA TEST | | 0x08E0 | IO IN |
+| 0x0842 | GRA LINE | | 0x08E1 | IO OUT |
+| 0x0843 | GRA FILL RECT | | 0x08E2 | IO IN BLOCK |
+| 0x0844 | GRA FILL TRIANGLE | | 0x08E3 | IO OUT BLOCK |
+| 0x0845 | GRA SET PEN | | 0x08E4 | IO FILL |
+| 0x0846 | GRA GET PEN | | 0x0900 | SD INIT |
 | | | | 0x0901 | SD READ BLOCK |
 | | | | 0x0902 | SD STATUS |
 | | | | 0x0903 | SD WRITE BLOCK |
@@ -613,6 +627,7 @@ kl_version=&800:kl_time_please=&801:kl_time_set=&802:kl_delay=&803:kl_cycles=&80
 kl_clock=&805:kl_flush_caches=&806:kl_set_vector=&807:kl_set_interrupt=&808
 txt_output=&820:txt_clear=&821:txt_draw_char=&822:txt_scroll=&823:txt_set_cursor=&824
 txt_get_cursor=&825:txt_cur_on=&826:txt_cur_off=&827:txt_set_colours=&828:txt_get_colours=&829
+txt_output_raw=&82A
 gra_plot=&840:gra_test=&841:gra_line=&842:gra_fill_rect=&843:gra_fill_triangle=&844
 gra_set_pen=&845:gra_get_pen=&846
 scr_present=&860:scr_on=&861:scr_off=&862:scr_wait_flyback=&863:scr_set_mode=&864
