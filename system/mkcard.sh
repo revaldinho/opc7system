@@ -6,7 +6,7 @@
 # sial/basic or cg/basic (a name with a directory isn't looked for in the root). BASIC programs too
 # (08/12/2026): the demos (software/basicdemos), the PCW benchmarks (software/basictests/PCW, in PCW/), and
 # those kept outside the repository, in ../../extras (EXTRAS), when they are there: ClockSP5, the StarDot
-# benchmarks (RSelpBM's one-colour version), the BBC Literacy Project's 3D plot.
+# benchmarks (RSelpBM's one-colour version), the BBC Literacy Project's 3D plot, and Examples/ (09/12/2026).
 d=$(cd "$(dirname "$0")" && pwd); out=${1:-$d/build/card}
 PROGS="hello sortdemo viddemo sphere7 kochcurve dragoncurves screenspeed sddir kbtest basic"
 mkdir -p $out
@@ -27,7 +27,8 @@ mkdir -p $out/PCW
 cp $d/../software/basictests/PCW/bmark*.bas $out/PCW/
 extras=${EXTRAS:-$d/../../extras}
 for f in ClockSP5/ClockSP5.bas:CLOCKSP5.BAS StarDotBMs/RStextBM.bas:RSTEXTBM.BAS \
-         StarDotBMs/RSelpBM-mono.bas:RSELPBM.BAS BBCLiteracy/3d.bas:3d.bas; do   # (not the repository's)
+         StarDotBMs/RSelpBM-mono.bas:RSELPBM.BAS BBCLiteracy/3d.bas:3d.bas \
+         Examples/enigma.bas:enigma.bas Examples/pi-spigot.bas:pi-spigot.bas Examples/terrain.bas:terrain.bas; do   # (not the repository's)
   if [ -e $extras/${f%%:*} ]; then cp $extras/${f%%:*} $out/${f#*:}; else echo "mkcard.sh: no $extras/${f%%:*}, left out"; fi
 done
 ( cd $out; ls -l *.BIN *.BAS *.bas SIAL CG PCW 2>/dev/null | awk '/:$/ {print} /^-/ {print "  " $9, $5}' )

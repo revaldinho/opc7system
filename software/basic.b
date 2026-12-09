@@ -1155,10 +1155,17 @@ AND rnd() = VALOF                                      // xorshift32
   RESULTIS seed
 }
 
+// a key for GET and INKEY: Esc (27, from the keyboard or the UART) is an Escape error, as on the BBC
+// Micro (09/12/2026; the keyboard's Escape flag cleared with it)
+AND key(k) = VALOF
+{ IF k = 27 DO { plat_escape(); error(17, "Escape") }
+  RESULTIS k
+}
+
 AND inkey(cs) = VALOF                                  // a key within cs centiseconds, or -1
 { LET t = plat_time() + cs
   { LET k = plat_readkey()
-    IF k >= 0 RESULTIS k
+    IF k >= 0 RESULTIS key(k)
     IF plat_time() >= t RESULTIS -1
     escchk()
   } REPEAT
@@ -1359,8 +1366,8 @@ AND factor() = VALOF
       ptr := ptr + 1
       etype := t_int
       RESULTIS top
-    CASE tk_get: etype := t_int; RESULTIS rdch()
-    CASE tk_gets: RESULTIS chrstr(rdch())
+    CASE tk_get: etype := t_int; RESULTIS key(rdch())
+    CASE tk_gets: RESULTIS chrstr(key(rdch()))
     CASE tk_inkey:
     { LET n = intval(factor())
       etype := t_int

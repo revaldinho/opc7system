@@ -106,7 +106,10 @@ def main():
     for attempt in range(3):                       # a VM's USB passthrough sometimes opens a port dead
         if s:
             s.close()
-        s = serial.Serial(opt['--port'], int(opt['--baud']), timeout=0.05)
+        try:
+            s = serial.Serial(opt['--port'], int(opt['--baud']), timeout=0.05)
+        except serial.SerialException as e:
+            sys.exit('sendfile.py: %s (is the board connected to this machine?)' % e)
         s.reset_input_buffer()
         pending.clear()
         s.write(b'\r')

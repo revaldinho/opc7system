@@ -198,6 +198,13 @@ two
 a whole line
 AAA
 NEW
+10 REM Esc at GET or GET$ is an Escape error, as on the BBC Micro (09/12/2026)
+20 ON ERROR PRINT "err ";ERR;" ";:REPORT:PRINT:END
+30 A$=GET$:PRINT A$
+40 K=GET:PRINT K
+RUN
+x
+NEW
 10 PRINT "kept"
 NEW
 LIST
