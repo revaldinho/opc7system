@@ -29,7 +29,7 @@ Decided (05/12/2026):
 Added 06/12/2026: `WIDTH n` (a new line after n printed characters, as on the BBC Micro; Brandy
 ignores it; `WIDTH 0` none; not the echo of a typed line), `ADVAL` (0: no analogue inputs or buffers),
 `SOUND` and `ENVELOPE` (no sound: the arguments are checked, then ignored), and `CALL` and `USR`:
-machine code at a byte address that is a word's, called as a jump block call
+machine code at a word address (a byte address until 09/12/2026), called as a jump block call
 (`jumpblock.md`) whichever compiler built BASIC: `A%` to `G%` in r1 to r7 (08/12/2026; it was `A%`, `X%`,
 `Y%` in r1-r3, as the 6502's; now as BBC BASIC for ARM, whose `A%` to `H%` go in R0 to R7, OPC7's r0 being
 0), the result (`USR`) r1, return by `mov pc, r13`, keeping r8-r12 and r14. The instruction cache is flushed first, so code just stored
@@ -46,9 +46,13 @@ BASIC and Brandy): `DEF FNupper$(s$)` is a Mistake.
 line ends, in `opc7asm.py`'s syntax: `[pred.]mnemonic dst, src, imm` (predicates `1 0 z nz c nc mi pl`;
 registers `r0`-`r15`, `pc`, `psr`; the long forms `ljsr lmov lsto lld` also as `dst, imm20`), mnemonics
 in lower case, operands any BASIC expression. Each word is `pred<<28 | op<<24 | dst<<20 | src<<16 | imm`,
-checked against `opc7asm.py` for every mnemonic and predicate. **`P%` and labels are word addresses**
-(the hardware's unit, as ARM BASIC uses the ARM's; decided 06/12/2026): `P%=code% DIV 4` after `DIM
-code% n`, and `CALL`/`USR` take the byte address (`CALL code%`, `USR(label*4)`). `.label` sets a
+checked against `opc7asm.py` for every mnemonic and predicate. **`P%`, labels, `CALL` and `USR` take word addresses**
+(the hardware's unit, as ARM BASIC uses the ARM's; decided 06/12/2026, `CALL` and `USR` 09/12/2026):
+`P%=code% DIV 4` after `DIM code% n`, then `CALL start`, `USR(sum)` or `CALL code% DIV 4`. `DIM`'s
+space, the variables and `PAGE`, `TOP`, `LOMEM` and `HIMEM` are byte addresses, always a word's. A
+`CALL` or `USR` address must be below the top of BASIC's memory, or it is "Bad address": a byte
+address given by mistake (`CALL code%`) is past it (BASIC's memory starts above word &40000, a
+quarter of the 1M-word space). `.label` sets a
 variable to `P%`; `OPT n`: 1 lists (the word address, the words, the text), 2 reports errors (without
 it an undefined name is `P%`, so forward labels work in a first pass, and ranges aren't checked), 4
 stores the code at `O%` while assembling for `P%`; `[` starts with `OPT 3`. `EQUD a, b...`; `EQUS s`

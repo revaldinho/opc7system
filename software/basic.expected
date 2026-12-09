@@ -66,7 +66,7 @@ Division by zero
 
 Division by zero
 >NEW
->10 REM the inline assembler: USR(code%) is A%+(A%-1)+...+1
+>10 REM the inline assembler: USR(sum) is A%+(A%-1)+...+1
 >20 DIM code% 100
 >30 FOR pass=0 TO 2 STEP 2
 >40 P%=code% DIV 4
@@ -78,8 +78,8 @@ Division by zero
 >100 mov pc, r13
 >110 ]
 >120 NEXT
->130 A%=10:PRINT USR(code%)
->140 A%=100:PRINT USR(sum*4)
+>130 A%=10:PRINT USR(code% DIV 4)
+>140 A%=100:PRINT USR(sum)
 >150 REM a listing, at a fixed address (O% holds the code)
 >155 FOR pass=4 TO 7 STEP 3
 >160 P%=&3000:O%=code% DIV 4
@@ -170,18 +170,21 @@ ok
 >10 DIM Z% 31
 >20 FOR I%=2 TO 7:Z%!(4*I%-8)=&08100000+I%*&10000:NEXT:Z%!24=&00FD0000
 >30 A%=1:B%=20:C%=300:D%=4000:E%=50000:F%=600000:G%=7000000
->40 PRINT USR(Z%)
->50 CALL Z%:PRINT "called"
->60 Z%!4=&00FD0000:PRINT USR(Z%)
->70 A%=-5:PRINT USR(Z%)
+>40 PRINT USR(Z% DIV 4)
+>50 CALL Z% DIV 4:PRINT "called"
+>60 Z%!4=&00FD0000:PRINT USR(Z% DIV 4)
+>70 A%=-5:PRINT USR(Z% DIV 4)
 >80 ON ERROR REPORT:PRINT " at ";ERL:END
->90 CALL Z%+1
+>90 REM word addresses (09/12/2026): below the top of memory, so a byte address is caught
+>100 PRINT Z% DIV 4 < HIMEM DIV 4, Z% >= HIMEM DIV 4
+>110 CALL Z%
 >RUN
    7654321
 called
         21
         15
-Bad address at 90
+        -1        -1
+Bad address at 110
 >F%=OPENOUT "fe"
 >BPUT#F%,1
 >PRINT EOF#F%, BGET#F%

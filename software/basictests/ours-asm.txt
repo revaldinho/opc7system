@@ -1,5 +1,5 @@
 NEW
-10 REM the inline assembler: USR(code%) is A%+(A%-1)+...+1
+10 REM the inline assembler: USR(sum) is A%+(A%-1)+...+1
 20 DIM code% 100
 30 FOR pass=0 TO 2 STEP 2
 40 P%=code% DIV 4
@@ -11,8 +11,8 @@ NEW
 100 mov pc, r13
 110 ]
 120 NEXT
-130 A%=10:PRINT USR(code%)
-140 A%=100:PRINT USR(sum*4)
+130 A%=10:PRINT USR(code% DIV 4)
+140 A%=100:PRINT USR(sum)
 150 REM a listing, at a fixed address (O% holds the code)
 155 FOR pass=4 TO 7 STEP 3
 160 P%=&3000:O%=code% DIV 4

@@ -11,8 +11,8 @@ conditions, and the calls related to it. The design behind the jump block and it
 ### Addresses and slots
 
 All addresses are **word addresses**: OPC7 memory is 32-bit words, and the ROM, the jump block and
-the system space are counted in words. (BASIC's `CALL`, `USR`, `DIM` and `?`/`!` work in bytes,
-so a word address times 4 is a byte address there.)
+the system space are counted in words. (So are BASIC's `CALL`, `USR`, `P%` and assembler labels;
+its `DIM` space and `?`/`!` work in bytes, so a word address times 4 is a byte address there.)
 
 Every call is a **slot** in the jump block at 0x0800-0x09FF, in packs of 32: slot = 0x0800 + 32 *
 pack + n. A slot is one instruction, `lld pc, JV+k`, which jumps through the call's vector in RAM
@@ -99,8 +99,9 @@ ROM's routines, CON WRCH to the UART alone, no interrupt handlers, the keyboard 
 
 BASIC's inline assembler (`[ ... ]`, [basic.md](basic.md)) assembles OPC7 code; `CALL` and `USR`
 run it with `A%` to `G%` in r1 to r7 (as BBC BASIC for ARM passes `A%` to `H%` in R0 to R7; OPC7's
-r0 is always 0), and `USR` returns r1. So any firmware call, up to GRA LINE's five arguments, can be
-made straight from BASIC. Code called this way must keep r8-r12 and r14 and return with
+r0 is always 0), and `USR` returns r1. `CALL` and `USR` take a word address, as `P%` and labels are
+(09/12/2026; a byte address before): `CALL label`, or `CALL code% DIV 4` for the start of a `DIM`med
+block. So any firmware call, up to GRA LINE's five arguments, can be made straight from BASIC. Code called this way must keep r8-r12 and r14 and return with
 `mov pc, r13`: the same rules as a firmware call, so a routine that makes no calls of its own just
 uses r1-r7.
 
@@ -121,7 +122,7 @@ returns straight to BASIC through r13, and `USR` gives its r1.
 40 .ms lmov pc, kl_time_please
 50 .khz lmov pc, kl_clock
 60 ]
-70 PRINT USR(khz*4);" kHz", USR(ms*4);" ms since reset"
+70 PRINT USR(khz);" kHz", USR(ms);" ms since reset"
 ```
 
 A firmware call with more arguments works the same way, `A%` to `E%` in r1 to r5:
@@ -132,7 +133,7 @@ A firmware call with more arguments works the same way, `A%` to `E%` in r1 to r5
 30 [OPT 0:.line lmov pc, gra_line:]
 40 MODE 0
 50 FOR I%=0 TO 255 STEP 15
-60 A%=0:B%=I%:C%=511:D%=255-I%:E%=1:CALL line*4:REM x0, y0, x1, y1, mode 1 (set)
+60 A%=0:B%=I%:C%=511:D%=255-I%:E%=1:CALL line:REM x0, y0, x1, y1, mode 1 (set)
 70 NEXT
 ```
 
@@ -146,7 +147,7 @@ r8-r12, and push those too, since BASIC needs them kept. The stack descends from
 (the `PUSH` and `POP` macros of `opc/include/opc7/macros.s`, which BASIC's assembler doesn't have).
 
 ```
-10 REM CON WRCH from the assembler: CALL chars*4 prints CHR$A% to CHR$B%
+10 REM CON WRCH from the assembler: CALL chars prints CHR$A% to CHR$B%
 20 con_wrch=&8C0
 30 DIM code% 100
 40 FOR pass=0 TO 2 STEP 2
@@ -165,12 +166,12 @@ r8-r12, and push those too, since BASIC needs them kept. The stack descends from
 170 mov pc, r13
 180 ]
 190 NEXT
-200 A%=ASC"A":B%=ASC"Z":CALL chars*4
-210 A%=48:B%=57:CALL code%
+200 A%=ASC"A":B%=ASC"Z":CALL chars
+210 A%=48:B%=57:CALL code% DIV 4
 ```
 
 prints `ABCDEFGHIJKLMNOPQRSTUVWXYZ` and `0123456789` (both examples were run on the board,
-07/12/2026). Points to note:
+07/12/2026, with byte addresses for `CALL` and `USR` then). Points to note:
 
 - **Long jumps.** Programs, BASIC's included, run from SDRAM above word 0x7FFF, beyond the 16-bit
   forms' reach: jump within the code with `lmov pc, label` (with a predicate: `nz.lmov pc, label`)

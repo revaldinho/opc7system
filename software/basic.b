@@ -66,6 +66,7 @@ MANIFEST {
 
 STATIC {
   page = 0; top = 0; himem = 0; lomem = 0; vartop = 0     // page, top: bytes; himem, lomem, vartop: words
+  memtop = 0                                               // the top of BASIC's memory (a word address)
   ptr = 0; curline = 0; count = 0; prwidth = 0               // curline 0: the immediate line; width: WIDTH (0 none)
   errnum = 0; errline = 0; errmsg = 0; errbuf = 0
   errlev = 0; errlab = 0; endlab = 0; quitlab = 0
@@ -178,12 +179,14 @@ AND out(c) BE
 
 AND outs(s) BE FOR i = 1 TO s%0 DO out(s%i)
 
-// CALL and USR: machine code at byte address a (a word's: OPC7 code is words), given A% to G% in r1 to r7
-// (08/12/2026; as BBC BASIC for ARM gives A% to H% in R0 to R7: OPC7's r0 is 0). The static variables A%-G%
-// are statics!1 to statics!7, so plat_call gets them as a vector
+// CALL and USR: machine code at word address a (09/12/2026: as P% and labels are; it was a byte address),
+// given A% to G% in r1 to r7 (08/12/2026; as BBC BASIC for ARM gives A% to H% in R0 to R7: OPC7's r0 is 0).
+// a must be below the top of BASIC's memory (the ROM's and the programs' words, BASIC's, its memory up to
+// and past HIMEM), which catches most byte addresses given by mistake. The static variables A%-G% are
+// statics!1 to statics!7, so plat_call gets them as a vector
 AND mcall(a) = VALOF
-{ IF (a & 3) ~= 0 | a < 0 DO error(0, "Bad address")
-  RESULTIS plat_call(a / 4, statics + ('A' - '@'))
+{ UNLESS 0 <= a < memtop DO error(0, "Bad address")
+  RESULTIS plat_call(a, statics + ('A' - '@'))
 }
 
 AND newl() BE out('*n')
@@ -1542,6 +1545,7 @@ AND start() = VALOF                                  // (mid-file: the native bu
   UNLESS mem DO { writes("OPC7 BASIC: no memory*n"); RESULTIS 20 }
   page := mem * 4
   himem := mem + words
+  memtop := himem
   tmpbase := tmpvec
   donew()
   oldb0 := -1
@@ -2676,7 +2680,7 @@ AND execute() = VALOF
             lomem, vartop := w, w
           }
           ELSE
-          { IF w <= vartop | w > page / 4 + plat_memsize() DO error(0, "Bad HIMEM")
+          { IF w <= vartop | w > memtop DO error(0, "Bad HIMEM")   // (09/12/2026: was maxvec's, less)
             himem := w
           }
           ENDCASE
