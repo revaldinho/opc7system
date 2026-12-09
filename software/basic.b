@@ -1592,6 +1592,26 @@ lab_quit:
   RESULTIS 0
 }
 
+// PRINT's and INPUT's TAB(x) (spaces to column x, after a new line if past it) and TAB(x, y) (the
+// cursor moved), after the TAB(; and SPC n
+AND dotab() BE
+{ LET x = intexpr()
+  TEST nextc() = ',' THEN
+  { LET y = 0
+    ptr := ptr + 1
+    y := intexpr()
+    plat_tab(x, y)
+    count := x
+  }
+  ELSE
+  { IF count > x DO newl()
+    WHILE count < x DO out(' ')
+  }
+  expect(')', 27, "Missing )")
+}
+
+AND dospc() BE { LET n = intval(factor()); FOR i = 1 TO n DO out(' ') }
+
 AND doprint() BE
 { LET just, hex, last = TRUE, FALSE, 0
   IF nextc() = '#' DO { doprintfile(); RETURN }
@@ -1608,29 +1628,8 @@ AND doprint() BE
       }
       CASE '*'': newl(); last := 0; ENDCASE
       CASE '~': hex := TRUE; ENDCASE
-      CASE tk_tab:
-      { LET x = intexpr()
-        TEST nextc() = ',' THEN
-        { LET y = 0
-          ptr := ptr + 1
-          y := intexpr()
-          plat_tab(x, y)
-          count := x
-        }
-        ELSE
-        { IF count > x DO newl()
-          WHILE count < x DO out(' ')
-        }
-        expect(')', 27, "Missing )")
-        last := 0
-        ENDCASE
-      }
-      CASE tk_spc:
-      { LET n = intval(factor())
-        FOR i = 1 TO n DO out(' ')
-        last := 0
-        ENDCASE
-      }
+      CASE tk_tab: dotab(); last := 0; ENDCASE
+      CASE tk_spc: dospc(); last := 0; ENDCASE
       DEFAULT:
       { LET v = 0
         ptr := ptr - 1
@@ -1946,6 +1945,9 @@ AND doinput() BE
     IF endofstmt(c) RETURN
     TEST c = ',' THEN { ptr := ptr + 1; wantq := TRUE }
     ELSE TEST c = ';' THEN { ptr := ptr + 1; wantq := FALSE }
+    ELSE TEST c = tk_tab THEN { ptr := ptr + 1; dotab() }       // as PRINT's (09/12/2026; the Master's
+    ELSE TEST c = tk_spc THEN { ptr := ptr + 1; dospc() }       // manual: INPUT TAB(x, y) A$)
+    ELSE TEST c = '*'' THEN { ptr := ptr + 1; newl() }
     ELSE TEST c = '"' THEN
     { ptr := ptr + 1
       UNTIL 0%ptr = '"' | 0%ptr = 13 DO { out(0%ptr); ptr := ptr + 1 }

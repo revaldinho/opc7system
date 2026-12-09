@@ -1,0 +1,17 @@
+NEW
+10 REM INPUT with TAB, SPC and ' as PRINT has them (09/12/2026; not compared: Brandy prints no ? and
+15 REM no echo when its input isn't a terminal)
+20 PRINT "abc";
+30 INPUT TAB(6) A$
+40 INPUT SPC 3 "Number" N
+50 INPUT ' "Two" X$, TAB(10) Y$
+60 INPUT LINE TAB(2) L$
+65 INPUT TAB(0,3) S$
+70 PRINT A$, N, X$, Y$, L$, S$
+RUN
+hello
+42
+one
+two
+a whole line
+AAA

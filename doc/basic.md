@@ -37,6 +37,11 @@ with `!` runs. `CALL`'s parameter list isn't supported. An `ON ERROR` handler no
 returns to the prompt (as Brandy). Tests: `sound.bas`, `onerror.txt` (against Brandy); `ours-width.txt`,
 `ours-call.txt` (the system only: natively `CALL` just prints its address).
 
+`INPUT` takes `TAB(x)`, `TAB(x, y)`, `SPC n` and `'` among its prompts, as `PRINT` does (09/12/2026; the
+Master 128's manual: `INPUT TAB(0, 3) A$`). Test: `ours-input.txt` (not compared with Brandy, which prints
+no `?` and no echo when its input isn't a terminal). A `FN` or `PROC` name can't end in `$` (as in Acorn's
+BASIC and Brandy): `DEF FNupper$(s$)` is a Mistake.
+
 **The inline assembler** (06/12/2026): `[ ... ]` assembles OPC7 code, statements separated by `:` and
 line ends, in `opc7asm.py`'s syntax: `[pred.]mnemonic dst, src, imm` (predicates `1 0 z nz c nc mi pl`;
 registers `r0`-`r15`, `pc`, `psr`; the long forms `ljsr lmov lsto lld` also as `dst, imm20`), mnemonics
