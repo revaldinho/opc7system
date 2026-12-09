@@ -51,7 +51,7 @@ basic
 150 .old EQUD 0
 160 ]
 170 NEXT
-180 CALL setup*4
+180 CALL setup
 RUN
 QUIT
 hello

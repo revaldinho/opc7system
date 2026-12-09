@@ -52,7 +52,10 @@ checked against `opc7asm.py` for every mnemonic and predicate. **`P%`, labels, `
 space, the variables and `PAGE`, `TOP`, `LOMEM` and `HIMEM` are byte addresses, always a word's. A
 `CALL` or `USR` address must be below the top of BASIC's memory, or it is "Bad address": a byte
 address given by mistake (`CALL code%`) is past it (BASIC's memory starts above word &40000, a
-quarter of the 1M-word space). `.label` sets a
+quarter of the 1M-word space). A BBC Micro program's call of the MOS (`CALL &FFF1`, OSWORD; `&FFF4`,
+OSBYTE; any entry from OSRDRM `&FFB9` to OSCLI `&FFF7`) is an error naming it, "OSWORD not supported",
+and the rest of `&FF00`-`&FFFF` is "Bad address", rather than words of RAM run (09/12/2026). ClockSP5's
+`CALL &FFF1` is never reached: its `Z%` has bit 0 set. `.label` sets a
 variable to `P%`; `OPT n`: 1 lists (the word address, the words, the text), 2 reports errors (without
 it an undefined name is `P%`, so forward labels work in a first pass, and ranges aren't checked), 4
 stores the code at `O%` while assembling for `P%`; `[` starts with `OPT 3`. `EQUD a, b...`; `EQUS s`

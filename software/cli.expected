@@ -67,7 +67,7 @@ CLI.BIN                    96320
 HELLO.BIN                  13532
 SDDIR.BIN                  55692
 OUTTEST.BIN                54936
-BASIC.BIN                 178396
+BASIC.BIN                 180692
 50 entries
 /> cd subdir
 /subdir> dir
@@ -179,7 +179,7 @@ FAT16, root:
   HELLO.BIN 13532
   SDDIR.BIN 55692
   OUTTEST.BIN 54936
-  BASIC.BIN 178396
+  BASIC.BIN 180692
 50 entries
 SUBDIR:
     Deeper/
@@ -234,7 +234,7 @@ OPC7 BASIC
 >150 .old EQUD 0
 >160 ]
 >170 NEXT
->180 CALL setup*4
+>180 CALL setup
 >RUN
 *>*Q*U*I*T*
 /> hello
@@ -354,7 +354,7 @@ CLI.BIN                    96320
 HELLO.BIN                  13532
 SDDIR.BIN                  55692
 OUTTEST.BIN                54936
-BASIC.BIN                 178396
+BASIC.BIN                 180692
 50 entries
 /> mem
 71052 words free, the largest block 71051

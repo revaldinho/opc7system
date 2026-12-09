@@ -185,6 +185,17 @@ called
         15
         -1        -1
 Bad address at 110
+>NEW
+>10 REM the BBC MOS's entry points are named (09/12/2026)
+>20 ON ERROR REPORT:PRINT " at ";ERL:IF ERL=30 GOTO 40 ELSE END
+>30 A%=4:CALL &FFF1
+>40 X%=USR(&FFF4)
+>RUN
+OSWORD not supported at 30
+OSBYTE not supported at 40
+>CALL &FF00
+
+Bad address
 >F%=OPENOUT "fe"
 >BPUT#F%,1
 >PRINT EOF#F%, BGET#F%

@@ -179,13 +179,40 @@ AND out(c) BE
 
 AND outs(s) BE FOR i = 1 TO s%0 DO out(s%i)
 
+// CALL or USR at &FF00-&FFFF: a BBC Micro program calling the MOS (CALL &FFF1, OSWORD), which isn't
+// here; named, and &FF00-&FFFF refused, rather than run as words of RAM (09/12/2026)
+AND mosentry(a) BE SWITCHON a INTO
+{ DEFAULT:    error(0, "Bad address")
+  CASE #xFFB9: error(0, "OSRDRM not supported")
+  CASE #xFFBC: error(0, "VDUCHR not supported")
+  CASE #xFFBF: error(0, "OSEVEN not supported")
+  CASE #xFFC2: error(0, "GSINIT not supported")
+  CASE #xFFC5: error(0, "GSREAD not supported")
+  CASE #xFFC8: error(0, "NVRDCH not supported")
+  CASE #xFFCB: error(0, "NVWRCH not supported")
+  CASE #xFFCE: error(0, "OSFIND not supported")
+  CASE #xFFD1: error(0, "OSGBPB not supported")
+  CASE #xFFD4: error(0, "OSBPUT not supported")
+  CASE #xFFD7: error(0, "OSBGET not supported")
+  CASE #xFFDA: error(0, "OSARGS not supported")
+  CASE #xFFDD: error(0, "OSFILE not supported")
+  CASE #xFFE0: error(0, "OSRDCH not supported")
+  CASE #xFFE3: error(0, "OSASCI not supported")
+  CASE #xFFE7: error(0, "OSNEWL not supported")
+  CASE #xFFEE: error(0, "OSWRCH not supported")
+  CASE #xFFF1: error(0, "OSWORD not supported")
+  CASE #xFFF4: error(0, "OSBYTE not supported")
+  CASE #xFFF7: error(0, "OSCLI not supported")
+}
+
 // CALL and USR: machine code at word address a (09/12/2026: as P% and labels are; it was a byte address),
 // given A% to G% in r1 to r7 (08/12/2026; as BBC BASIC for ARM gives A% to H% in R0 to R7: OPC7's r0 is 0).
 // a must be below the top of BASIC's memory (the ROM's and the programs' words, BASIC's, its memory up to
 // and past HIMEM), which catches most byte addresses given by mistake. The static variables A%-G% are
 // statics!1 to statics!7, so plat_call gets them as a vector
 AND mcall(a) = VALOF
-{ UNLESS 0 <= a < memtop DO error(0, "Bad address")
+{ IF #xFF00 <= a <= #xFFFF DO mosentry(a)
+  UNLESS 0 <= a < memtop DO error(0, "Bad address")
   RESULTIS plat_call(a, statics + ('A' - '@'))
 }
 
