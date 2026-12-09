@@ -31,6 +31,7 @@ MANIFEST {
   bcsize = 64                                       // blockskip's (where a WHILE, IF, CASE block goes on)
   lcsize = 64                                       // dogoto's (a line number's line)
   ncsize = 64                                       // number literals' (factor)
+  pcsize = 64                                       // finddef's (a PROC or FN call's DEF)
   c_letter = 1; c_digit = 2; c_at = 4; c_alnum = 3; c_namestart = 5   // ctab's classes
   maxch = 8                                         // open files (channels 1 to maxch)
   ch_scb = 0; ch_write = 1; ch_ptr = 2; ch_ext = 3; ch_peek = 4; ch_eofrd = 5; ch_name = 6
@@ -86,6 +87,7 @@ STATIC {
   icache = 0                                               // doif's
   lcache = 0                                               // dogoto's
   ncache = 0                                               // factor's, for number literals
+  pcache = 0                                               // finddef's
   optab = 0                                                // each operator's precedence (exprp)
   chans = 0                                                // the channels (maxch of chsize words)
   conin = 0; conout = 0                                    // the console's streams
@@ -455,6 +457,7 @@ AND clearvars() BE
   FOR i = 0 TO bcsize - 1 DO bcache!(i * 3) := 0
   FOR i = 0 TO lcsize - 1 DO lcache!(i * 2) := -1
   FOR i = 0 TO ncsize - 1 DO ncache!(i * 5) := 0
+  FOR i = 0 TO pcsize - 1 DO pcache!(i * 3) := 0
   lomem := (top + 3) / 4 + 1
   vartop := lomem
   forsp, repsp, subsp, whilesp := 0, 0, 0, 0
@@ -1531,7 +1534,7 @@ AND start() = VALOF                                  // (mid-file: the native bu
   kwinit()
   ctinit()
   vcache, icache, lcache := getvec(vcsize * 4), getvec(icsize * 2), getvec(lcsize * 2)
-  ncache := getvec(ncsize * 5)
+  ncache, pcache := getvec(ncsize * 5), getvec(pcsize * 3)
   FOR i = 0 TO 26 DO statics!i := 0
   statics!0 := #x90A                                   // @%
   words := plat_memsize()
@@ -2393,9 +2396,15 @@ AND dorestore() BE
 
 // ---------------------------------------------------------------- procedures and functions
 // the DEF of the PROC or FN (t) named at ptr, found once and kept as a variable: the place after
-// its name (e!2) and its line (e!3)
+// its name (e!2) and its line (e!3).
+// A call in the program finds its entry once (09/12/2026): pcache keeps, by the name's place, the
+// place after the name and the entry, as varref's cache does for variables (emptied by clearvars)
 AND finddef(t) = VALOF
-{ LET n, e = 1, 0
+{ LET n, e, p0, h = 1, 0, ptr, 0
+  IF page <= p0 < top DO
+  { h := pcache + (p0 & (pcsize - 1)) * 3
+    IF h!0 = p0 DO { ptr := h!1; RESULTIS h!2 }
+  }
   pbuf!1 := t
   WHILE isalnum(0%ptr) DO
   { IF n < maxname DO { n := n + 1; pbuf!n := 0%ptr }
@@ -2404,7 +2413,10 @@ AND finddef(t) = VALOF
   pbuf!0 := n
   IF n = 1 DO error(30, "Bad call")
   e := findentry(pbuf, 0, FALSE)
-  IF e RESULTIS e
+  IF e DO
+  { IF h DO h!0, h!1, h!2 := p0, ptr, e
+    RESULTIS e
+  }
   { LET l = page
     UNTIL atend(l) DO
     { LET p = l + 3
@@ -2418,6 +2430,7 @@ AND finddef(t) = VALOF
           IF ok & ~isalnum(0%(p + n)) DO
           { e := findentry(pbuf, 0, TRUE)
             e!2, e!3 := p + n, l
+            IF h DO h!0, h!1, h!2 := p0, ptr, e
             RESULTIS e
           }
         }

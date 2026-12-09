@@ -108,8 +108,9 @@ parameters and `LOCAL`s saved on a stack of their own and restored at the end. `
 search the program from the start each time (a cache can come later). Expressions are one
 precedence-climbing loop (`exprp`, the levels in `optab`). Two caches, keyed by the place in the
 program's text and emptied whenever the variables are cleared (any change to the program, `RUN`,
-`CLEAR`): a name's variable (`varref`), and where a false `IF` goes on (its `ELSE` or the line's
-end). Text outside the program (the immediate line, `EVAL`'s) is never cached. Errors are a `longjump` to
+`CLEAR`): a name's variable (`varref`), where a false `IF` goes on (its `ELSE` or the line's
+end), and a `PROC` or `FN` call's `DEF` (`finddef`, 09/12/2026: the name was read and looked up at every
+call; a loop of procedure calls 27% fewer instructions). Text outside the program (the immediate line, `EVAL`'s) is never cached. Errors are a `longjump` to
 the top level, which runs the `ON ERROR` statements, or reports the error and returns to the prompt.
 
 **Files.** A file's name is the card's, from the CLI's current directory (from the root if it starts
