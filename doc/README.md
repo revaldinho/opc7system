@@ -1,6 +1,6 @@
 # OPC7 FPGA system
 
-*opc7system · 7 December 2026*
+*opc7system · 10 December 2026*
 
 A complete computer around the pipelined opc7hpcpu, built for the Tang Nano 20K and, later, ECP5 boards. It has 1M words of main memory in the Tang Nano's in-package SDRAM, behind instruction and data caches. Its boot ROM holds a serial loader and firmware behind a CPC-style jump block. The system has a VGA display, a PS/2 keyboard and a microSD card with a FAT filesystem. At reset it boots a CLI from the card, which runs BCPL programs and a BBC-style BASIC.
 
@@ -14,9 +14,9 @@ Documents:
 - [jumpblock.md](jumpblock.md): the jump block's design
 - [benchmarks.md](benchmarks.md)
 
-| **81 MHz** | **5269** | **1M words** | **115200** |
+| **81 MHz** | **5267** | **1M words** | **115200** |
 |---|---|---|---|
-| CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 83.8 MHz estimated Fmax | logic cells on the Tang Nano 20K (4537 LUT4 + 732 ALU), 1964 flip-flops | main memory in SDRAM, behind 4K-word instruction (2-way) and data caches; 42 of 46 block RAMs | baud UART, 64-entry FIFOs each way |
+| CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 83.6 MHz estimated Fmax | logic cells on the Tang Nano 20K (4535 LUT4 + 732 ALU), 1964 flip-flops | main memory in SDRAM, behind 4K-word instruction (2-way) and data caches; 42 of 46 block RAMs | baud UART, 64-entry FIFOs each way |
 
 ## Block diagram
 
@@ -76,6 +76,10 @@ Other I/O addresses read as 0 and ignore writes.
 | 6e | Graphics in the ROM: lines, fills, a pen with BBC GCOL actions, screen modes. | done 5 Dec |
 | 6f | OPC7 BASIC ([basic.md](basic.md)): a BBC BASIC-like interpreter in BCPL. Integers and reals, strings, procedures and functions, graphics, files (OPENIN, OPENOUT, OPENUP), the ? and ! operators, CALL and USR, an inline assembler, and WHILE, CASE and multi-line IF from BASIC V. ClockSP5 about 158 on the board. | done 5-7 Dec |
 | 6g | Documentation: the firmware guide ([firmware.md](firmware.md)), the instruction set manual brought up to date, this page, and the wiring guide ([wiring.md](wiring.md)). | done 7 Dec |
+| 6h | The CLI's **fm**, a two-panel file manager in the style of Norton Commander, every key with a Ctrl equivalent for the parallel keyboard to come; and **recv**, files sent over the UART by `sendfile.py` (blocks with CRC-32, about 7 KB/s), so programs reach the card without swapping it. Cache miss measurements, and hashed cache sets as an experiment (off). | done 8 Dec |
+| 6i | BASIC: `CALL` and `USR` pass `A%` to `G%` in r1 to r7 (as BBC BASIC for ARM) and take word addresses, as `P%` and labels do; a BBC program's call of the MOS (`CALL &FFF1`) is an error naming it. `INPUT` takes `TAB(x, y)`, `SPC` and `'`; Esc at `GET` and `INKEY` is an Escape error; `VDU 23,1` hides the cursor; a `PROC` or `FN` call finds its `DEF` once (27% fewer instructions a call). enigma, pi-spigot and terrain run on the board. | done 8-9 Dec |
+| 6j | Firmware: TXT OUTPUT keeps every register, as the CPC's does, over a new TXT OUTPUT RAW that BCPL's screen stream uses at its old speed; CON WRCH to the screen 10% faster. | done 9 Dec |
+| 6k | The documents in Markdown for GitHub: the manual ([manual.md](manual.md), from `gen_manual.py`) and this page, their drawings as SVG files. | done 10 Dec |
 | 6 | The parallel ASCII keyboard (Maxi Switch Max II: waiting for its connector), other cache designs. | later |
 | 7 | The CPC-CPLINK interface (a link to an Amstrad CPC as terminal). | last |
 
@@ -91,11 +95,13 @@ Other I/O addresses read as 0 and ignore writes.
 - `opc7sys_rom.s`, `opc7sys_screen.s`: the firmware behind the jump block ([jumpblock.md](jumpblock.md)), a CPC-like set of calls in packs (kernel and tick, text, graphics, display, UART, console, I/O) at fixed slots from 0x0800, each through a vector in RAM; `mkjump.py` makes the slots and their addresses for assembler and BCPL from one table. `opc7sys_defs.s`: the I/O ports and system space. `opc7sys_plat.s`: the syslib's platform part, on the console calls.
 - `opc7sys_loader.s`: the boot loader. Hex records with checksums, and commands to run, read, zero and sum memory. Every character is echoed, so it works from a terminal too. With the display, its output goes to the screen as well.
 - `opc7sys_font.s`: the unscii-8 characters (public domain). `opc7sys_km.s`, `opc7sys_keys.s`: the keyboard's decoder and key tables. `opc7sys_sd.s`: the SD card's commands. `opc7sys_boot.s`: the boot from the card.
-- `streams.b`, `devices.b`: standard BCPL streams over the UART, the screen and the card's files, through the jump block. `fat.b`: the FAT filesystem. `heap.b`: the heap. `cli.b`: the CLI. `basic.b`: OPC7 BASIC.
+- `streams.b`, `devices.b`: standard BCPL streams over the UART, the screen and the card's files, through the jump block. `fat.b`: the FAT filesystem. `heap.b`: the heap. `cli.b`: the CLI, with `fm.h` (the file manager) and `recv`. `basic.b`: OPC7 BASIC.
 - `compiler/`: the system's own BCPL compiler, built with CG=1.
 - `sysload.py`: sends a program to the board (zero the RAM, records, check the sum, run) and shows or checks its output. `sysboard.sh` runs a list of programs that way.
 - `sysrun.sh`, `sysall.sh`: build programs for the system and simulate them, through the loader (`LOAD=1`: loaded through its records). Since 28 Nov the simulator is Verilator, about 50 times faster than Icarus (`SIM=icarus`), which runs a program to the same cycle: the whole suite in minutes.
 - `build_sys.sh`: the Tang Nano bitstream, the loader alone or with a program in RAM.
+- `sendfile.py`: sends a file to the CLI's `recv`, over the UART. `mkcard.sh`: the card's contents (the CLI, the programs, BASIC and its demos and benchmarks).
+- `doc/gen_manual.py`, `doc/gen_diagram.py`: the manual and this page's block diagram, Markdown and SVG.
 
 ### Checked
 
@@ -106,21 +112,22 @@ Other I/O addresses read as 0 and ignore writes.
 - **Interrupts (26 Nov):** inttest (the tick against the cycle counter, a one-shot timer, an unhandled source masked off) on the board at 81 MHz, and all 69 programs through the loader with the tick running; in simulation all 58 programs and the 7 display programs with a tick every 500 cycles.
 - **Keyboard (30 Nov):** kbtest on the board with a UK keyboard: every key, Shift, Caps Lock, Ctrl, the arrows, the F keys, Delete and Esc.
 - **SD card (3-7 Dec):** blocks read and written on the board; FAT16 and FAT32 images, SDSC and SDHC cards, in simulation with a card model; the boot from the card, the CLI, and BASIC's files (OPENUP's results matching Brandy) on the board.
-- **Latest (6-7 Dec):** 77 programs through the loader on the board with both compilers; in simulation the suite 59/59 on both routes, with SDRAM and with block RAM. ClockSP5 in BASIC: 158.2 on the board.
+- **6-7 Dec:** 77 programs through the loader on the board with both compilers; in simulation the suite 59/59 on both routes, with SDRAM and with block RAM. ClockSP5 in BASIC: 158.2 on the board.
+- **Latest (8-9 Dec):** on the board, fm and `sendfile.py`/`recv` (about 7 KB/s), BASIC's examples (enigma, pi-spigot, terrain) and the bitstream of 9 December with TXT OUTPUT RAW, all working; in simulation the suite 59/59, and the CLI, BASIC, display and keyboard tests on both routes.
 - **In simulation:** all 58 claude-tests and bcpltests programs pass through the loader (sysall.sh), and echo with its input; a load through records, each loader command, and a break during a run, followed by a correct second run. With the SDRAM model: hello, fact, writefmt, cmptest, echo, a load through records and a break, with no timing errors; hello, fact, cmptest and echo also at 108 and 81 MHz with the SDRAM at half the clock.
 
 ## Tang Nano 20K build
 
 |  | System | CPU alone |
 |---|---:|---:|
-| Logic cells (LUT4 + ALU) | 5269 | 1397 |
+| Logic cells (LUT4 + ALU) | 5267 | 1397 |
 | Flip-flops | 1964 | 418 |
 | RAM16 (register file, UART FIFOs, write buffer) | 66 | 16 |
 | Block RAM | 42 of 46 | 8 |
 | PLL | 2 of 2 | 0 |
-| Fmax estimate | 83.8 MHz | 96.8 MHz |
+| Fmax estimate | 83.6 MHz | 96.8 MHz |
 
-The system: the current loader bitstream (6 December) at 81 MHz, with the caches, the display (its pixel clock on the second PLL, 178 MHz estimated against 64.8 needed), the keyboard and the SD card; the fastest of 16 nextpnr seeds. The CPU alone: opc7hpcpu with mulstep, divstep, bext and bdep, -nowidelut, the 5-seed median from 5 December in its test top (4K-word RAM). Cells are counted as in results.txt.
+The system: the current loader bitstream (9 December) at 81 MHz, with the caches, the display (its pixel clock on the second PLL, 195 MHz estimated against 64.8 needed), the keyboard and the SD card; the fastest of 16 nextpnr seeds. The CPU alone: opc7hpcpu with mulstep, divstep, bext and bdep, -nowidelut, the 5-seed median from 5 December in its test top (4K-word RAM). Cells are counted as in results.txt.
 
 ## Notes
 
