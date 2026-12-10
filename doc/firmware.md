@@ -29,18 +29,21 @@ at the end of their pack.
 - **Exit:** results in r1, then r2 and r3. Calls that can fail, or find nothing, also give the
   **carry flag**: C set means done or found, C clear means not. They say it in r1 as well (-1 for
   no character, 0 for a refusal), for languages that can't see the flags.
-- **Registers:** unless its entry says otherwise, a call may **corrupt r1-r7 and the flags** and
-  **preserves r8-r12 and r14**. It may use the stack below r14 (descending; see section 3), and
-  returns with `mov pc, r13`. The calls that promise more are marked: TXT OUTPUT keeps every
-  register (09/12/2026, as the CPC's does; TXT OUTPUT RAW is the same without that); the SIO and CON calls, KL TIME PLEASE, KL CYCLES, KM
-  READ CHAR and KM WAIT CHAR change only r1, r2 and the flags.
+- **Registers:** each call's entry says exactly which registers it changes, always among r1-r7,
+  and the flags; it **keeps every other register**, r8-r12 and r14 among them. So a program can
+  keep values in the registers a call leaves alone rather than push them: TXT SET CURSOR changes
+  only r1 and r2, CON WRCH only r2, and TXT OUTPUT none at all (as the CPC's). A call may use the
+  stack below r14 (descending; see section 3), and returns with `mov pc, r13`.
+- **Where the lists come from:** the ROM's own code (10/12/2026). `system/fwregs.py` follows every
+  path of each call's routine through the assembled ROM, into the routines it calls, and counts a
+  register as changed unless the routine puts back the caller's value from the stack before it
+  returns; `fwregs.py --check` compares its findings with this guide's entries, so a change to the
+  ROM that makes a call change more is caught. A routine that replaces a call (KL SET VECTOR) must
+  change no more than its call's entry gives, since other calls (CON WRCH, TXT OUTPUT) rely on it.
 - **Interrupts:** calls neither enable nor disable interrupts, except KL SET INTERRUPT (briefly).
   The 1 kHz tick runs with interrupts on, so the KL timing calls and KM WAIT CHAR need them on.
 - **Without a display** (a build or board without one), the TXT, GRA and SCR calls do nothing
   visible and read 0; SCR PRESENT says which.
-
-In the entries below, "Corrupt: r1-r7, flags" is the general rule above; a routine may in fact
-use fewer registers, but programs should not rely on that unless the entry says so.
 
 ### Names
 
@@ -142,8 +145,10 @@ draws a fan of lines in the firmware's own pixel coordinates (0-511, 0-255, from
 BASIC's scaled BBC ones.
 
 **Calls within a routine.** `ljsr r13, slot` overwrites r13, which holds the way back to BASIC,
-and the call may change r1-r7. So push r13 first, keep anything that must live across a call in
-r8-r12, and push those too, since BASIC needs them kept. The stack descends from r14: a push is
+and the call changes the registers its entry gives. So push r13 first, and keep anything that must
+live across a call in a register the call leaves alone: CON WRCH changes only r2, so below r3 and r4
+need no saving. Where r1-r7 aren't enough, use r8-r12, and push those too, since BASIC needs them
+kept. The stack descends from r14: a push is
 `mov r14, r14, -1` then `sto rX, r14, 1`; a pop is `ld rX, r14, 1` then `mov r14, r14, 1`
 (the `PUSH` and `POP` macros of `opc/include/opc7/macros.s`, which BASIC's assembler doesn't have).
 
@@ -155,24 +160,21 @@ r8-r12, and push those too, since BASIC needs them kept. The stack descends from
 50 P%=code% DIV 4
 60 [OPT pass
 70 .chars mov r14, r14, -1:sto r13, r14, 1  \ push r13 (CALL's return)
-80 mov r14, r14, -1:sto r8, r14, 1          \ and r8, r9, which BASIC needs kept
-90 mov r14, r14, -1:sto r9, r14, 1
-100 mov r8, r1:mov r9, r2, 1                \ r8 from A%, r9 B%+1
-110 .next mov r1, r8:ljsr r13, con_wrch     \ the firmware may change r1-r7
-120 add r8, r0, 1:cmp r8, r9:nz.lmov pc, next
-130 mov r1, r0, 10:ljsr r13, con_wrch
-140 ld r9, r14, 1:mov r14, r14, 1           \ pop them, in reverse
-150 ld r8, r14, 1:mov r14, r14, 1
-160 ld r13, r14, 1:mov r14, r14, 1
-170 mov pc, r13
-180 ]
-190 NEXT
-200 A%=ASC"A":B%=ASC"Z":CALL chars
-210 A%=48:B%=57:CALL code% DIV 4
+80 mov r3, r1:mov r4, r2, 1                 \ r3 from A%, r4 B%+1
+90 .next mov r1, r3:ljsr r13, con_wrch      \ CON WRCH changes only r2
+100 add r3, r0, 1:cmp r3, r4:nz.lmov pc, next
+110 mov r1, r0, 10:ljsr r13, con_wrch
+120 ld r13, r14, 1:mov r14, r14, 1          \ pop r13
+130 mov pc, r13
+140 ]
+150 NEXT
+160 A%=ASC"A":B%=ASC"Z":CALL chars
+170 A%=48:B%=57:CALL chars
 ```
 
 prints `ABCDEFGHIJKLMNOPQRSTUVWXYZ` and `0123456789` (both examples were run on the board,
-07/12/2026, with byte addresses for `CALL` and `USR` then). Points to note:
+07/12/2026, with byte addresses for `CALL` and `USR` then; this one, with r3 and r4 in place of
+r8 and r9 pushed, in simulation 10/12/2026). Points to note:
 
 - **Long jumps.** Programs, BASIC's included, run from SDRAM above word 0x7FFF, beyond the 16-bit
   forms' reach: jump within the code with `lmov pc, label` (with a predicate: `nz.lmov pc, label`)
@@ -205,14 +207,16 @@ Assembler programs don't need it.
 Ask which firmware this is.
 - **Action:** gives the jump block's version and the platform.
 - **Entry:** none.
-- **Exit:** r1 the version (0x0100 for 1.0), r2 the platform id (0x0700, OPC7). Corrupt: r1-r7, flags.
+- **Exit:** r1 the version (0x0100 for 1.0), r2 the platform id (0x0700, OPC7).
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 - **Notes:** BCPL's `sys(Sys_platform)` gives the same r2.
 
 #### KL TIME PLEASE (0x0801)
 Ask the time since reset.
 - **Action:** gives the 1 kHz tick's count.
 - **Entry:** none.
-- **Exit:** r1 milliseconds since reset (or since KL TIME SET). **Only r1 and the flags change.**
+- **Exit:** r1 milliseconds since reset (or since KL TIME SET).
+- **Registers:** changes r1 and the flags; keeps the rest.
 - **Notes:** the count wraps after about 49 days. It is BCPL's `sys(Sys_cputime)`, and BASIC's
   `TIME` (in centiseconds).
 - **Related:** KL TIME SET, KL CYCLES, KL DELAY.
@@ -220,33 +224,35 @@ Ask the time since reset.
 #### KL TIME SET (0x0802)
 Set the millisecond count.
 - **Entry:** r1 the new count.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** only the flags change; every register is kept.
 - **Related:** KL TIME PLEASE.
 
 #### KL DELAY (0x0803)
 Wait.
 - **Action:** waits until the tick has counted r1 milliseconds.
 - **Entry:** r1 the time in milliseconds.
-- **Exit:** Corrupt: r1-r7, flags (r2 and r3 in fact).
+- **Registers:** changes r2-r3 and the flags; keeps the rest.
 - **Notes:** interrupts must be on (they are, unless a program has turned them off), or it waits
   for ever.
 - **Related:** KL TIME PLEASE, SCR WAIT FLYBACK.
 
 #### KL CYCLES (0x0804)
 Ask the clock cycles since reset.
-- **Exit:** r1 the timer block's cycle counter (32 bits, wrapping). **Only r1 and the flags change.**
+- **Exit:** r1 the timer block's cycle counter (32 bits, wrapping).
+- **Registers:** changes r1 and the flags; keeps the rest.
 - **Notes:** for timing short sections of code: cycles / KL CLOCK's kHz = milliseconds.
 - **Related:** KL CLOCK, KL TIME PLEASE.
 
 #### KL CLOCK (0x0805)
 Ask the system clock's frequency.
-- **Exit:** r1 the clock in kHz (81000 on the Tang Nano 20K build). Corrupt: r1-r7, flags.
+- **Exit:** r1 the clock in kHz (81000 on the Tang Nano 20K build).
+- **Registers:** changes r1 and the flags; keeps the rest.
 - **Related:** KL CYCLES.
 
 #### KL FLUSH CACHES (0x0806)
 Invalidate the caches.
 - **Entry:** r1 bits: 1 the instruction cache, 2 the data cache (3 both).
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** only the flags change; every register is kept.
 - **Notes:** needed after writing code that is then run (BASIC's `CALL` and `USR` do it). The data
   cache writes through, so flushing it only discards; it's for memory changed behind its back.
 
@@ -256,7 +262,8 @@ Redirect a call.
   program or by the ROM itself, goes there.
 - **Entry:** r1 the call's slot (for example 0x0820 for TXT OUTPUT), r2 the new routine's address.
 - **Exit:** C set and r1 the old routine's address, so the new one can pass calls on to it with
-  `ljsr` (or a tail `lmov pc`); not a slot: C clear, r1 0. Corrupt: r1-r7, flags.
+  `ljsr` (or a tail `lmov pc`); not a slot: C clear, r1 0.
+- **Registers:** changes r1, r3-r5 and the flags; keeps the rest.
 - **Notes:** the new routine must keep the call's conventions. The vectors are reset at the next
   `g` (and reset), and the CLI puts back its own when a program it ran ends, so a program never
   inherits another's redirection. The CPC's equivalent is
@@ -267,8 +274,7 @@ Give an interrupt source a handler.
 - **Action:** stores the handler for the source and enables the source; a handler of 0 removes
   it and masks the source off.
 - **Entry:** r1 the source, r2 the handler's address (0: none).
-- **Exit:** C set and r1 the old handler; a source that can't have one: C clear, r1 0. Corrupt:
-  r1-r7, flags.
+- **Exit:** C set and r1 the old handler; a source that can't have one: C clear, r1 0.
 - **The sources:** 0 the UART has received a byte (a level: until it is read); 1 timer 1, the
   tick (refused: the ROM's); 2 timer 2 (an event); 3 the UART has room to send (a level); 4 the
   PS/2 keyboard (refused: the ROM's); 5-7 none yet.
@@ -277,6 +283,7 @@ Give an interrupt source a handler.
   I/O 0x50; or for the UART's levels, read or fill the UART), may change r1-r4 and the flags
   only, and returns with `mov pc, r13`. Handlers are removed at the next `g`, and when a program the CLI ran ends (the CLI also stops
   timer 2).
+- **Registers:** changes r1-r3, r7 and the flags; keeps the rest.
 - **Related:** KL SET VECTOR.
 
 ### TXT: the text screen (pack 1, 0x0820)
@@ -294,11 +301,12 @@ Write a character, obeying control codes.
   10 new line (the start of the next, scrolling at the bottom); 12 clear the screen, cursor home;
   13 the start of the line. Other codes below 32 do nothing. 32-255 are drawn (the font has
   Latin-1, so 0xA3 is the pound sign).
-- **Exit:** **all registers kept** (r1 too); only the flags change (09/12/2026; it was r1-r7, so
-  callers pushed and popped around it, CON WRCH among them).
-- **Notes:** this is the screen alone; CON WRCH is the console (screen and/or UART). It saves the
+- **Registers:** only the flags change; every register is kept.
+- **Notes:** it keeps r1 too (09/12/2026; it used to change r1-r7, so callers pushed and popped
+  around it, CON WRCH among them). This is the screen alone; CON WRCH is the console (screen and/or UART). It saves the
   registers and calls TXT OUTPUT RAW through its slot, so redirecting TXT OUTPUT RAW (KL SET VECTOR)
-  redirects this, CON WRCH and BCPL's `SCREEN:` too, and its replacement may change r1-r7 as usual.
+  redirects this, CON WRCH and BCPL's `SCREEN:` too, and its replacement may change what TXT OUTPUT
+  RAW's entry gives.
   A routine replacing TXT OUTPUT itself must keep the registers: CON WRCH relies on it. Keeping them
   costs 27 cycles a character over TXT OUTPUT RAW (170 to 143) and made CON WRCH to the screen 10%
   faster, its own saving gone (`screenspeed` tests A, K and L, in simulation).
@@ -307,56 +315,59 @@ Write a character, obeying control codes.
 #### TXT CLEAR (0x0821)
 Clear the screen.
 - **Action:** clears the whole frame (text and graphics) and puts the cursor at the top left.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1, r3-r4 and the flags; keeps the rest.
 
 #### TXT DRAW CHAR (0x0822)
 Draw a character anywhere.
 - **Entry:** r1 the character (0-255; control codes are drawn as their glyphs), r2 the column
   (taken mod 64), r3 the row (mod 32).
-- **Exit:** the cursor is not moved. Corrupt: r1-r7, flags.
+- **Exit:** the cursor is not moved.
+- **Registers:** changes r1-r6 and the flags; keeps the rest.
 - **Related:** TXT OUTPUT.
 
 #### TXT SCROLL (0x0823)
 Scroll the screen up a line.
 - **Action:** moves the frame up 8 pixel rows and clears the bottom text line. The cursor stays.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1-r5 and the flags; keeps the rest.
 
 #### TXT SET CURSOR (0x0824)
 Move the cursor.
 - **Entry:** r1 the column (0-63), r2 the row (0-31); taken mod 64 and mod 32.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 - **Related:** TXT GET CURSOR.
 
 #### TXT GET CURSOR (0x0825)
 Ask where the cursor is.
-- **Exit:** r1 the column (64 if the line has just been filled), r2 the row. Corrupt: r1-r7, flags.
+- **Exit:** r1 the column (64 if the line has just been filled), r2 the row.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 
 #### TXT CUR ON (0x0826)
 Show the cursor (its cell inverted, blinking).
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1 and the flags; keeps the rest.
 - **Related:** TXT CUR OFF.
 
 #### TXT CUR OFF (0x0827)
 Hide the cursor.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### TXT SET COLOURS (0x0828)
 Set the display's colours.
 - **Entry:** r1 the foreground, r2 the background, r3 the border, each 0-7: 4 red + 2 green + 1
   blue (so 7 white, 0 black).
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1-r4 and the flags; keeps the rest.
 - **Notes:** the frame has one bit a pixel, so these colour the whole screen: set pixels in the
   foreground, clear ones in the background.
 - **Related:** TXT GET COLOURS.
 
 #### TXT GET COLOURS (0x0829)
-- **Exit:** r1 the foreground, r2 the background, r3 the border. Corrupt: r1-r7, flags.
+- **Exit:** r1 the foreground, r2 the background, r3 the border.
+- **Registers:** changes r1-r4 and the flags; keeps the rest.
 
 #### TXT OUTPUT RAW (0x082A)
 TXT OUTPUT's work without its saving of the registers (09/12/2026): for callers that keep nothing in
 r1-r7 across a call anyway, as compiled BCPL doesn't (BCPL's `SCREEN:` stream uses it).
 - **Entry:** r1 the character, as TXT OUTPUT.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1-r6 and the flags; keeps the rest.
 - **Related:** TXT OUTPUT.
 
 ### GRA: graphics (pack 2, 0x0840)
@@ -369,25 +380,26 @@ nothing, any other value set it (so BCPL's TRUE, -1, sets).
 #### GRA PLOT (0x0840)
 Plot a point.
 - **Entry:** r1 x, r2 y, r3 the mode.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1-r5 and the flags; keeps the rest.
 - **Related:** GRA TEST, GRA LINE.
 
 #### GRA TEST (0x0841)
 Read a pixel.
 - **Entry:** r1 x, r2 y.
-- **Exit:** r1 1 if the pixel is set, 0 if clear or off the frame. Corrupt: r1-r7, flags.
+- **Exit:** r1 1 if the pixel is set, 0 if clear or off the frame.
+- **Registers:** changes r1-r2, r4 and the flags; keeps the rest.
 - **Notes:** BASIC's `POINT`.
 
 #### GRA LINE (0x0842)
 Draw a line.
 - **Entry:** r1 x0, r2 y0, r3 x1, r4 y1, r5 the mode.
 - **Action:** every point from (x0, y0) to (x1, y1), both ends included (Bresenham's algorithm).
-- **Exit:** Corrupt: r1-r7, flags. (r8-r12 are used, on the stack.)
+- **Registers:** changes r1-r4, r6-r7 and the flags; keeps the rest.
 
 #### GRA FILL RECT (0x0843)
 Fill a rectangle.
 - **Entry:** r1 x, r2 y (the top left), r3 width, r4 height, r5 the mode.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r2-r4, r6-r7 and the flags; keeps the rest.
 - **Notes:** nothing if the width or height is less than 1.
 
 #### GRA FILL TRIANGLE (0x0844)
@@ -395,7 +407,7 @@ Fill a triangle.
 - **Entry:** r1 the address of six words: x0, y0, x1, y1, x2, y2; r2 the mode.
 - **Action:** the triangle's points, edges included (its edges walked as GRA LINE's, each row
   filled between them).
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1, r3-r7 and the flags; keeps the rest.
 - **Notes:** uses 512 words of stack below r14.
 
 #### GRA SET PEN (0x0845)
@@ -404,45 +416,50 @@ Set the pen used by mode 4.
   2 AND, 3 EOR, 4 invert, any other leave the pixel.
 - **Action:** with one bit a pixel, works out what mode 4 does: the colour's bit 0 is the pixel
   (as in the BBC Micro's two-colour modes), so the pen sets, clears, inverts or leaves a pixel.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1, r3 and the flags; keeps the rest.
 - **Notes:** the pen is colour 1, action 0 (it sets) at reset, at `g` and after SCR SET MODE.
 
 #### GRA GET PEN (0x0846)
-- **Exit:** r1 the colour, r2 the action. Corrupt: r1-r7, flags.
+- **Exit:** r1 the colour, r2 the action.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 
 ### SCR: the display (pack 3, 0x0860)
 
 #### SCR PRESENT (0x0860)
 Ask whether there is a display.
-- **Exit:** r1 1 and C set if there is one, else r1 0, C clear. Corrupt: r1-r7, flags.
+- **Exit:** r1 1 and C set if there is one, else r1 0, C clear.
+- **Registers:** changes r1 and the flags; keeps the rest.
 - **Notes:** found at reset and at each `g`.
 
 #### SCR ON (0x0861), SCR OFF (0x0862)
 Turn the picture on or off (the frame's contents are kept).
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### SCR WAIT FLYBACK (0x0863)
 Wait for the frame flyback.
 - **Action:** waits until the next vertical blanking starts (at once without a display), as the
   CPC's MC WAIT FLYBACK: for changing the screen without tearing.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### SCR SET MODE (0x0864)
 Set the screen mode.
 - **Entry:** r1 the mode.
 - **Exit:** C set, r1 1: the screen is cleared, the cursor home and the pen reset. A mode this
-  build doesn't have: C clear, r1 0, nothing done. Corrupt: r1-r7, flags.
+  build doesn't have: C clear, r1 0, nothing done.
+- **Registers:** changes r1, r3-r4 and the flags; keeps the rest.
 - **Notes:** the Tang Nano build has mode 0 only (512 x 256, one bit a pixel); a build with more
   frame memory will have more. Ask SCR MODE INFO rather than assume.
 
 #### SCR GET MODE (0x0865)
-- **Exit:** r1 the mode. Corrupt: r1-r7, flags.
+- **Exit:** r1 the mode.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### SCR MODE INFO (0x0866)
 Describe a mode.
 - **Entry:** r1 the mode.
 - **Exit:** C set, r1 the width, r2 the height (pixels), r3 the bits a pixel; a mode this build
-  doesn't have: C clear, r1-r3 0. Corrupt: r1-r7, flags.
+  doesn't have: C clear, r1-r3 0.
+- **Registers:** changes r1-r3 and the flags; keeps the rest.
 
 ### KM: the keyboard (pack 4, 0x0880)
 
@@ -454,73 +471,84 @@ buffer. Characters are ASCII (UK layout), with Shift and Caps Lock, and Ctrl mak
 
 #### KM READ CHAR (0x0880)
 Take a character if there is one.
-- **Exit:** C set and r1 the character; none waiting: C clear, r1 -1. **Only r1, r2 and the flags
-  change.**
+- **Exit:** C set and r1 the character; none waiting: C clear, r1 -1.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 - **Notes:** doesn't wait.
 - **Related:** KM WAIT CHAR, CON READ CHAR.
 
 #### KM WAIT CHAR (0x0881)
 Wait for a character.
-- **Exit:** r1 the character. **Only r1, r2 and the flags change.**
+- **Exit:** r1 the character.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 
 #### KM TEST ESCAPE (0x0882)
 Ask whether Esc has been pressed.
-- **Exit:** C set and r1 1 if Esc was pressed since the last call, else C clear, r1 0. Corrupt:
-  r1-r7, flags.
+- **Exit:** C set and r1 1 if Esc was pressed since the last call, else C clear, r1 0.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 - **Notes:** clears the flag. Esc also goes into the buffer as 27. BASIC polls this for Escape.
 
 #### KM GET SHIFT (0x0883)
 Ask which modifiers are held.
-- **Exit:** r1 bits: 1 Shift, 2 Ctrl, 4 Alt (either side), 8 Caps Lock (on). Corrupt: r1-r7, flags.
+- **Exit:** r1 bits: 1 Shift, 2 Ctrl, 4 Alt (either side), 8 Caps Lock (on).
+- **Registers:** changes r1-r3 and the flags; keeps the rest.
 
 #### KM FLUSH (0x0884)
 Empty the buffer.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 ### SIO: the UART (pack 5, 0x08A0)
 
-The serial port (115200 baud on the boards). **These calls change only r1, r2 and the flags.**
+The serial port (115200 baud on the boards).
 
 #### SIO READ CHAR (0x08A0)
 - **Exit:** C set and r1 the byte received; none: C clear, r1 -1. Doesn't wait.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### SIO WAIT CHAR (0x08A1)
 - **Exit:** r1 the next byte received, waiting for it.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### SIO WRITE CHAR (0x08A2)
 - **Entry:** r1 the byte. Waits for room in the transmitter's FIFO.
+- **Registers:** changes r2 and the flags; keeps the rest.
 
 #### SIO TEST (0x08A3)
 - **Exit:** r1 the status: bit 0 room to send, bit 1 a byte has come.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### SIO FLUSH (0x08A4)
 Empty both FIFOs (bytes not yet sent are lost).
+- **Registers:** only the flags change; every register is kept.
 
 ### CON: the console (pack 6, 0x08C0)
 
 The console joins the screen, the keyboard and the UART. BCPL's `wrch` and `rdch` are these
-calls, so do BASIC's `PRINT` and `INPUT`. **These calls change only r1, r2 and the flags.**
+calls, so do BASIC's `PRINT` and `INPUT`.
 
 #### CON WRCH (0x08C0)
 Write a character to the console.
 - **Entry:** r1 the character.
 - **Action:** to the outputs set by CON SET OUTPUT: SIO WRITE CHAR and/or TXT OUTPUT, through
   their slots (so redirecting either redirects the console).
-- **Exit:** r1 kept; only r2 and the flags change.
+- **Exit:** r1 kept.
+- **Registers:** changes r2 and the flags; keeps the rest.
 
 #### CON RDCH (0x08C1)
 Wait for a character from the console.
 - **Exit:** r1 the character (CON READ CHAR's, waiting for one).
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 
 #### CON READ CHAR (0x08C2)
 Take a character from the console if there is one.
 - **Exit:** C set and r1 the character: the keyboard's (KM READ CHAR) first, else the UART's
   (SIO READ CHAR); none: C clear, r1 -1.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 
 #### CON SET OUTPUT (0x08C3)
 Choose the console's outputs.
 - **Entry:** r1 bits: 1 the UART, 2 the screen (3 both).
 - **Exit:** r1 the old bits.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
 - **Notes:** the UART alone at reset and at each `g`; booted from the card (the CLI), the screen
   and the UART both. The CLI restores them after each program it runs.
 
@@ -530,25 +558,27 @@ For languages without `in` and `out` (BCPL). Port numbers are in [jumpblock.md](
 `system/firmware/opc7sys_defs.s`.
 
 #### IO IN (0x08E0)
-- **Entry:** r1 the port. **Exit:** r1 its value. Corrupt: r1-r7, flags.
+- **Entry:** r1 the port. **Exit:** r1 its value.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### IO OUT (0x08E1)
-- **Entry:** r1 the port, r2 the value. **Exit:** Corrupt: r1-r7, flags.
+- **Entry:** r1 the port, r2 the value.
+- **Registers:** only the flags change; every register is kept.
 
 #### IO IN BLOCK (0x08E2)
 - **Entry:** r1 the first port, r2 an address, r3 n.
 - **Action:** reads n consecutive ports, from r1 on, into n words from r2.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1-r3, r5 and the flags; keeps the rest.
 
 #### IO OUT BLOCK (0x08E3)
 - **Entry:** r1 the first port, r2 an address, r3 n.
 - **Action:** writes n words from r2 to n consecutive ports, from r1 on.
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1-r3, r5 and the flags; keeps the rest.
 
 #### IO FILL (0x08E4)
 - **Entry:** r1 the first port, r2 the value, r3 n.
 - **Action:** writes the value to n consecutive ports (the frame memory's words, for instance).
-- **Exit:** Corrupt: r1-r7, flags.
+- **Registers:** changes r1, r3-r4 and the flags; keeps the rest.
 
 ### SD: the SD card (pack 8, 0x0900)
 
@@ -560,7 +590,8 @@ starting once after reset.
 Start the card.
 - **Exit:** C set and r1 the state (as SD STATUS); no card, or it failed: C clear, r1 0, r2 where
   it failed: step * 256 + the byte that was wrong (steps 1 CMD0, 2 CMD8, 3 ACMD41, 4 CMD58, 5
-  CMD16). Corrupt: r1-r7, flags.
+  CMD16).
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 - **Notes:** can take up to about 2 seconds.
 
 #### SD READ BLOCK (0x0901)
@@ -568,20 +599,23 @@ Read a block.
 - **Entry:** r1 the block number, r2 the address of 128 words.
 - **Exit:** C set, r1 1: the block's 512 bytes are there, four to a word with byte 0 in bits 7-0
   (BCPL's `buf%i` is byte i). Failed: C clear, r1 0, r2 the error: 0 the card not started,
-  0x1nn the command's response, 0x2nn an error token, 0x300 no data in time. Corrupt: r1-r7, flags.
+  0x1nn the command's response, 0x2nn an error token, 0x300 no data in time.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 - **Notes:** takes a block number for every kind of card (SDSC cards' byte addresses are made
   from it).
 
 #### SD STATUS (0x0902)
 - **Exit:** r1 the state: 0 not started, else bit 0 ready, bit 1 SDHC/SDXC, bit 2 a version 2
-  card. Corrupt: r1-r7, flags.
+  card.
+- **Registers:** changes r1 and the flags; keeps the rest.
 
 #### SD WRITE BLOCK (0x0903)
 Write a block.
 - **Entry:** r1 the block number, r2 the address of 128 words (in SD READ BLOCK's order).
 - **Exit:** C set, r1 1 once the card has finished writing; failed: C clear, r1 0, r2 the error:
   0 the card not started, 0x1nn the command's response, 0x2nn the data response, 0x300 still
-  busy after about half a second. Corrupt: r1-r7, flags.
+  busy after about half a second.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 - **Notes:** this writes the card directly: writing a block a filesystem uses corrupts it.
 
 ## 5. The slots at a glance
