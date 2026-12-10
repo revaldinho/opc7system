@@ -31,7 +31,7 @@ submodule).
 | `system/` | the FPGA system (`hardware/`: the Verilog; `firmware/`: the boot ROM's assembler; the scripts at the top): CPU, boot ROM with the UART boot loader, instruction and data caches (`opc7_cache.v`, with the write buffer and arbiter in `opc7_memsys.v`; random test `cache_tb.v`) in front of the SDRAM (`sdram_ctrl.v`, simulated with `sdram_model.v`), or block RAM, UART, GPIO, and a 512 x 256 monochrome VGA display (`opc7_video.v`, test `video_tb.v`) (`opc7hsys.v`); `sysrun.sh` builds a BCPL program for it and runs it in simulation; `sysload.py` sends one to the board and `sysboard.sh` runs a set there |
 | `software/` | BCPL and assembler software for the system |
 | `synthesis/` | resource and Fmax figures for each board (`tangnano20k/`, `ulx3s/`) and the system bitstream build |
-| `doc/` | the system summary page; `firmware.md`, the firmware guide (every jump block call, CPC style, with BASIC assembler examples); `jumpblock.md`, its design; `basic.md`, OPC7 BASIC; `storage.md`, the SD card and FAT filesystem; `wiring.md`, wiring the VGA and PS/2 keyboard to the Tang Nano 20K; `benchmarks.md` |
+| `doc/` | [the system summary](doc/README.md) (its `README.md`: block diagram, I/O registers, phases, status); [`manual.md`](doc/manual.md), the OPC7HP manual, a page for each instruction (made by `gen_manual.py`); `firmware.md`, the firmware guide (every jump block call, CPC style, with BASIC assembler examples); `jumpblock.md`, its design; `basic.md`, OPC7 BASIC; `storage.md`, the SD card and FAT filesystem; `wiring.md`, wiring the VGA and PS/2 keyboard to the Tang Nano 20K; `benchmarks.md` |
 
 ## How it grew
 

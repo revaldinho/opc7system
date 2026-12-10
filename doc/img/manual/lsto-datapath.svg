@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 286 110" width="286" height="110">
+<rect width="100%" height="100%" rx="6" fill="#fbfcfd"/>
+<rect x="10" y="8" width="116" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="68" y="30" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="12" fill="#16202b" text-anchor="middle">imm20</text>
+<path d="M126 25 H151" stroke="#16202b" stroke-width="1.5" fill="none"/><polygon points="150,20 160,25 150,30" fill="#16202b"/>
+<rect x="160" y="8" width="116" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="218" y="30" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="12" fill="#16202b" text-anchor="middle">address</text>
+<rect x="10" y="62" width="116" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="68" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="12" fill="#16202b" text-anchor="middle">dst</text>
+<path d="M126 79 H151" stroke="#16202b" stroke-width="1.5" fill="none"/><polygon points="150,74 160,79 150,84" fill="#16202b"/>
+<rect x="160" y="62" width="116" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="218" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="12" fill="#16202b" text-anchor="middle">memory</text>
+</svg>

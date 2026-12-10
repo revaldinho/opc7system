@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 92" width="696" height="92">
+<rect width="100%" height="100%" rx="6" fill="#fbfcfd"/>
+<rect x="12" y="12" width="84" height="34" fill="#e3ebf6" stroke="#16202b" stroke-width="1.5"/>
+<text x="54" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r0 = 0</text>
+<rect x="96" y="12" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="138" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r1</text>
+<rect x="180" y="12" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="222" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r2</text>
+<rect x="264" y="12" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="306" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r3</text>
+<rect x="348" y="12" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="390" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r4</text>
+<rect x="432" y="12" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="474" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r5</text>
+<rect x="516" y="12" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="558" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r6</text>
+<rect x="600" y="12" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="642" y="34" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r7</text>
+<rect x="12" y="46" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="54" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r8</text>
+<rect x="96" y="46" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="138" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r9</text>
+<rect x="180" y="46" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="222" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r10</text>
+<rect x="264" y="46" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="306" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r11</text>
+<rect x="348" y="46" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="390" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r12</text>
+<rect x="432" y="46" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="474" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r13</text>
+<rect x="516" y="46" width="84" height="34" fill="#fbfcfd" stroke="#16202b" stroke-width="1.5"/>
+<text x="558" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r14</text>
+<rect x="600" y="46" width="84" height="34" fill="#e3ebf6" stroke="#16202b" stroke-width="1.5"/>
+<text x="642" y="68" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" fill="#16202b" text-anchor="middle">r15 = pc</text>
+</svg>

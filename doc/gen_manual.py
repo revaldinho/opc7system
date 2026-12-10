@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 '''
-gen_manual.py - build the OPC7HP manual, opc7hp_manual.html
+gen_manual.py - build the OPC7HP manual, manual.md, and its drawings in img/manual/
 
-  gen_manual.py [out.html]
+  gen_manual.py
 
-Chapter 1 (the programmer's summary) comes from manual_ch1.html; chapter 2, one page per instruction
-in alphabetical order, in the style of Rodnay Zaks's Programming the Z80, comes from the INSTR table below. Every example is
-assembled with ../opc/opc7/opc7asm.py and its encoded word is put on the page, so the encodings can't
-drift from the assembler: the build stops if an example doesn't assemble.
+Chapter 1 (the programmer's summary) comes from manual_ch1.md; chapter 2, one page per instruction in
+alphabetical order, in the style of Rodnay Zaks's Programming the Z80, comes from the INSTR table below.
+Every example is assembled with ../opc/opc7/opc7asm.py and its encoded word is put on the page, so the
+encodings can't drift from the assembler: the build stops if an example doesn't assemble.
+
+Markdown, for GitHub (10/12/2026; HTML before): GitHub drops style sheets and inline SVG from Markdown,
+so each drawing (an instruction's format and data paths, chapter 1's registers, PSR and formats) is an
+SVG file of its own, carrying its own light paper so that it reads on GitHub's dark theme too.
 '''
 import os, sys, re, subprocess, tempfile, html
 
@@ -219,106 +223,158 @@ def assemble(lines):
         words = [w for w in open(h).read().split() if not w.startswith('@')]
     return ['%08X' % int(w, 16) for w in words[:len(lines)]]
 
-def word_html(op, fmt):
-    bits = format(op, '05b')
-    cells = [('31', '29', 'p p p', 'pred', ''), ('28', '24', ' '.join(bits), 'opcode', ' op'), ('23', '20', 'd d d d', 'dst', '')]
-    if fmt == 'std':
-        cells += [('19', '16', 's s s s', 'src', ''), ('15', '0', 'i ' * 15 + 'i', 'imm16, sign extended', '')]
-    else:
-        cells += [('19', '0', 'i ' * 19 + 'i', 'imm20, sign extended', '')]
-    cols = '3fr 5fr 4fr 4fr 16fr' if fmt == 'std' else '3fr 5fr 4fr 20fr'
-    inner = ''.join('<div class="%s"><span class="bits"><span>%s</span><span>%s</span></span><span class="val">%s</span><span class="f">%s</span></div>'
-                    % (c[4].strip(), c[0], c[1], c[2], c[3]) for c in cells)
-    return '<div class="wordbox"><div class="word" style="grid-template-columns:%s">%s</div></div>' % (cols, inner)
+def md(s):
+    '''the table's HTML fragments as Markdown: <code> to backticks, entities to characters'''
+    s = re.sub(r'<code>(.*?)</code>', lambda m: '`' + html.unescape(m.group(1)) + '`', s)
+    return html.unescape(s)
 
-def datapath(rows, flags):
-    '''a box-and-arrow chain per row; the flags set, if any, beside the first row'''
+def slug(heading):
+    '''GitHub's anchor for a heading'''
+    return re.sub(r'[^\w\- ]', '', heading.lower()).replace(' ', '-')
+
+# ---------------------------------------------------------------- drawings
+# the old HTML manual's light palette (manual.css), fixed: GitHub shows an SVG as an image on its own background
+PAPER, INK, MUTED, SOFT, MARK = '#fbfcfd', '#16202b', '#5a6876', '#e3ebf6', '#b4471a'
+MONO = "'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace"
+SANS = "'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"
+IMG = os.path.join(HERE, 'img', 'manual')
+
+def svg(w, h, body):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">\n'
+            '<rect width="100%%" height="100%%" rx="6" fill="%s"/>\n%s\n</svg>\n' % (w, h, w, h, PAPER, '\n'.join(body)))
+
+def fields_svg(cells, unit=21):
+    '''a word's fields, left to right: (high bit, low bit or None, value, name, units wide, shaded)'''
+    x0, y0, h = 12, 12, 66
+    w = sum(c[4] for c in cells) * unit
+    out, x = [], x0
+    for hi, lo, val, name, units, shade in cells:
+        cw = units * unit
+        if shade:
+            out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % (x, y0, cw, h, SOFT))
+        if lo is None:
+            out.append('<text x="%g" y="%d" font-family="%s" font-size="11" fill="%s" text-anchor="middle">%d</text>' % (x + cw / 2, y0 + 15, MONO, MUTED, hi))
+        else:
+            out.append('<text x="%d" y="%d" font-family="%s" font-size="11" fill="%s">%d</text>' % (x + 4, y0 + 15, MONO, MUTED, hi))
+            out.append('<text x="%d" y="%d" font-family="%s" font-size="11" fill="%s" text-anchor="end">%d</text>' % (x + cw - 4, y0 + 15, MONO, MUTED, lo))
+        out.append('<text x="%g" y="%d" font-family="%s" font-size="15" font-weight="500" fill="%s" text-anchor="middle">%s</text>' % (x + cw / 2, y0 + 37, MONO, INK, val))
+        out.append('<text x="%g" y="%d" font-family="%s" font-size="12" font-weight="600" letter-spacing="1" fill="%s" text-anchor="middle">%s</text>' % (x + cw / 2, y0 + 57, SANS, MUTED, name.upper()))
+        if x > x0:
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="1.5"/>' % (x, y0, x, y0 + h, INK))
+        x += cw
+    out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="none" stroke="%s" stroke-width="1.5"/>' % (x0, y0, w, h, INK))
+    return svg(w + 24, h + 24, out)
+
+def format_svg(op, fmt):
+    '''an instruction's word: its opcode's bits shaded'''
+    bits = ' '.join(format(op, '05b'))
+    cells = [(31, 29, 'p p p', 'pred', 3, False), (28, 24, bits, 'opcode', 5, True), (23, 20, 'd d d d', 'dst', 4, False)]
+    cells += [(19, 16, 's s s s', 'src', 4, False), (15, 0, 'i ' * 15 + 'i', 'imm16, sign extended', 16, False)] if fmt == 'std' else \
+             [(19, 0, 'i ' * 19 + 'i', 'imm20, sign extended', 20, False)]
+    return fields_svg(cells)
+
+def datapath_svg(rows, flags):
+    '''a box-and-arrow chain per row, the inner boxes shaded; the flags set, if any, beside the first row'''
     bw, gap, bh, rh = 116, 34, 34, 54
-    width = max(len(r) for r in rows) * (bw + gap) - gap + 20
     fl = ' '.join(f for f in ALL if f in flags[0])
-    if fl: width += 120
-    height = len(rows) * rh + 6
-    out = ['<svg class="dp" viewBox="0 0 %d %d" role="img" aria-label="%s">' % (width, height, html.escape('; '.join(' to '.join(re.sub('&[a-z]+;', ' ', b) for b in r) for r in rows)))]
+    width = max(len(r) for r in rows) * (bw + gap) - gap + 20 + (52 + 8 * len(fl) if fl else 0)
+    out = []
     for ri, row in enumerate(rows):
-        y = 6 + ri * rh
+        y = 8 + ri * rh
         for bi, b in enumerate(row):
             x = 10 + bi * (bw + gap)
-            last = bi == len(row) - 1
-            out.append('<rect class="%s" x="%d" y="%d" width="%d" height="%d"/>' % ('boxa' if 0 < bi < len(row) - 1 else 'box', x, y, bw, bh))
-            out.append('<text x="%d" y="%d" text-anchor="middle">%s</text>' % (x + bw // 2, y + 22, b))
-            if not last:
-                out.append('<path class="w" d="M%d %d H%d"/><polygon class="ah" points="%d,%d %d,%d %d,%d"/>'
-                           % (x + bw, y + bh // 2, x + bw + gap - 9, x + bw + gap - 10, y + bh // 2 - 5, x + bw + gap, y + bh // 2, x + bw + gap - 10, y + bh // 2 + 5))
+            out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="1.5"/>'
+                       % (x, y, bw, bh, SOFT if 0 < bi < len(row) - 1 else PAPER, INK))
+            out.append('<text x="%d" y="%d" font-family="%s" font-size="12" fill="%s" text-anchor="middle">%s</text>' % (x + bw // 2, y + 22, MONO, INK, html.escape(html.unescape(b))))
+            if bi < len(row) - 1:
+                ym = y + bh // 2
+                out.append('<path d="M%d %d H%d" stroke="%s" stroke-width="1.5" fill="none"/><polygon points="%d,%d %d,%d %d,%d" fill="%s"/>'
+                           % (x + bw, ym, x + bw + gap - 9, INK, x + bw + gap - 10, ym - 5, x + bw + gap, ym, x + bw + gap - 10, ym + 5, INK))
         if ri == 0 and fl:
-            x = 10 + len(row) * (bw + gap) - gap
-            out.append('<path class="wf" d="M%d %d H%d"/><polygon class="ahf" points="%d,%d %d,%d %d,%d"/><text class="f" x="%d" y="%d">%s</text>'
-                       % (x, y + bh // 2, x + 26, x + 26, y + bh // 2 - 5, x + 36, y + bh // 2, x + 26, y + bh // 2 + 5, x + 42, y + bh // 2 + 4, fl))
-    out.append('</svg>')
-    return ''.join(out)
+            x, ym = 10 + len(row) * (bw + gap) - gap, y + bh // 2
+            out.append('<path d="M%d %d H%d" stroke="%s" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/><polygon points="%d,%d %d,%d %d,%d" fill="%s"/>'
+                       % (x, ym, x + 26, MARK, x + 26, ym - 5, x + 36, ym, x + 26, ym + 5, MARK))
+            out.append('<text x="%d" y="%d" font-family="%s" font-size="12" fill="%s">%s</text>' % (x + 42, ym + 4, MONO, MARK, fl))
+    return svg(width, len(rows) * rh + 2, out)
 
-def flags_html(flags):
-    st, note = flags
-    cells = ''.join('<div><span class="n">%s</span><span class="s%s">%s</span></div>' % (f, ' set' if f in st else '', '&bull;' if f in st else '&ndash;') for f in ALL)
-    return '<div class="flags">%s</div><p class="key">%s</p>' % (cells, ('&bull; set; &ndash; unchanged. ' if st else '') + (note[0].upper() + note[1:] + '.' if note else ''))
+def registers_svg():
+    '''r0 to r15 in two rows, r0 and r15 shaded'''
+    bw, bh, out = 84, 34, []
+    for k in range(16):
+        x, y = 12 + (k % 8) * bw, 12 + (k // 8) * bh
+        label = {0: 'r0 = 0', 15: 'r15 = pc'}.get(k, 'r%d' % k)
+        out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="1.5"/>' % (x, y, bw, bh, SOFT if k in (0, 15) else PAPER, INK))
+        out.append('<text x="%d" y="%d" font-family="%s" font-size="13" fill="%s" text-anchor="middle">%s</text>' % (x + bw // 2, y + 22, MONO, INK, label))
+    return svg(8 * bw + 24, 2 * bh + 24, out)
 
+def chapter1_svgs():
+    open(os.path.join(IMG, 'registers.svg'), 'w').write(registers_svg())
+    open(os.path.join(IMG, 'psr.svg'), 'w').write(fields_svg(
+        [(31, None, 'V', 'overflow', 4, True), (30, 8, '0', 'unused', 7, False), (7, 4, 'SWI', 'soft int', 4, False),
+         (3, None, 'EI', 'int en', 3, False), (2, None, 'S', 'sign', 3, True), (1, None, 'C', 'carry', 3, True), (0, None, 'Z', 'zero', 3, True)], unit=24))
+    open(os.path.join(IMG, 'format-std.svg'), 'w').write(fields_svg(
+        [(31, 29, 'ppp', 'pred', 3, False), (28, 24, 'ooooo', 'opcode', 5, True), (23, 20, 'dddd', 'dst', 4, False),
+         (19, 16, 'ssss', 'src', 4, False), (15, 0, 'imm16', 'operand, sign extended', 16, False)]))
+    open(os.path.join(IMG, 'format-long.svg'), 'w').write(fields_svg(
+        [(31, 29, 'ppp', 'pred', 3, False), (28, 24, '111oo', 'opcode', 5, True), (23, 20, 'dddd', 'dst', 4, False),
+         (19, 0, 'imm20', 'operand, sign extended', 20, False)]))
+
+# ---------------------------------------------------------------- pages
 def page(i, words):
-    pid = i['mn'].lower()
-    fmt_note = ('<p class="alt">Assembler: <code>[pred.]%s dst, src[, imm]</code>; the immediate defaults to 0. One word.</p>' % i['mn'].lower()
-                if i['fmt'] == 'std' else '<p class="alt">Assembler: <code>[pred.]%s dst, imm20</code>. Long format: no source field. One word.</p>' % i['mn'].lower())
+    mn = i['mn'].lower()
+    open(os.path.join(IMG, mn + '-format.svg'), 'w').write(format_svg(i['op'], i['fmt']))
+    open(os.path.join(IMG, mn + '-datapath.svg'), 'w').write(datapath_svg(i['dp'], i['flags']))
+    asm = ('`[pred.]%s dst, src[, imm]`: the immediate defaults to 0. One word.' % mn if i['fmt'] == 'std'
+           else '`[pred.]%s dst, imm20`. Long format: no source field. One word.' % mn)
     if i['mn'] in ('RTI', 'HALT', 'PUTPSR', 'GETPSR'):
-        fmt_note = '<p class="alt">Assembler: <code>%s</code>. One word.</p>' % {'RTI': 'rti pc, pc', 'HALT': 'halt r0, r0, number', 'PUTPSR': '[pred.]putpsr psr, src[, imm]', 'GETPSR': '[pred.]getpsr dst, psr'}[i['mn']]
+        asm = '`%s`. One word.' % {'RTI': 'rti pc, pc', 'HALT': 'halt r0, r0, number', 'PUTPSR': '[pred.]putpsr psr, src[, imm]', 'GETPSR': '[pred.]getpsr dst, psr'}[i['mn']]
     cpu, hp = T[i['t']]
     if i.get('tnote'): cpu, hp = 'n/a', i['tnote']
-    exrows = ''.join('<tr><td class="mono">%s</td><td class="mono">%s</td><td>%s</td></tr>' % (html.escape(a), w, e) for (a, e), w in zip(i['ex'], words))
-    return '''<article class="page" id="%s">
-  <div class="head"><div class="mn">%s</div><div class="name">%s<b>opcode 0x%02X</b></div></div>
-  <div class="row"><div class="lab">Function</div><div class="fn">%s</div></div>
-  <div class="row"><div class="lab">Format</div><div>%s%s</div></div>
-  <div class="row"><div class="lab">Description</div><div>%s</div></div>
-  <div class="row"><div class="lab">Data paths</div><div>%s</div></div>
-  <div class="row"><div class="lab">Flags</div><div>%s</div></div>
-  <div class="row"><div class="lab">Timing</div><div class="tscroll"><table><thead><tr><th>Processor</th><th>Clock cycles</th></tr></thead><tbody>
-    <tr><td>opc7cpu</td><td>%s</td></tr><tr><td>opc7hpcpu</td><td>%s</td></tr></tbody></table></div></div>
-  <div class="row"><div class="lab">Examples</div><div class="tscroll"><table><thead><tr><th>Instruction</th><th>Word</th><th>Effect</th></tr></thead><tbody>%s</tbody></table></div></div>
-</article>''' % (pid, i['mn'], i['name'], i['op'], i['fn'], word_html(i['op'], i['fmt']), fmt_note,
-                 ''.join('<p>%s</p>' % d for d in i['desc']), datapath(i['dp'], i['flags']), flags_html(i['flags']), cpu, hp, exrows)
-
-CSS = open(os.path.join(HERE, 'manual.css')).read()
+    st, note = i['flags']
+    aria = '; '.join(' to '.join(html.unescape(b) for b in r) for r in i['dp'])
+    L = ['## %s' % i['mn'], '', '*%s · opcode 0x%02X*' % (i['name'], i['op']), '',
+         '| | |', '|---|---|', '| **Function** | `%s` |' % html.unescape(i['fn']).replace('|', '\\|'), '| **Assembler** | %s |' % asm, '',
+         '#### Format', '', '![%s: pred, opcode %s, dst, %s](img/manual/%s-format.svg)' % (i['mn'], format(i['op'], '05b'), 'src, imm16' if i['fmt'] == 'std' else 'imm20', mn), '',
+         '#### Description', '']
+    for d in i['desc']:
+        L += [md(d), '']
+    L += ['#### Data paths', '', '![%s](img/manual/%s-datapath.svg)' % (aria, mn), '',
+          '#### Flags', '', '| ' + ' | '.join(ALL) + ' |', '|' + ':---:|' * len(ALL),
+          '| ' + ' | '.join('•' if f in st else '–' for f in ALL) + ' |', '',
+          ('• set; – unchanged. ' if st else '') + (md(note[0].upper() + note[1:]) + '.' if note else ''), '',
+          '#### Timing', '', '| Processor | Clock cycles |', '|---|---|', '| opc7cpu | %s |' % md(cpu), '| opc7hpcpu | %s |' % md(hp), '',
+          '#### Examples', '', '| Instruction | Word | Effect |', '|---|---|---|']
+    L += ['| `%s` | `%s` | %s |' % (a, w, md(e).replace('|', '\\|')) for (a, e), w in zip(i['ex'], words)]
+    L += ['', '[↑ Instructions](#2-instruction-reference) · [↑ Contents](#contents)', '', '---', '']
+    return '\n'.join(L)
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'opc7hp_manual.html')
+    os.makedirs(IMG, exist_ok=True)
     order = sorted(INSTR, key=lambda i: i['mn'])     # alphabetical, as in the Zaks books
     allex = [a for i in order for a, e in i['ex']]
     words = assemble(allex)
     pages, k = [], 0
     for i in order:
         n = len(i['ex']); pages.append(page(i, words[k:k + n])); k += n
-    ch1 = open(os.path.join(HERE, 'manual_ch1.html')).read()
-    toc = ''.join('<a href="#%s"><b>%s</b><span>%s</span></a>' % (i['mn'].lower(), i['mn'], i['name']) for i in order)
-    doc = '''<title>OPC7HP Manual</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
-<style>%s</style>
-<!-- generated by gen_manual.py from manual_ch1.html and its instruction table: edit those, not this file -->
-<div class="wrap">
-<div class="page">
-  <div class="cover">
-    <div class="k">OPC7HP manual &middot; draft</div>
-    <h1>OPC7HP: the Harvard, pipelined OPC7</h1>
-    <p>Chapter 1 summarises the machine for programmers. Chapter 2 gives each instruction its own page, after the instruction reference in Rodnay Zaks's <i>Programming the Z80</i>.</p>
-  </div>
-  <section><h2><span class="n">1</span>Programmer's summary</h2></section>
-  %s
-</div>
-<div class="page">
-  <section><h2><span class="n">2</span>Instruction reference</h2>
-  <nav class="toc" aria-label="Instructions">%s</nav></section>
-</div>
-%s
-</div>
-''' % (CSS, ch1, toc, '\n'.join(pages))
-    open(out, 'w').write(doc)
-    print('gen_manual.py: %s, %d instruction pages, %d examples assembled' % (out, len(INSTR), len(allex)))
+    chapter1_svgs()
+    ch1 = open(os.path.join(HERE, 'manual_ch1.md')).read()
+    ch1 = re.sub(r'^<!--.*?-->\n+', '', ch1, flags=re.S)
+    secs = re.findall(r'^## (.*)$', ch1, re.M)
+    contents = ['- [1 Programmer\'s summary](#1-programmers-summary)'] + ['  - [%s](#%s)' % (s, slug(s)) for s in secs] + \
+               ['- [2 Instruction reference](#2-instruction-reference)']
+    cols = 4
+    rows = [order[r::(len(order) + cols - 1) // cols] for r in range((len(order) + cols - 1) // cols)]
+    per = (len(order) + cols - 1) // cols
+    grid = [[order[c * per + r] if c * per + r < len(order) else None for c in range(cols)] for r in range(per)]
+    toc = ['| ' + ' | '.join([' '] * cols) + ' |', '|' + '---|' * cols] + \
+          ['| ' + ' | '.join('[**%s**](#%s) %s' % (i['mn'], i['mn'].lower(), i['name']) if i else ' ' for i in row) + ' |' for row in grid]
+    doc = ['<!-- generated by gen_manual.py from manual_ch1.md and its instruction table: edit those, not this file -->', '',
+           '# OPC7HP: the Harvard, pipelined OPC7', '',
+           '*OPC7HP manual · draft.* Chapter 1 summarises the machine for programmers. Chapter 2 gives each instruction its own page, '
+           'after the instruction reference in Rodnay Zaks\'s *Programming the Z80*.', '',
+           '## Contents', ''] + contents + ['', '# 1 Programmer\'s summary', '', ch1.rstrip(), '', '# 2 Instruction reference', ''] + toc + ['', '---', ''] + pages
+    open(os.path.join(HERE, 'manual.md'), 'w').write('\n'.join(doc).rstrip() + '\n')
+    print('gen_manual.py: manual.md, %d instruction pages, %d examples assembled, %d drawings in img/manual/'
+          % (len(INSTR), len(allex), len(os.listdir(IMG))))
 
 main()

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 970 732" width="970" height="732">
+<rect width="100%" height="100%" rx="8" fill="#eef2ef"/>
+<text x="20" y="22" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#14231e">OPC7 FPGA system (opc7hsys)</text>
+<path d="M210 95 H278" stroke="#14231e" stroke-width="2" fill="none"/>
+<text x="218" y="91" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#a04e17">vda</text>
+<path d="M278 95 V424" stroke="#14231e" stroke-width="2" fill="none"/>
+<path d="M278 130 H284" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="284,126 290,130 284,134" fill="#14231e"/>
+<path d="M278 281 H284" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="284,277 290,281 284,285" fill="#14231e"/>
+<path d="M278 424 H284" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="284,420 290,424 284,428" fill="#14231e"/>
+<path d="M210 119 H236 V513 H638" stroke="#14231e" stroke-width="2" fill="none"/>
+<text x="214" y="133" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#a04e17">vio</text>
+<path d="M638 92 V669" stroke="#14231e" stroke-width="2" fill="none"/>
+<path d="M638 92 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,88 650,92 644,96" fill="#14231e"/>
+<path d="M638 168 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,164 650,168 644,172" fill="#14231e"/>
+<path d="M638 229 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,225 650,229 644,233" fill="#14231e"/>
+<path d="M638 298 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,294 650,298 644,302" fill="#14231e"/>
+<path d="M638 381 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,377 650,381 644,385" fill="#14231e"/>
+<path d="M638 480 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,476 650,480 644,484" fill="#14231e"/>
+<path d="M638 578 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,574 650,578 644,582" fill="#14231e"/>
+<path d="M638 669 H644" stroke="#14231e" stroke-width="2" fill="none"/><polygon points="644,665 650,669 644,673" fill="#14231e"/>
+<text x="20" y="40" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" letter-spacing="1" fill="#a04e17">PROCESSOR</text>
+<rect x="20" y="52" width="190" height="111" fill="#f8faf8" stroke="#c9d5cf"/>
+<rect x="20" y="52" width="190" height="3" fill="#0f6b5c"/>
+<text x="30" y="72" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">opc7hpcpu</text>
+<text x="30" y="90" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">4-stage pipeline. Separate</text>
+<text x="30" y="105" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">instruction and data</text>
+<text x="30" y="120" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">ports, each with its own</text>
+<text x="30" y="135" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">wait input. A halt stops</text>
+<text x="30" y="150" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">it until reset.</text>
+<text x="290" y="40" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" letter-spacing="1" fill="#a04e17">MEMORY (VDA)</text>
+<rect x="290" y="52" width="300" height="156" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="300" y="72" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">Boot ROM 0x00000-0x01FFF</text>
+<text x="300" y="90" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">8K words, behind the caches: lines below</text>
+<text x="300" y="105" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">0x2000 are filled from it (without caches,</text>
+<text x="300" y="120" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">two read ports). Holds the loader, the boot</text>
+<text x="300" y="135" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">from the card, and the firmware behind the</text>
+<text x="300" y="150" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">jump block (slots from 0x0800): kernel and</text>
+<text x="300" y="165" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">tick, text, graphics, screen, keyboard,</text>
+<text x="300" y="180" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">UART, console, I/O and SD card, with the</text>
+<text x="300" y="195" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">font and key tables.</text>
+<rect x="290" y="218" width="300" height="126" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="300" y="238" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">I-cache, D-cache</text>
+<text x="300" y="256" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">4K words each, 8-word lines filled by an</text>
+<text x="300" y="271" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">SDRAM burst; one-cycle hits. The instruction</text>
+<text x="300" y="286" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">cache is 2-way set associative, the data</text>
+<text x="300" y="301" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">cache direct mapped. The data cache is</text>
+<text x="300" y="316" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">write-through, with a 4-word write buffer</text>
+<text x="300" y="331" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">that is emptied before any fill.</text>
+<rect x="290" y="354" width="300" height="141" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="300" y="374" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">RAM 0x02000-0xFFFFF</text>
+<text x="300" y="392" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">The in-package SDRAM (64 Mbit, 32 bits</text>
+<text x="300" y="407" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">wide), at half the CPU&#x27;s clock on a clock</text>
+<text x="300" y="422" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">enable (one clock domain). Open-page: each</text>
+<text x="300" y="437" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">bank keeps a row open. Programs start at</text>
+<text x="300" y="452" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">0x2000. The system&#x27;s variables and the jump</text>
+<text x="300" y="467" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">block&#x27;s vectors are at 0xFFF00 upwards. Or</text>
+<text x="300" y="482" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">16K words of block RAM (BRAM=1).</text>
+<text x="650" y="40" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" letter-spacing="1" fill="#a04e17">I/O (VIO)</text>
+<rect x="650" y="52" width="300" height="81" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="660" y="72" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">UART 0x00-0x01</text>
+<text x="660" y="90" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">RX and TX, no handshaking. A break on RX (20</text>
+<text x="660" y="105" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">bit times low) resets the system into the</text>
+<text x="660" y="120" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">loader.</text>
+<rect x="650" y="143" width="300" height="51" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="660" y="163" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">GPIO 0x10-0x12</text>
+<text x="660" y="181" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">32 bits: input, output, direction.</text>
+<rect x="650" y="204" width="300" height="51" fill="#f8faf8" stroke="#6a7a74" stroke-dasharray="5 4"/>
+<text x="660" y="224" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#6a7a74">CPC-CPLINK 0x20-0x21</text>
+<text x="660" y="242" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">Byte link to an Amstrad CPC as terminal.</text>
+<rect x="650" y="265" width="300" height="66" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="660" y="285" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">Cache control 0x30</text>
+<text x="660" y="303" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">Invalidates the instruction cache (bit 0)</text>
+<text x="660" y="318" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">and the data cache (bit 1).</text>
+<rect x="650" y="341" width="300" height="81" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="660" y="361" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">Display 0x40, 0x1000-0x7FFF</text>
+<text x="660" y="379" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">512 x 256 monochrome frame in block RAM, VGA</text>
+<text x="660" y="394" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">1024 x 768 at 60 Hz through a Pmod VGA (in</text>
+<text x="660" y="409" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">by default; VIDEO=0 leaves it out).</text>
+<rect x="650" y="432" width="300" height="96" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="660" y="452" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">Interrupts 0x50, timers 0x60</text>
+<text x="660" y="470" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">An interrupt controller for five sources on</text>
+<text x="660" y="485" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">the CPU&#x27;s int_b[0]; a cycle counter and two</text>
+<text x="660" y="500" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">timers, timer 1 the ROM&#x27;s 1 kHz tick</text>
+<text x="660" y="515" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">(milliseconds).</text>
+<rect x="650" y="538" width="300" height="81" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="660" y="558" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">PS/2 keyboard 0x70</text>
+<text x="660" y="576" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">A receiver, interrupt source 4; the ROM</text>
+<text x="660" y="591" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">decodes scan code set 2 (UK layout) into a</text>
+<text x="660" y="606" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">key buffer.</text>
+<rect x="650" y="629" width="300" height="81" fill="#f8faf8" stroke="#c9d5cf"/>
+<text x="660" y="649" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="500" fill="#0f6b5c">SD card 0x80</text>
+<text x="660" y="667" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">An SPI master for the board&#x27;s microSD slot:</text>
+<text x="660" y="682" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">about 400 kHz while the card starts, then 20</text>
+<text x="660" y="697" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#51635c">MHz.</text>
+</svg>

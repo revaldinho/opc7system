@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 672 90" width="672" height="90">
+<rect width="100%" height="100%" rx="6" fill="#fbfcfd"/>
+<rect x="12" y="12" width="96" height="66" fill="#e3ebf6"/>
+<text x="60" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876" text-anchor="middle">31</text>
+<text x="60" y="49" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#16202b" text-anchor="middle">V</text>
+<text x="60" y="69" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#5a6876" text-anchor="middle">OVERFLOW</text>
+<text x="112" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876">30</text>
+<text x="272" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876" text-anchor="end">8</text>
+<text x="192" y="49" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#16202b" text-anchor="middle">0</text>
+<text x="192" y="69" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#5a6876" text-anchor="middle">UNUSED</text>
+<line x1="108" y1="12" x2="108" y2="78" stroke="#16202b" stroke-width="1.5"/>
+<text x="280" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876">7</text>
+<text x="368" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876" text-anchor="end">4</text>
+<text x="324" y="49" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#16202b" text-anchor="middle">SWI</text>
+<text x="324" y="69" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#5a6876" text-anchor="middle">SOFT INT</text>
+<line x1="276" y1="12" x2="276" y2="78" stroke="#16202b" stroke-width="1.5"/>
+<text x="408" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876" text-anchor="middle">3</text>
+<text x="408" y="49" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#16202b" text-anchor="middle">EI</text>
+<text x="408" y="69" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#5a6876" text-anchor="middle">INT EN</text>
+<line x1="372" y1="12" x2="372" y2="78" stroke="#16202b" stroke-width="1.5"/>
+<rect x="444" y="12" width="72" height="66" fill="#e3ebf6"/>
+<text x="480" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876" text-anchor="middle">2</text>
+<text x="480" y="49" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#16202b" text-anchor="middle">S</text>
+<text x="480" y="69" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#5a6876" text-anchor="middle">SIGN</text>
+<line x1="444" y1="12" x2="444" y2="78" stroke="#16202b" stroke-width="1.5"/>
+<rect x="516" y="12" width="72" height="66" fill="#e3ebf6"/>
+<text x="552" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876" text-anchor="middle">1</text>
+<text x="552" y="49" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#16202b" text-anchor="middle">C</text>
+<text x="552" y="69" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#5a6876" text-anchor="middle">CARRY</text>
+<line x1="516" y1="12" x2="516" y2="78" stroke="#16202b" stroke-width="1.5"/>
+<rect x="588" y="12" width="72" height="66" fill="#e3ebf6"/>
+<text x="624" y="27" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="#5a6876" text-anchor="middle">0</text>
+<text x="624" y="49" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#16202b" text-anchor="middle">Z</text>
+<text x="624" y="69" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#5a6876" text-anchor="middle">ZERO</text>
+<line x1="588" y1="12" x2="588" y2="78" stroke="#16202b" stroke-width="1.5"/>
+<rect x="12" y="12" width="648" height="66" fill="none" stroke="#16202b" stroke-width="1.5"/>
+</svg>
