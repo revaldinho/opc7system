@@ -196,6 +196,47 @@ OSBYTE not supported at 40
 >CALL &FF00
 
 Bad address
+>NEW
+>10 PRINT "HELLO"
+>EDIT 10
+>10 PRINT "HELLO" "W"O"R"L"D"
+>LIST
+   10PRINT "HELLO WORLD"
+>PRINT 1+1
+         2
+>PRINT 1+1
+         2
+>garbage       PRINT 3
+         3
+>PRINT 45678PRINT 4    
+         4
+>PRINT 199 
+        19
+>PRINT 12399 
+       129
+>PRINT 1525
+       125
+>PRINT 7xPRINT 125PRINT 129PRINT 125PRINT 7x  7
+        77
+>EDIT 20
+
+No such line
+>PRINT 5
+
+Escape
+>
+>AUTO 100
+  100 PRINT "A"
+  110 
+
+Escape
+>
+>LIST
+   10PRINT "HELLO WORLD"
+  100PRINT "A"
+>RUN
+HELLO WORLD
+A
 >F%=OPENOUT "fe"
 >BPUT#F%,1
 >PRINT EOF#F%, BGET#F%

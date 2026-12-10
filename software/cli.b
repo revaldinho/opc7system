@@ -18,7 +18,7 @@
 GET "libhdr"
 GET "opc7sys"
 GLOBAL { cwd: ug2; line: ug2 + 1; words: ug2 + 2; nwords: ug2 + 3; quitting: ug2 + 4
-         docommand: ug2 + 5; fm: ug2 + 6                // (fm.h's own: ug2 + 10 on)
+         docommand: ug2 + 5; fm: ug2 + 6; history: ug2 + 7               // (fm.h's own: ug2 + 10 on)
 }
 
 MANIFEST {
@@ -36,16 +36,16 @@ MANIFEST {
   rx_wait = 5000                                        // ms a byte may take before recv gives up
 }
 
-// a line from the console into line, echoed, with backspace; words split at spaces into words!0...
+GET "edit"
+
+// a line from the console into line, edited (edit.h: the cursor keys, a history); Esc abandons it.
+// Words split at spaces into words!0...
 LET readline() BE
-{ LET n, ch = 0, 0
-  { ch := rdch()
-    IF ch = endstreamch DO { quitting := TRUE; BREAK }
-    IF ch = '*n' | ch = '*c' BREAK
-    IF (ch = 8 | ch = 127) & n > 0 DO { n := n - 1; writes("*b *b"); LOOP }
-    IF ch >= 32 & ch < 127 & n < maxline DO { n := n + 1; line%n := ch; wrch(ch) }
-  } REPEAT
-  line%0 := n
+{ LET r = 0
+  line%0 := 0
+  r := edline(line, maxline, history)
+  IF r = endstreamch DO quitting := TRUE
+  IF r = 27 DO line%0 := 0
   newline()
   splitwords()
 }
@@ -413,6 +413,7 @@ AND start() = VALOF
   AND w = VEC 8 * 21
   cwd, line, words := c, l, w
   cwd%0, quitting := 0, FALSE
+  history := edhistory()
   initstreams()
   writes("OPC7 CLI*n")
   UNLESS fatmount() DO fail("SD:")

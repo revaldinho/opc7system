@@ -192,8 +192,27 @@ the registers and the stack as they were.
 **The CLI itself (done 04/12/2026).** `software/cli.b`, built for 0x2000 with its heap below
 0x20000 (`cli.heapstart`, which `sysrun.sh` reads as `HEAPSTART`; its stack is the system's, at
 0xFFEFF down, shared with the programs it runs). It prints `OPC7 CLI`, mounts the card and reads
-lines from the console (the keyboard or the UART), echoed, with backspace. A word in double quotes
-may have spaces (`type "A long file name.txt"`):
+lines from the console (the keyboard or the UART), edited with the line editor (10/12/2026,
+`software/edit.h`, shared with BASIC: the keys below; Esc abandons the line). A word in double quotes
+may have spaces (`type "A long file name.txt"`).
+
+| Keys | | |
+|---|---|---|
+| Left, Right | ^B, ^F | back or forward a character |
+| Home, End | ^A, ^E | to the line's start or end |
+| Backspace | ^H (DEL, 127, too) | delete the character before the cursor |
+| Delete | ^D | delete the character at the cursor |
+| | ^K | delete from the cursor to the end |
+| | ^U | clear the line |
+| Up, Down | ^P, ^N | the lines entered before (8 kept), older and newer; Down past the newest gives back the line being typed |
+| Enter | | take the line |
+
+Every key has a Ctrl one, for the MAX keyboard and for serial terminals, which send the arrow keys
+as Esc sequences. On the screen the cursor goes back over a wrapped row; a serial terminal's may
+not, so there a line longer than the terminal is wide can look wrong while it is edited (the line
+itself is right).
+
+The commands:
 
 | Command | |
 |---|---|
@@ -266,7 +285,7 @@ arrow keys (the MAX II to come) or a terminal on the UART:
 | F3 | ^V | view a file, a screen at a time |
 | F5, F6 | ^C, ^R | copy, move: to the other panel's directory, asked first (so it can be changed: a new name renames) |
 | F7 | ^K | make a directory |
-| F8 | ^D | delete, asked first (a directory only when empty) |
+| F8, Delete | ^D | delete, asked first (a directory only when empty) |
 | F10 | ^Q | back to the CLI |
 | | ^L | draw the screen again |
 | Esc | | clear the command line; at a question, no |

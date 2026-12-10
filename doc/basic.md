@@ -37,6 +37,14 @@ with `!` runs. `CALL`'s parameter list isn't supported. An `ON ERROR` handler no
 returns to the prompt (as Brandy). Tests: `sound.bas`, `onerror.txt` (against Brandy); `ours-width.txt`,
 `ours-call.txt` (the system only: natively `CALL` just prints its address).
 
+**Line editing** (10/12/2026): lines typed at the prompt, for `AUTO` and for `INPUT` are edited with
+the CLI's line editor (`software/edit.h`; the keys are in [storage.md](storage.md), section 5): the
+cursor moves along the line, typing inserts, and Up and Down (^P, ^N) bring back the last 8 lines
+typed at the prompt or for `AUTO` (`INPUT`'s aren't kept). **`EDIT n`** lists line `n` into the next
+prompt's line, to be edited and entered again (as Brandy's `EDIT n`; a new number makes a copy). Esc
+is an Escape error, as on the BBC: at the prompt a new prompt, and it ends `AUTO` (until 10/12/2026
+Esc at the prompt left BASIC). Test: `ours-edit.txt`.
+
 `INPUT` takes `TAB(x)`, `TAB(x, y)`, `SPC n` and `'` among its prompts, as `PRINT` does (09/12/2026; the
 Master 128's manual: `INPUT TAB(0, 3) A$`). Test: `ours-input.txt` (not compared with Brandy, which prints
 no `?` and no echo when its input isn't a terminal). A `FN` or `PROC` name can't end in `$` (as in Acorn's

@@ -9,8 +9,8 @@ python3 mkkeys.py [uk|us] (default uk: the user's keyboard).
   km_ext     the keys sent with an E0 prefix: (code << 8) | character, ending with 0
 
 Keys without an ASCII code (../doc/jumpblock.md, KM): 0x80 up, 0x81 down, 0x82 left, 0x83 right,
-0x84 Home, 0x85 End, 0x86 Page Up, 0x87 Page Down, 0x88 Insert, 0x91-0x9C F1-F12. Delete is DEL
-(0x7F), Backspace BS (8), Tab 9, Enter CR (13), Esc 27. The keypad gives its digits and symbols
+0x84 Home, 0x85 End, 0x86 Page Up, 0x87 Page Down, 0x88 Insert, 0x89 Delete (10/12/2026; it was DEL,
+0x7F, which terminals send for Backspace), 0x91-0x9C F1-F12. Backspace BS (8), Tab 9, Enter CR (13), Esc 27. The keypad gives its digits and symbols
 whatever Num Lock says. F7's code is 0x83, beyond the table: opc7sys_km.s turns it into 0x97 itself.
 UK (the default) differs from US in a few keys: Shift+2 ", Shift+3 a pound sign (Latin-1 0xA3, as the
 font has it), the ' key's shifted @, # and ~ by Enter (US \\ and |), \\ and | on the extra key by the
@@ -18,7 +18,7 @@ left Shift (0x61, none on US keyboards), and the ` key's shifted not sign (Latin
 '''
 import os, sys
 
-UP, DOWN, LEFT, RIGHT, HOME, END, PGUP, PGDN, INS = range(0x80, 0x89)
+UP, DOWN, LEFT, RIGHT, HOME, END, PGUP, PGDN, INS, DEL = range(0x80, 0x8A)
 F = {n: 0x90 + n for n in range(1, 13)}          # F1-F12: 0x91-0x9C
 
 # (scan code, character, shifted character)
@@ -46,7 +46,7 @@ LAYOUT = [
 ]
 # E0 codes: the cursor and editing keys, the keypad's / and Enter
 EXT = [(0x75, UP), (0x72, DOWN), (0x6B, LEFT), (0x74, RIGHT), (0x6C, HOME), (0x69, END), (0x7D, PGUP),
-       (0x7A, PGDN), (0x70, INS), (0x71, 0x7F), (0x4A, ord('/')), (0x5A, 13)]
+       (0x7A, PGDN), (0x70, INS), (0x71, DEL), (0x4A, ord('/')), (0x5A, 13)]
 
 # UK: the US layout with these keys changed or added
 UK = [(0x0E, '`', 0xAC), (0x1E, '2', '"'), (0x26, '3', 0xA3), (0x52, "'", '@'), (0x5D, '#', '~'),

@@ -12,6 +12,7 @@ GET "libhdr"
 GET "opc7sys"
 MANIFEST { why_notfound = 0; why_exists = 1; why_notempty = 2; why_badname = 3; why_denied = 4; why_full = 5 }  // plat_why's
 GET "basicplat"
+GET "edit"
 
 MANIFEST {
   t_int = 1; t_real = 2; t_str = 3                  // a value's type (etype)
@@ -53,6 +54,7 @@ MANIFEST {
   tk_quit = #xCE                                    // (this BASIC's own)
   tk_bv = #xCF                                     // BASIC V's keywords: tk_bv then x_..., a byte from 1 (as kw: 256 + x)
   x_while = 1; x_endwhile = 2; x_case = 3; x_of = 4; x_when = 5; x_otherwise = 6; x_endcase = 7; x_endif = 8
+  x_edit = 9
   b_wend = 0; b_ifelse = 1; b_endif = 2; b_endcase = 3; b_when = 4   // blockskip's searches
   tk_sound = #xD4; tk_bput = #xD5; tk_call = #xD6; tk_chain = #xD7; tk_clear = #xD8; tk_close = #xD9
   tk_clg = #xDA; tk_cls = #xDB; tk_data = #xDC; tk_def = #xDD; tk_dim = #xDE; tk_draw = #xDF
@@ -74,6 +76,7 @@ STATIC {
   forstk = 0; forsp = 0; repstk = 0; repsp = 0; substk = 0; subsp = 0; whilestk = 0; whilesp = 0; bcache = 0
   statics = 0; hasht = 0
   ibuf = 0; lbuf = 0; nbuf = 0
+  capbuf = 0; edpre = FALSE; edhist = 0                               // EDIT: the line listed into capbuf, then edited
   kwname = 0; kwflag = 0; kwlist = 0; nkw = 0; kwlen = 0
   etype = 0; vkind = 0; isarr = FALSE
   tmpvec = 0; tmpbase = 0; tmptop = 0
@@ -117,7 +120,7 @@ AND kwinit() BE
 { FOR i = 0 TO 255 + 16 DO kwname!i, kwflag!i := 0, 0
   kw("WHILE", 256 + x_while, 0); kw("ENDWHILE", 256 + x_endwhile, f_cond); kw("CASE", 256 + x_case, 0)
   kw("OF", 256 + x_of, f_cond); kw("WHEN", 256 + x_when, 0); kw("OTHERWISE", 256 + x_otherwise, f_cond)
-  kw("ENDCASE", 256 + x_endcase, f_cond); kw("ENDIF", 256 + x_endif, f_cond)
+  kw("ENDCASE", 256 + x_endcase, f_cond); kw("ENDIF", 256 + x_endif, f_cond); kw("EDIT", 256 + x_edit, 0)
   kw("AND", tk_and, 0); kw("ABS", tk_abs, 0); kw("ACS", tk_acs, 0); kw("ADVAL", tk_adval, 0)
   kw("ASC", tk_asc, 0); kw("ASN", tk_asn, 0); kw("ATN", tk_atn, 0); kw("AUTO", tk_auto, 0)
   kw("BGET", tk_bget, f_cond); kw("BPUT", tk_bput, f_cond); kw("COLOUR", tk_colour, 0)
@@ -172,7 +175,11 @@ AND ctinit() BE
 AND hexval(c) = '0' <= c <= '9' -> c - '0', 'A' <= c <= 'F' -> c - 'A' + 10, -1
 
 AND out(c) BE
-{ IF prwidth > 0 & c ~= '*n' & count >= prwidth DO { wrch('*n'); count := 0 }   // WIDTH, as on the BBC Micro
+{ IF capbuf DO                                           // EDIT's listing: into capbuf, not shown
+  { IF c ~= '*n' & capbuf%0 < 255 DO { capbuf%0 := capbuf%0 + 1; capbuf%(capbuf%0) := c }
+    RETURN
+  }
+  IF prwidth > 0 & c ~= '*n' & count >= prwidth DO { wrch('*n'); count := 0 }   // WIDTH, as on the BBC Micro
   wrch(c)
   TEST c = '*n' THEN count := 0 ELSE count := count + 1
 }
@@ -1552,6 +1559,7 @@ AND start() = VALOF                                  // (mid-file: the native bu
   kwname, kwflag, kwlist := getvec(255 + 16), getvec(255 + 16), getvec(255)
   statics, hasht := getvec(26), getvec(hashsize - 1)
   ibuf, lbuf, nbuf, errbuf := getvec(linewords), getvec(70), getvec(maxname + 1), getvec(70)
+  edhist := edhistory()
   forstk, repstk, substk := getvec(maxfor * forsize), getvec(2 * maxrep), getvec(2 * maxsub)
   whilestk, bcache := getvec(2 * maxwhile), getvec(bcsize * 3)
   tmpvec := getvec(tmpwords + 64)
@@ -2002,7 +2010,7 @@ AND doinput() BE
       kind := vkind
       IF i = 0 | i > lbuf%0 DO
       { IF wantq DO out('?')
-        UNLESS readline() DO error(17, "Escape")
+        UNLESS rdline(0) DO error(17, "Escape")
         i := 1
       }
       TEST isline THEN { s := substr(lbuf, 1, lbuf%0); i := lbuf%0 + 1 }
@@ -2605,6 +2613,7 @@ AND execute() = VALOF
             CASE x_case: docase(); LOOP
             CASE x_when: CASE x_otherwise: blockskip(b_endcase); LOOP   // the branch run has ended
             CASE x_endcase: CASE x_endif: LOOP
+            CASE x_edit: doedit(); longjump(errlev, endlab)
             DEFAULT: error(16, "Syntax error")
           }
         }
@@ -3192,19 +3201,40 @@ AND fileerror() BE SWITCHON plat_why() INTO
   DEFAULT: error(214, "File not found")
 }
 
-// a line from the console into lbuf, echoed: FALSE at the input's end or Escape
-AND readline() = VALOF
-{ LET n = 0
-  { LET ch = rdch()
-    IF ch = endstreamch | ch = 27 DO { newl(); RESULTIS FALSE }
-    IF ch = '*n' | ch = '*c' BREAK
-    TEST (ch = 8 | ch = 127) THEN
-    { IF n > 0 DO { n := n - 1; wrch(8); wrch(' '); wrch(8); count := count - 1 } }
-    ELSE IF ch >= 32 & n < 238 DO { n := n + 1; lbuf%n := ch; wrch(ch); count := count + 1 }   // (not out: WIDTH doesn't wrap the echo)
-  } REPEAT
-  lbuf%0 := n
+// a line from the console into lbuf, edited (edit.h: the cursor keys; the history but for INPUT's):
+// FALSE at the input's end; Esc is an Escape error (10/12/2026: it was FALSE, which left BASIC at the
+// prompt). After EDIT, the line starts as the one listed
+AND readline() = rdline(edhist)
+
+AND rdline(hist) = VALOF
+{ LET r = 0
+  UNLESS edpre DO lbuf%0 := 0
+  edpre := FALSE
+  r := edline(lbuf, lbuf%0 > 238 -> lbuf%0, 238, hist)
   newl()
-  RESULTIS TRUE
+  IF r = 27 DO { plat_escape(); error(17, "Escape") }    // (the key's Escape flag cleared too)
+  RESULTIS r = 0
+}
+
+// EDIT n: line n, listed, to be edited at the next prompt (as Brandy's EDIT n; 10/12/2026)
+AND doedit() BE
+{ LET n = readnum()
+  LET l = 0
+  IF n < 0 DO error(16, "Syntax error")
+  l := findline(n)
+  IF atend(l) | lineno(l) ~= n DO error(41, "No such line")
+  capbuf := lbuf
+  lbuf%0 := 0
+  listline(l, FALSE)
+  capbuf := 0
+  { LET i = 1                                            // a space after the number, to read
+    WHILE i <= lbuf%0 & isdigit(lbuf%i) DO i := i + 1
+    IF lbuf%0 < 255 DO
+    { FOR j = lbuf%0 TO i BY -1 DO lbuf%(j + 1) := lbuf%j
+      lbuf%i, lbuf%0 := ' ', lbuf%0 + 1
+    }
+  }
+  edpre := TRUE
 }
 
 // lbuf's line from i, a program line: put in the program. Its number, or n if it has none

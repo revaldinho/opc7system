@@ -66,10 +66,16 @@ sw_ctl:
         z.mov   pc, r0, sw_tab
         cmp     r1, r0, 8
         nz.mov  pc, r13
-        mov     r5, r4                          # backspace: not past the start of the line
-        and     r5, r0, 0x7F
-        z.mov   pc, r13
+        mov     r5, r4                          # backspace: back a column; from the first, to the last of
+        and     r5, r0, 0x7F                    # the row above (as the BBC's VDU 8: a wrapped line can be
+        z.mov   pc, r0, sw_bsup                 # edited); not past the top left
         sub     r4, r0, 1
+        out     r4, r0, VID_CUR
+        mov     pc, r13
+sw_bsup:
+        cmp     r4, r0, 0x0100
+        nc.mov  pc, r13
+        sub     r4, r0, 0x0100 - 63
         out     r4, r0, VID_CUR
         mov     pc, r13
 sw_cr:  and     r4, r0, 0x1F00

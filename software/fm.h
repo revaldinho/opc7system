@@ -25,7 +25,7 @@
 //   F5, F6                       ^C, ^R               copy, move (or rename): to the other panel's
 //                                                     directory, which can be changed first
 //   F7                           ^K                   make a directory
-//   F8                           ^D                   delete
+//   F8, Delete                   ^D                   delete
 //   F10                          ^Q                   back to the CLI (in the active panel's directory)
 //                                ^L                   draw it all again
 //   Esc                                               clear the command line; no, at a question
@@ -40,7 +40,7 @@ MANIFEST {
   // the keyboard's keys without ASCII (KM: the PS/2 keyboard)
   k_up = #x80; k_down = #x81; k_left = #x82; k_right = #x83; k_home = #x84; k_end = #x85
   k_pgup = #x86; k_pgdn = #x87; k_ins = #x88; k_f1 = #x91; k_f2 = #x92; k_f3 = #x93; k_f5 = #x95
-  k_f6 = #x96; k_f7 = #x97; k_f8 = #x98; k_f10 = #x9A
+  k_f6 = #x96; k_f7 = #x97; k_f8 = #x98; k_f10 = #x9A; k_del = #x89
   fm_cmdmax = 160
 }
 GLOBAL { fmp: ug2 + 10; fmact: ug2 + 11; fmcur: ug2 + 12; fmcmd: ug2 + 13; fmbuf: ug2 + 14; fmmsg: ug2 + 15
@@ -506,7 +506,7 @@ AND fm_help() BE
   writes("F5                          ^C     copy to the other panel's directory*n")
   writes("F6                          ^R     move or rename*n")
   writes("F7                          ^K     make a directory*n")
-  writes("F8                          ^D     delete*n")
+  writes("F8, Delete                  ^D     delete*n")
   writes("F10                         ^Q     back to the CLI*n")
   writes("                            ^L     draw the screen again*n")
   writes("Esc                                clear the command line; at a*n")
@@ -577,7 +577,7 @@ LET fm() BE
       CASE k_f5: CASE 3: fm_copy(FALSE); ENDCASE
       CASE k_f6: CASE 18: fm_copy(TRUE); ENDCASE
       CASE k_f7: CASE 11: fm_mkdir(); ENDCASE
-      CASE k_f8: CASE 4: fm_delete(); ENDCASE
+      CASE k_f8: CASE k_del: CASE 4: fm_delete(); ENDCASE
       CASE k_f10: CASE 17: fmdone := TRUE; ENDCASE
       CASE 12: fm_draw(); ENDCASE
       CASE 27: fmcmd%0 := 0; fm_cmdline(); ENDCASE

@@ -3,8 +3,12 @@
 # global initialisation table, which must reach every function), so natively it is two sections: every
 # function (basic.b's and the cint basicplat.h's) a global, and the statics globals too, given their
 # values by nstatics() at start's beginning. The OPC7 builds compile basic.b as it is.
-import re, sys
-src = open(sys.argv[1]).read().split('\n')
+import re, sys, os
+# edit.h (the line editor) goes in just before the STATIC block, after basic.b's MANIFESTs (the second
+# section repeats those), so its functions become globals too
+src = open(sys.argv[1]).read().replace('GET "edit"\n', '')
+edit = open(os.path.join(os.path.dirname(os.path.realpath(sys.argv[1])), 'edit.h')).read()
+src = src.replace('\nSTATIC {', '\n' + edit + '\nSTATIC {', 1).split('\n')
 plat = open(sys.argv[2]).read()
 s0 = next(i for i, l in enumerate(src) if l.startswith('STATIC {'))
 s1 = next(i for i in range(s0, len(src)) if src[i].startswith('}'))

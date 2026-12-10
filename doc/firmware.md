@@ -297,7 +297,8 @@ Write a character, obeying control codes.
 - **Action:** draws the character at the cursor and moves it on, wrapping at the right and
   scrolling at the bottom; or obeys a control code.
 - **Entry:** r1 the character (its low 8 bits).
-- **Control codes:** 8 back a column (not past the line's start); 9 to the next multiple of 8;
+- **Control codes:** 8 back a column, from the first to the last of the row above (as the BBC's
+  VDU 8, so a line that has wrapped can be edited; 10/12/2026), not past the top left; 9 to the next multiple of 8;
   10 new line (the start of the next, scrolling at the bottom); 12 clear the screen, cursor home;
   13 the start of the line. Other codes below 32 do nothing. 32-255 are drawn (the font has
   Latin-1, so 0xA3 is the pound sign).
@@ -465,9 +466,9 @@ Describe a mode.
 
 The PS/2 keyboard is read under interrupt into a 16-character buffer; these calls read the
 buffer. Characters are ASCII (UK layout), with Shift and Caps Lock, and Ctrl making 0x40-0x7F into
-0x00-0x1F. Backspace 8, Tab 9, Enter 13, Esc 27, Delete 127; the keys without ASCII: 0x80 up,
+0x00-0x1F. Backspace 8, Tab 9, Enter 13, Esc 27; the keys without ASCII: 0x80 up,
 0x81 down, 0x82 left, 0x83 right, 0x84 Home, 0x85 End, 0x86 Page Up, 0x87 Page Down, 0x88 Insert,
-0x91-0x9C F1-F12. A full buffer drops keys.
+0x89 Delete (10/12/2026; it was 127, DEL, which serial terminals send for Backspace), 0x91-0x9C F1-F12. A full buffer drops keys.
 
 #### KM READ CHAR (0x0880)
 Take a character if there is one.
