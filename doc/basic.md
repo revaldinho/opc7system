@@ -198,7 +198,10 @@ targets for speeding BASIC up come from it.
 scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a wide ellipse). The
 drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
 MODE, MODE INFO), so BCPL programs have the same.
-- `MODE n`: a mode the build has (SCR MODE INFO; only 0 on the Tang Nano), else "Bad MODE". It
+- `MODE n` (and `VDU 22,n`): a mode the build has (SCR MODE INFO; only 0 on the Tang Nano). Any
+  other is mapped (11/12/2026; "Bad MODE" before), so programs for the BBC Micro (modes 1-7) or the
+  Agon (8 and up) run: a shadow mode, 128-135, as its own number, else, or if the build hasn't that
+  either, mode 0, which every build has. It
   clears the screen, shows the cursor, and resets the colours, the pen and the origin.
 - `GCOL a,c` (or `GCOL c`): c < 128 the foreground, else the background (c - 128); a BBC BASIC's
   action (0 store, 1 OR, 2 AND, 3 EOR, 4 invert). With one bit a pixel, a colour's bit 0 is the pixel.

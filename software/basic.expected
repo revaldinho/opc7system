@@ -388,9 +388,8 @@ Bad name
 
 File not found
 >MODE 0
->MODE 3
-
-Bad MODE
+>MODE 3:MODE 135:VDU 22,8:PRINT "modes mapped"
+modes mapped
 >MOVE 0,0
 >DRAW 1279,1023
 >PLOT 69,640,512

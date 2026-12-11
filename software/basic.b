@@ -2785,9 +2785,15 @@ AND fdiv(a, b) = a >= 0 -> a / b, -((b - 1 - a) / b)    // rounded down (b > 0)
 AND pxx(x) = fdiv(x * gw, 1280)                        // a BBC x (the origin added) as a pixel's
 AND pxy(y) = gh - 1 - fdiv(y * gh, 1024)
 
+// MODE n: a mode the build doesn't have is mapped, so programs for other machines (the BBC's modes 1-7,
+// the Agon's) still run (11/12/2026; "Bad MODE" before): a shadow mode (128-135) to its own number,
+// else, or if the build hasn't that either, mode 0, which every build has
 AND domode(n) BE
 { LET v = VEC 2
-  UNLESS plat_modeinfo(n, v) DO error(25, "Bad MODE")
+  UNLESS plat_modeinfo(n, v) DO
+  { n := n & 127
+    UNLESS plat_modeinfo(n, v) DO { n := 0; UNLESS plat_modeinfo(n, v) DO error(25, "Bad MODE") }
+  }
   plat_setmode(n)
   plat_cursor(TRUE)                                     // as on the BBC Micro, a new mode shows the cursor
   count := 0
