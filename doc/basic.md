@@ -216,11 +216,14 @@ MODE, MODE INFO), so BCPL programs have the same.
   (`sial/extras/BBC-BASIC-jgh`) in the video simulation. Other shapes only move. `MOVE` is `PLOT 4`, `DRAW` `PLOT 5`.
 - `POINT(x,y)`: the pixel's colour, -1 off the screen. `CLG`: the screen in the background colour.
 - `VDU`: each item a byte (`;` after it: two, low first), to the codes here: characters are printed;
-  12 `CLS`, 16 `CLG`, 18 `GCOL`, 19 the palette (logical 0 or 1, BBC physical colour 0-7, as the
-  display's two colours), 22 `MODE`, 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
+  12 `CLS`, 16 `CLG`, 18 `GCOL`, 19 the palette (logical 0 or 1, BBC physical colour 0-7, 8-15
+  steady, as the display's two colours; physical 16, as RISC OS and BBC BASIC for Windows, or 255,
+  as the Agon, takes the red, green and blue after it, each on from 128; 11/12/2026), 22 `MODE`, 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
   `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
-  taken with their parameters and ignored. `COLOUR` is accepted and ignored: text has one pair of
-  colours (`VDU 19`).
+  taken with their parameters and ignored.
+- `COLOUR c` is accepted and ignored: text has one pair of colours (`VDU 19`). `COLOUR l,p` is
+  `VDU 19,l,p,0,0,0` and `COLOUR l,r,g,b` is `VDU 19,l,16,r,g,b`, as in BBC BASIC for Windows and on
+  the Agon (11/12/2026; the Agon's `fireworks` uses it).
 - `software/basicdemos/shapes.bas` draws some of it.
 
 **The platform.** `software/basicplat.h` has the few things that differ between the OPC7 system and

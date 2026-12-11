@@ -2737,7 +2737,7 @@ AND execute() = VALOF
         } REPEAT
         ENDCASE
         CASE tk_gcol: dogcol(); ENDCASE
-        CASE tk_colour: intexpr(); ENDCASE                // text colours: one pair here (VDU 19)
+        CASE tk_colour: docolour(); ENDCASE
         CASE tk_move: { LET x = intexpr(); comma(); gplot(4, x, intexpr()); ENDCASE }
         CASE tk_draw: { LET x = intexpr(); comma(); gplot(5, x, intexpr()); ENDCASE }
         CASE tk_plot:
@@ -2944,13 +2944,7 @@ AND vducmd() BE SWITCHON vducode INTO
 { CASE 12: plat_cls(); count := 0; ENDCASE
   CASE 16: doclg(); ENDCASE
   CASE 18: setgcol(vduq!0, vduq!1); ENDCASE
-  CASE 19:                                              // logical colour, BBC physical colour (1 red, 2 green, 4 blue)
-  { LET p = vduq!1 & 7
-    p := (p & 1) << 2 | p & 2 | (p & 4) >> 2
-    TEST (vduq!0 & 1) = 0 THEN pal0 := p ELSE pal1 := p
-    plat_colours(pal1, pal0)
-    ENDCASE
-  }
+  CASE 19: setpal(vduq!0, vduq!1, vduq!2, vduq!3, vduq!4); ENDCASE
   CASE 22: domode(vduq!0); ENDCASE
   CASE 23: IF vduq!0 = 1 DO plat_cursor(vduq!1 ~= 0); ENDCASE   // the others (character shapes...) ignored
   CASE 25: gplot(vduq!0, w16(1), w16(3)); ENDCASE
@@ -2960,6 +2954,34 @@ AND vducmd() BE SWITCHON vducode INTO
   CASE 31: plat_tab(vduq!0, vduq!1); count := vduq!0; ENDCASE
   CASE 8: CASE 9: CASE 10: CASE 11: CASE 13: out(vducode); ENDCASE
   DEFAULT: IF vducode >= 32 DO out(vducode); ENDCASE
+}
+
+// VDU 19, l, p, r, g, b: logical colour l (its low bit: the display's two) as BBC physical colour p (1
+// red, 2 green, 4 blue; 8-15, flashing, steady), or with p 16 (RISC OS, BBC BASIC for Windows) or 255
+// (the Agon) as r, g, b, each on from 128 (11/12/2026); other p (24 the border...) ignored
+AND setpal(l, p, r, g, b) BE
+{ TEST p = 16 | p = 255 THEN p := (r >= 128 -> 1, 0) | (g >= 128 -> 2, 0) | (b >= 128 -> 4, 0)
+  ELSE TEST 0 <= p <= 15 THEN p := p & 7
+  ELSE RETURN
+  p := (p & 1) << 2 | p & 2 | (p & 4) >> 2
+  TEST (l & 1) = 0 THEN pal0 := p ELSE pal1 := p
+  plat_colours(pal1, pal0)
+}
+
+// COLOUR c: the text's colour, ignored (one pair of colours here: VDU 19); COLOUR l, p as VDU 19, l, p,
+// 0, 0, 0 and COLOUR l, r, g, b as VDU 19, l, 16, r, g, b (BBC BASIC for Windows', the Agon's; 11/12/2026)
+AND docolour() BE
+{ LET l = intexpr()
+  LET p, r, g = 0, 0, 0
+  UNLESS nextc() = ',' RETURN
+  ptr := ptr + 1
+  p := intexpr()
+  UNLESS nextc() = ',' DO { setpal(l, p, 0, 0, 0); RETURN }
+  ptr := ptr + 1
+  r := p
+  g := intexpr()
+  comma()
+  setpal(l, 16, r, g, intexpr())
 }
 
 // ---------------------------------------------------------------- files (phase 4, 05/12/2026)
