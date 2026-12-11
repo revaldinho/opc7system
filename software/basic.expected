@@ -302,8 +302,7 @@ A
 >F%=OPENOUT "fe"
 >BPUT#F%,1
 >PRINT EOF#F%, BGET#F%
-        -1
-Not open for reading
+        -1       254
 >CLOSE#F%
 >F%=OPENIN "fe"
 >PRINT BGET#F%, BGET#F%
@@ -326,7 +325,7 @@ Channel
 
 Channel
 >F%=OPENUP "fe": PTR#F%=EXT#F%: BPUT#F%,9: PTR#F%=99: PRINT PTR#F%, EXT#F%: PTR#F%=1: PRINT BGET#F%: CLOSE#F%
-         2         2
+        99        99
          9
 >LOAD "nosuch"
 
@@ -1054,6 +1053,26 @@ ok
         -1         0         0
          5       -25
          2        -6         4
+>NEW
+>10 REM OPENOUT: read back, PTR# anywhere, past the end with zeros
+>20 F%=OPENOUT "fpo"
+>30 PTR#F%=5:BPUT#F%,65:PRINT EXT#F%, PTR#F%
+>40 PTR#F%=0:PRINT BGET#F%;BGET#F%, PTR#F%
+>50 PTR#F%=2:BPUT#F%,66:PTR#F%=0
+>60 FOR I%=1 TO EXT#F%:PRINT BGET#F%;" ";:NEXT:PRINT
+>70 PRINT EOF#F%
+>80 PTR#F%=10:PRINT EXT#F%:PRINT#F%,"str",42:PTR#F%=10:INPUT#F%,A$,B:PRINT A$,B
+>90 PRINT EXT#F%:CLOSE#F%
+>100 F%=OPENIN "fpo":PRINT EXT#F%:CLOSE#F%
+>RUN
+         6         6
+         00                  2
+         0          0         66          0          0         65 
+        -1
+        10
+str               42
+        20
+        20
 >NEW
 >10 REM PRINT formatting
 >20 PRINT 1,2,3

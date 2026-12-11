@@ -2988,15 +2988,24 @@ AND docolour() BE
 // A channel (1 to maxch) is a stream (basicplat.h's plat_open) and what BASIC knows of it: its place
 // (PTR#), the length written (EXT#), a byte read ahead (for EOF#; -2: none), whether a BGET# has read
 // past the end, and its name (to open it again, to move PTR# back). ch_write: FALSE read (OPENIN), TRUE
-// written (OPENOUT), 2 both (OPENUP, 07/12/2026: PTR# moves by plat_seek, EOF# is PTR#>=EXT#).
+// written (OPENOUT), 2 both (OPENUP, 07/12/2026: PTR# moves by plat_seek, EOF# is PTR#>=EXT#). OPENOUT's
+// file is made empty, then opened as OPENUP's (11/12/2026), so that, as on the BBC, it can be read and
+// PTR# moved (the random access files of BBC BASIC's examples); a stream (UART:...) is written only.
 AND chopen(name, write) = VALOF                        // the new channel's number, or 0
 { FOR c = 1 TO maxch DO
   { LET r = chans + (c - 1) * chsize
     UNLESS r!ch_scb DO
     { LET scb = plat_open(name, write)
       UNLESS scb RESULTIS 0
+      IF write = TRUE & NOT isstream(name) DO          // OPENOUT: empty, then both ways
+      { LET u = 0
+        endstream(scb)
+        u := plat_open(name, 2)
+        TEST u THEN { scb, write := u, 3 } ELSE { scb := plat_open(name, TRUE); UNLESS scb RESULTIS 0 }
+      }
       r!ch_scb, r!ch_write, r!ch_ptr, r!ch_ext, r!ch_peek, r!ch_eofrd := scb, write, 0, 0, -2, FALSE
       FOR i = 0 TO name%0 DO (r + ch_name)%i := name%i
+      IF write = 3 DO r!ch_write := 2                  // (OPENOUT's, its length 0)
       IF write = 2 DO                                  // OPENUP: its length now
       { LET n = plat_ext(scb)
         IF n < 0 DO                                    // not known (cintsys): counted, on a stream of its own
@@ -3011,6 +3020,11 @@ AND chopen(name, write) = VALOF                        // the new channel's numb
   }
   error(192, "Too many open files")
   RESULTIS 0
+}
+
+AND isstream(name) = VALOF                             // a stream's name (UART:...), not a file's
+{ FOR i = 1 TO name%0 IF name%i = ':' RESULTIS TRUE
+  RESULTIS FALSE
 }
 
 AND chan(c) = VALOF                                    // channel c's record
@@ -3084,11 +3098,18 @@ AND chreopen(r) BE                                     // a file being read, fro
 }
 
 AND chsetptr(r, n) BE
-{ IF r!ch_write = 2 DO                                 // OPENUP's: anywhere up to EXT#
-  { IF n < 0 DO n := 0
-    IF n > r!ch_ext DO n := r!ch_ext
+{ IF r!ch_write = 2 DO                                 // OPENUP's and OPENOUT's: anywhere; past EXT#, the
+  { IF n < 0 DO n := 0                                 // file made longer with zeros (11/12/2026)
+    IF n > r!ch_ext DO
+    { LET old = output()
+      UNLESS plat_seek(r!ch_scb, r!ch_ext) DO error(0, "PTR# failed")
+      selectoutput(r!ch_scb)
+      FOR i = r!ch_ext + 1 TO n DO wrch(0)
+      selectoutput(old)
+      r!ch_ext := n
+    }
     UNLESS plat_seek(r!ch_scb, n) DO error(0, "PTR# failed")
-    r!ch_ptr, r!ch_eofrd := n, FALSE
+    r!ch_ptr, r!ch_peek, r!ch_eofrd := n, -2, FALSE
     RETURN
   }
   IF r!ch_write DO

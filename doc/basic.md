@@ -241,9 +241,12 @@ key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and 
 - `LOMEM=` moves the variables (and clears them), `HIMEM=` lowers the top of memory; `*FX` is
   accepted and does nothing.
 - Files: `OPENUP` (07/12/2026) opens an existing file to read and write (0 if there is none): `PTR#`
-  moves anywhere from 0 to `EXT#` (a larger value stops at `EXT#`; Brandy pads with zeros), `BPUT#` and
-  `PRINT#` overwrite or extend, `EOF#` is `PTR#>=EXT#`. `PTR#` of a file from `OPENOUT` can't move.
-  Test `openup.bas` (against Brandy; its data has no 13s, as cintsys's `rdch` drops them). `BGET#` at the end gives `&FE`, then the error "Eof"
+  moves anywhere, past `EXT#` making the file longer with zeros (as Brandy; it stopped at `EXT#` until
+  11/12/2026), `BPUT#` and `PRINT#` overwrite or extend, `EOF#` is `PTR#>=EXT#`. `OPENOUT` makes the
+  file empty, then opens it the same way (11/12/2026), so that, as on the BBC, it can be read and
+  `PTR#` moved: BBC BASIC's random access examples (`f-rand0`...) open a new file so. A stream
+  (`UART:`...) from `OPENOUT` is written only. Tests `openup.bas` (against Brandy), `ours-ptrout.bas`
+  (Brandy stops reading an `OPENOUT` file at its first byte). `BGET#` at the end gives `&FE`, then the error "Eof"
   (223), as BBC BASIC does (Brandy gives 0 first).
 - `PRINT` ends a line unless the last item is followed by `;` (as Brandy does; a trailing `,` pads
   to the next field, then ends the line).
