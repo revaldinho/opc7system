@@ -2813,7 +2813,10 @@ AND setgcol(a, c) BE
 // PLOT k, x, y: k & 4 absolute (else from the last point), k & 3 as above (0 a move), k >> 3 the
 // shape: 0-3 a line from the last point (dotted ones solid; 8-15, BBC BASIC's "without its last
 // point", draw it too), 8 a point, 10 a triangle (with the last two points), 12 a rectangle (from the
-// last point's corner). Other shapes only move.
+// last point's corner), 18 and 19 a circle's outline and its fill (the centre the last point, the
+// point given on the circle), 24 and 25 an ellipse's (the centre the point before last, the last
+// level with it on the ellipse, the point given its top: a slanted one, as the Master's and the
+// GXR's; 11/12/2026). Other shapes only move.
 AND gplot(k, x, y) BE
 { LET m, ax, ay = k & 3, gox + x, goy + y
   IF (k & 4) = 0 DO ax, ay := gx + x, gy + y
@@ -2832,6 +2835,14 @@ AND gplot(k, x, y) BE
         plat_tri(v, pm)
         ENDCASE
       }
+      CASE 18: CASE 19:
+      { LET dx, dy = ax - gx, ay - gy
+        LET r = isqrt(dx * dx + dy * dy)
+        gellipse(gx, gy, r, r, 0, (k >> 3) = 19, pm)
+        ENDCASE
+      }
+      CASE 24: CASE 25:
+        gellipse(gpx, gpy, gx - gpx, ay - gpy, ax - gpx, (k >> 3) = 25, pm); ENDCASE
       CASE 12:
       { LET x0, y0, x1, y1 = pxx(gx), pxy(gy), pxx(ax), pxy(ay)
         IF x0 > x1 DO { LET t = x0; x0 := x1; x1 := t }
@@ -2844,6 +2855,46 @@ AND gplot(k, x, y) BE
     IF m = 3 DO plat_pen(fgcol, fgact)
   }
   gpx, gpy, gx, gy := gx, gy, ax, ay
+}
+
+// an ellipse centred at cx, cy (BBC units, the origin added): w its half-width along its centre line,
+// its top sdy above that (below if negative) and s across. Row by row of pixels: a span each filled,
+// else each row's ends joined to the last row's, and the top and bottom rows' spans
+AND gellipse(cx, cy, w, sdy, s, fill, pm) BE
+{ LET h = ABS sdy
+  LET p0, p1 = pxy(cy + h), pxy(cy - h)
+  LET l0, l1, ly = 0, 0, 0
+  w := ABS w
+  IF h = 0 DO { plat_line(pxx(cx - w), pxy(cy), pxx(cx + w), pxy(cy), pm); RETURN }
+  IF fill DO { IF p0 < 0 DO p0 := 0; IF p1 > gh - 1 DO p1 := gh - 1 }
+  FOR py = p0 TO p1 DO
+  { LET dy = (2 * (gh - 1 - py) + 1) * 512 / gh - cy    // the row's middle, from the centre
+    LET xc, half, a, b = 0, 0, 0, 0
+    IF dy > h DO dy := h
+    IF dy < -h DO dy := -h
+    xc := cx + s * dy / sdy
+    half := w * isqrt(h * h - dy * dy) / h
+    a, b := pxx(xc - half), pxx(xc + half)
+    TEST fill THEN plat_rect(a, py, b - a + 1, 1, pm)
+    ELSE TEST py = p0 THEN plat_line(a, py, b, py, pm)
+    ELSE
+    { plat_line(l0, ly, a, py, pm)
+      plat_line(l1, ly, b, py, pm)
+      IF py = p1 DO plat_line(a, py, b, py, pm)
+    }
+    l0, l1, ly := a, b, py
+  }
+}
+
+AND isqrt(n) = VALOF                                   // the integer square root, rounded down
+{ LET r, b = 0, 1 << 30
+  IF n <= 0 RESULTIS 0
+  WHILE b > n DO b := b >> 2
+  WHILE b DO
+  { TEST n >= r + b THEN { n := n - r - b; r := (r >> 1) + b } ELSE r := r >> 1
+    b := b >> 2
+  }
+  RESULTIS r
 }
 
 AND gpoint(x, y) = VALOF                                // POINT: the pixel's colour, -1 off the screen

@@ -205,7 +205,12 @@ MODE, MODE INFO), so BCPL programs have the same.
 - `PLOT k,x,y`: k & 4 absolute (else from the last point), k & 3 nothing (a move), the foreground,
   invert, the background. The shapes: k 0-31 lines (dotted ones solid; 8-15, "without the last point",
   draw it), 64-71 a point, 80-87 a triangle with the last two points, 96-103 a rectangle from the
-  last point. Other shapes only move. `MOVE` is `PLOT 4`, `DRAW` `PLOT 5`.
+  last point; as the Master's and the BBC Micro's Graphics Extension ROM (11/12/2026), 144-151 a
+  circle's outline and 152-159 a filled one (centred on the last point, through the point given),
+  192-199 an ellipse's outline and 200-207 a filled one (centred on the point before last, the last
+  point on it level with the centre, the point given its top, which slants it). Drawn row by row of
+  pixels in BBC units, so a circle is round on the 4:3 screen. Tested with jgh's `Ellipse.BBC`
+  (`sial/extras/BBC-BASIC-jgh`) in the video simulation. Other shapes only move. `MOVE` is `PLOT 4`, `DRAW` `PLOT 5`.
 - `POINT(x,y)`: the pixel's colour, -1 off the screen. `CLG`: the screen in the background colour.
 - `VDU`: each item a byte (`;` after it: two, low first), to the codes here: characters are printed;
   12 `CLS`, 16 `CLG`, 18 `GCOL`, 19 the palette (logical 0 or 1, BBC physical colour 0-7, as the
