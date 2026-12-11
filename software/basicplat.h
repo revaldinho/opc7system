@@ -61,6 +61,7 @@ AND plat_path(name, r) BE                     // the card's path for name, into 
   }
   r%0 := n
 }
+AND plat_rdbyte() = rdch()                    // a file's next byte as it is (a tokenised program)
 AND plat_find(name, write) = write = 2 -> findupdate(name), write -> findoutput(name), findinput(name)
 AND plat_open(name, write) = VALOF            // a stream for the file (write: FALSE, TRUE, or 2 to update), or 0
 { LET p = VEC 64

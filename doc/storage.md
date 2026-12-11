@@ -276,12 +276,12 @@ arrow keys (the MAX II to come) or a terminal on the UART:
 |---|---|---|
 | Up, Down, PgUp, PgDn, Home, End | ^P ^N ^B ^F ^A ^E | move the selection |
 | Tab | ^I | the other panel |
-| Enter | ^M | run the command typed; else open a directory, run a `.BIN`, BASIC with a `.BAS`, view anything else |
+| Enter | ^M | run the command typed; else open a directory, run a `.BIN`, BASIC with a `.BAS` or `.BBC`, view anything else |
 | Right | ^O | into a directory |
 | Left; Backspace with nothing typed | ^U | up a directory (the one left selected) |
 | Insert | ^T | mark or unmark, and down: Copy, Move and Delete act on the marked entries, else the selected one |
 | F1 | `?` with nothing typed | help |
-| F2 | ^G | the selected name into the command line (`basic` before a `.BAS`), for arguments |
+| F2 | ^G | the selected name into the command line (`basic` before a `.BAS` or `.BBC`), for arguments |
 | F3 | ^V | view a file, a screen at a time |
 | F5, F6 | ^C, ^R | copy, move: to the other panel's directory, asked first (so it can be changed: a new name renames) |
 | F7 | ^K | make a directory |

@@ -14,7 +14,7 @@
 //   Up Down PgUp PgDn Home End   ^P ^N ^B ^F ^A ^E    move the selection
 //   Tab                          ^I                   the other panel
 //   Enter                        ^M                   the command typed; or open a directory, run a .BIN,
-//                                                     BASIC with a .BAS, view anything else
+//                                                     BASIC with a .BAS or .BBC, view anything else
 //   Right / Left                 ^O / ^U              into a directory / up one (Backspace too, when
 //                                                     nothing is typed)
 //   Insert                       ^T                   mark or unmark, then down (Copy, Move and Delete
@@ -448,16 +448,16 @@ AND fm_run() BE
   UNLESS fmdone DO { fm_reload(); fm_draw() }
 }
 
-// Enter on an entry: a directory opened, a program run, BASIC with a .BAS, others viewed
+// Enter on an entry: a directory opened, a program run, BASIC with a .BAS or .BBC, others viewed
 AND fm_open(e) BE
 { LET s = e + en_name
   LET ext = VEC 1
   ext%0 := 0
   IF fm_isdir(e) DO { fm_enter(s); RETURN }
   IF s%0 > 4 & s%(s%0 - 3) = '.' DO { ext%0 := 3; FOR k = 1 TO 3 DO ext%k := s%(s%0 - 3 + k) }
-  TEST same(ext, "BIN") | same(ext, "BAS")
+  TEST same(ext, "BIN") | same(ext, "BAS") | same(ext, "BBC")
   THEN { fm_clr()
-         IF same(ext, "BAS") DO fm_put("basic ")
+         UNLESS same(ext, "BIN") DO fm_put("basic ")
          TEST fm_hasspace(s) THEN { fm_putch('"'); fm_put(s); fm_putch('"') } ELSE fm_put(s)
          FOR k = 0 TO fmbuf%0 DO fmcmd%k := fmbuf%k
          fm_run()
@@ -470,7 +470,7 @@ AND fm_hasspace(s) = VALOF
   RESULTIS FALSE
 }
 
-// the selected name into the command line, for a program's arguments (BASIC's before a .BAS)
+// the selected name into the command line, for a program's arguments (BASIC's before a .BAS or .BBC)
 AND fm_name() BE
 { LET e = fm_sel()
   LET s = 0
@@ -478,7 +478,8 @@ AND fm_name() BE
   s := e + en_name
   IF fmcmd%0 > 0 & fmcmd%(fmcmd%0) ~= ' ' DO fm_cmdch(' ')
   IF fmcmd%0 = 0 & s%0 > 4 & s%(s%0 - 3) = '.' & capitalch(s%(s%0 - 2)) = 'B' &
-     capitalch(s%(s%0 - 1)) = 'A' & capitalch(s%(s%0)) = 'S' DO FOR k = 1 TO 6 DO fm_cmdch("basic "%k)
+     (capitalch(s%(s%0 - 1)) = 'A' & capitalch(s%(s%0)) = 'S' |
+      capitalch(s%(s%0 - 1)) = 'B' & capitalch(s%(s%0)) = 'C') DO FOR k = 1 TO 6 DO fm_cmdch("basic "%k)
   IF fm_hasspace(s) DO fm_cmdch('"')
   FOR k = 1 TO s%0 DO fm_cmdch(s%k)
   IF fm_hasspace(s) DO fm_cmdch('"')
@@ -495,7 +496,7 @@ AND fm_help() BE
   writes("Tab                         ^I     the other panel*n")
   writes("Enter                       ^M     run what is typed; else open a*n")
   writes("                                   directory, run a .BIN, BASIC a*n")
-  writes("                                   .BAS, view anything else*n")
+  writes("                                   .BAS or .BBC, view anything else*n")
   writes("Right                       ^O     into a directory*n")
   writes("Left, Backspace             ^U     up a directory*n")
   writes("Insert                      ^T     mark or unmark: Copy, Move and*n")

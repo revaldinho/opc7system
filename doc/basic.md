@@ -22,7 +22,7 @@ Decided (05/12/2026):
 | 1 | The editor (`LIST`, `RUN`, `NEW`, `OLD`, `DELETE`, `RENUMBER`, `AUTO`), integers and strings, `PRINT`, `INPUT`, `IF`, `FOR`, `REPEAT`, `GOTO`, `GOSUB`, `ON`, errors (`ON ERROR`, `ERR`, `ERL`, `REPORT`, `ERROR`) | done 05/12/2026 |
 | 2 | Arrays (`DIM`), `DATA`, `READ`, `RESTORE`; the string functions | done 05/12/2026 |
 | 3 | `DEF PROC`, `DEF FN`, parameters, `LOCAL`, recursion; `EVAL` | done 05/12/2026 |
-| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `*RENAME`, `*CDIR`, `OSCLI` | done 05/12/2026 (`OPENUP`, `*RENAME`, `*CDIR` 07/12/2026) |
+| 4 | Files: `SAVE`, `LOAD`, `CHAIN` (programs as plain text; BBC tokenised too, 11/12/2026), `OPENIN`, `OPENOUT`, `BGET#`, `BPUT#`, `PRINT#`, `INPUT#`, `CLOSE#`, `EOF#`, `PTR#`, `EXT#`; `*CAT`, `*DELETE`, `*RENAME`, `*CDIR`, `OSCLI` | done 05/12/2026 (`OPENUP`, `*RENAME`, `*CDIR` 07/12/2026) |
 | 5 | Graphics and sound-free extras: `CLS`, `MODE`, `MOVE`, `DRAW`, `PLOT`, `POINT`, `GCOL`, `CLG`, `VDU`; `TIME`, `RND` | done 05/12/2026 |
 | 6 | Real numbers: two words, BBC BASIC's 32-bit mantissa; `SIN`, `COS`, `SQR`, `LOG`... | done 06/12/2026 |
 
@@ -133,8 +133,25 @@ with `/`; `..` works), or a stream's if it has a `:` (`UART:`, `SD:path`). The C
 directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xFFF25-26), so
 `basic prog` in the CLI starts BASIC and `CHAIN`s `prog`. Run by the loader, BASIC is in the root.
 - `SAVE` writes the program as text, as `LIST` shows it but without the line numbers' padding;
-  `LOAD` and `CHAIN` read such text (a line without a number follows the one before it). The files
-  can be read with the CLI's `type`, and written with any editor.
+  `LOAD` and `CHAIN` read such text (a line without a number follows the one before it; lines may
+  end with LF, CR or both, 11/12/2026). The files can be read with the CLI's `type`, and written
+  with any editor.
+- **Tokenised files** (11/12/2026). `LOAD` and `CHAIN` take either of BBC BASIC's formats, whatever
+  the file's name: the BBC Micro's (Acorn's 6502 BASIC: 13, then each line's number high and low, its
+  length and tokens, then 13 ...; &FF at the end) and R. T. Russell's (BBC BASIC for Z80 under CP/M,
+  for Windows, the Agon Light: each line's length, number low and high, tokens, 13; a 0 length at
+  the end, then anything, such as CP/M's padding). The file is read whole into the program's memory
+  and tried as each: every line's length must lead to the next and to the end, else it is read
+  again as text. Both have our tokens and lengths, so a line needs at most its first three bytes
+  reordered. `SAVE` writes the BBC Micro's format to a name ending `.BBC` (`SAVE "PROG.BBC"`): the
+  program in memory with a 13 before it, and the BBC's line number encoding after `GOTO`. Only `PTR`, `PAGE`, `TIME`, `LOMEM` and `HIMEM` at a
+  statement's start (assigned) differ: &CF-&D3 in the BBC's, our &8F-&93 both ways; they are
+  changed on the way in and out. A program using this BASIC's own keywords (`WHILE`, `CASE`,
+  `ENDIF`, `EDIT`, `QUIT`...) can't be saved so: "Not BBC BASIC II at line n" (`ERL` n). A BBC
+  program's 6502 or Z80 assembler, MOS calls and `?&FE..` hardware won't run here. Test:
+  `ours-bbc.txt` (a round trip, the error, CR-ended text, a Z80-format file). All 26 example
+  programs in `sial/extras` (`BBC-BASIC-examples`, from BBC BASIC for Z80 under CP/M, and `AgonLight`)
+  load and list correctly (11/12/2026). `fm` opens a `.BBC` with BASIC, as a `.BAS`.
 - `OPENIN` and `OPENOUT` give a channel, 1 to 8 (`OPENIN` 0 if there is no such file). Each is a
   stream (`streams.b`) with BASIC's own count of its place, a byte read ahead for `EOF#`, and its
   name, so that `PTR#` can move back (by reading it again from the start) and, where the length isn't

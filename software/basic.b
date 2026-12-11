@@ -2923,7 +2923,7 @@ AND chopen(name, write) = VALOF                        // the new channel's numb
         IF n < 0 DO                                    // not known (cintsys): counted, on a stream of its own
         { LET s, old = plat_open(name, FALSE), input()
           n := 0
-          IF s DO { selectinput(s); UNTIL rdch() = endstreamch DO n := n + 1; endstream(s); selectinput(old) }
+          IF s DO { selectinput(s); UNTIL plat_rdbyte() = endstreamch DO n := n + 1; endstream(s); selectinput(old) }
         }
         r!ch_ext := n
       }
@@ -2958,7 +2958,7 @@ AND chrd(r) = VALOF                                    // the next byte, or ends
   TEST c = -2 THEN
   { LET old = input()
     selectinput(r!ch_scb)
-    c := rdch()
+    c := plat_rdbyte()
     selectinput(old)
   }
   ELSE r!ch_peek := -2
@@ -3099,34 +3099,164 @@ AND doinputfile() BE
 }
 
 // SAVE: the program as text, as LIST shows it but for the line numbers' padding
+// SAVE: the program as text; to a name ending .BBC, tokenised as the BBC Micro's BASIC II (11/12/2026)
 AND dosave(name) BE
 { LET l, old, oc, t0 = page, output(), count, tmptop
+  LET bbc = isbbcname(name)
+  IF bbc DO bbccheck()                                 // before the file is opened
   savescb := plat_open(name, TRUE)
   UNLESS savescb DO error(0, "Can't open the file")
   selectoutput(savescb)
+  IF bbc DO wrch(13)
   UNTIL atend(l) DO
-  { listline(l, FALSE)
+  { TEST bbc THEN bbcline(l) ELSE listline(l, FALSE)
     tmptop := t0
     l := l + linelen(l)
   }
+  IF bbc DO wrch(#xFF)
   selectoutput(old)
   endstream(savescb)
   savescb := 0
   count := oc
 }
 
-// LOAD (and CHAIN): a program as text. A line without a number follows the one before it
+AND isbbcname(s) = VALOF
+{ LET n = s%0
+  RESULTIS n >= 4 & s%(n - 3) = '.' & capitalch(s%(n - 2)) = 'B' & capitalch(s%(n - 1)) = 'B' &
+           capitalch(s%n) = 'C'
+}
+
+// The BBC's tokens are ours but for two things. PTR, PAGE, TIME, LOMEM and HIMEM at a statement's start
+// (assigned) are &CF-&D3 there, &8F-&93 (ours, both ways) elsewhere; and BASIC II hasn't this BASIC's
+// BASIC V keywords (tk_bv and a byte: WHILE, CASE, ENDIF, EDIT...) or QUIT. bbcscan walks line l's
+// text, outside strings and before REM or DATA, calling f(p, start) at each token (start TRUE at a
+// statement's start: after the line's start, a colon, THEN or ELSE, as the tokeniser has it)
+AND bbcscan(l, f) BE
+{ LET p, e, q, start = l + 3, l + linelen(l) - 1, FALSE, TRUE
+  WHILE p < e DO
+  { LET c = 0%p
+    TEST q THEN { IF c = '"' DO q := FALSE }
+    ELSE TEST c = '"' THEN q, start := TRUE, FALSE
+    ELSE TEST c = tk_lineno THEN { p := p + 3; start := FALSE }
+    ELSE
+    { IF c >= #x80 DO f(p, start)
+      IF c = tk_rem | c = tk_data BREAK
+      UNLESS c = ' ' DO start := c = ':' | c = tk_then | c = tk_else
+    }
+    p := p + 1
+  }
+}
+
+AND bbccheck() BE
+{ LET l, c = page, curline
+  UNTIL atend(l) DO { curline := l; bbcscan(l, bbcbad); l := l + linelen(l) }   // (curline: the error's line)
+  curline := c
+}
+
+AND bbcbad(p, start) BE IF 0%p = tk_bv | 0%p = tk_quit DO error(0, "Not BBC BASIC II")
+
+// line l, as the BBC has it in memory and files: its number, length and tokens, then the 13 that
+// starts the next line (the BBC's length counts that 13, as ours counts the 13 at the end). The
+// statement forms are made the BBC's in place, and put back after
+AND bbcline(l) BE
+{ bbcscan(l, bbcmark)
+  FOR i = 0 TO linelen(l) - 1 DO wrch(0%(l + i))
+  bbcscan(l, bbcunmark)
+}
+
+AND bbcmark(p, start) BE IF start & tk_ptr <= 0%p <= tk_himem DO 0%p := 0%p + #x40
+
+// LOAD (and CHAIN): a program as text, or tokenised (11/12/2026), in either of BBC BASIC's formats:
+// the BBC Micro's (Acorn's 6502 BASIC: 13, then each line's number high and low, its length and tokens
+// then 13 ...; &FF at the end) or R. T. Russell's (BBC BASIC for Z80, CP/M, Windows, the Agon: each
+// line's length, number low and high, tokens, 13; a 0 length at the end, padding after it). Both
+// lengths count the same bytes as ours. The file is read whole into the program's memory and tried as
+// each, as a line's lengths must lead to the next line and the end; else it is read again as text. A
+// text line without a number follows the one before it; lines may end with LF, CR or both
 AND doload(name) BE
-{ LET n, old, ch, t0 = 0, input(), 0, tmptop
+{ LET old, n, room = input(), 0, himem * 4 - page - 256
   loadscb := plat_open(name, FALSE)
   UNLESS loadscb DO error(214, "File not found")
   donew()
   curline := 0
+  selectinput(loadscb)
+  { LET c = plat_rdbyte()
+    IF c = endstreamch BREAK
+    IF n >= room DO { n := -1; BREAK }                 // too big for tokens: text, or No room as text
+    0%(page + n) := c
+    n := n + 1
+  } REPEAT
+  selectinput(old)
+  endstream(loadscb)
+  loadscb := 0
+  IF n > 0 & (acornprog(n) | z80prog(n)) RETURN
+  0%page, 0%(page + 1) := #xFF, #xFF                   // as text, from the start
+  top := page + 2
+  loadscb := plat_open(name, FALSE)
+  UNLESS loadscb DO error(214, "File not found")
+  textload(old)
+}
+
+// the n bytes at page as the BBC Micro's tokenised program, made ours: FALSE if they aren't one
+AND acornprog(n) = VALOF
+{ LET p, e, last = page + 1, page + n, -1
+  UNLESS 0%page = 13 RESULTIS FALSE
+  { IF p >= e RESULTIS FALSE
+    IF 0%p = #xFF BREAK
+    IF p + 3 > e RESULTIS FALSE
+    { LET k, ln = 0%(p + 2), 0%p << 8 | 0%(p + 1)
+      IF k < 4 | 0%p > #x7F | ln <= last | p + k > e RESULTIS FALSE
+      UNLESS 0%(p + k - 1) = 13 RESULTIS FALSE
+      last, p := ln, p + k
+    }
+  } REPEAT
+  movedown(page + 1, page, p - page)                   // the lines and the &FF, without the first 13
+  RESULTIS tokprog(p - 1)
+}
+
+// the same, as Russell's
+AND z80prog(n) = VALOF
+{ LET p, e, last = page, page + n, -1
+  { IF p >= e RESULTIS FALSE
+    IF 0%p = 0 BREAK
+    IF p + 3 > e RESULTIS FALSE
+    { LET k, ln = 0%p, 0%(p + 2) << 8 | 0%(p + 1)
+      IF k < 4 | 0%(p + 2) > #x7F | ln <= last | p + k > e RESULTIS FALSE
+      UNLESS 0%(p + k - 1) = 13 RESULTIS FALSE
+      last, p := ln, p + k
+    }
+  } REPEAT
+  { LET q = page                                       // each line's first three bytes in our order
+    UNTIL q = p DO
+    { LET k, lo, hi = 0%q, 0%(q + 1), 0%(q + 2)
+      0%q, 0%(q + 1), 0%(q + 2) := hi, lo, k
+      q := q + k
+    }
+  }
+  RESULTIS tokprog(p)
+}
+
+// a tokenised program's lines at page, to p: ended, and the statement forms made ours
+AND tokprog(p) = VALOF
+{ LET l = page
+  0%p, 0%(p + 1) := #xFF, #xFF
+  top := p + 2
+  UNTIL atend(l) DO { bbcscan(l, bbcunmark); l := l + linelen(l) }
+  clearvars()
+  RESULTIS TRUE
+}
+
+AND bbcunmark(p, start) BE IF #xCF <= 0%p <= #xD3 DO 0%p := 0%p - #x40
+
+AND textload(old) BE
+{ LET n, ch, t0, cr = 0, 0, tmptop, FALSE
   { LET k = 0
     selectinput(loadscb)
     { ch := rdch()
+      IF ch = '*n' & k = 0 & cr DO { cr := FALSE; LOOP }   // CR LF: one line end
+      cr := FALSE
       IF ch = endstreamch | ch = '*n' BREAK
-      IF ch = '*c' LOOP
+      IF ch = '*c' DO { cr := TRUE; BREAK }
       IF ch = 9 DO ch := ' '
       IF k >= 250 DO { selectinput(old); error(0, "Line too long") }
       k := k + 1
