@@ -238,6 +238,12 @@ key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and 
   this BASIC follows BBC BASIC II (`0.05` prints as `5E-2`, exponents aren't padded, `STR$` uses 9
   digits unless `@%`'s top byte is set).
 - `QUIT` (as in Brandy) returns to the CLI.
+- `PAGE=` (11/12/2026) sets where the program is, as the BBC's: the one already at that address if
+  there is one (each line's length leading to the next, ending in 13), else an empty one; the program
+  that was at `PAGE` stays where it is, found again by setting `PAGE` back, so two programs can be
+  kept, and a running program carries on. The address is rounded down to a word (the BBC rounds to
+  256 bytes) and must be in BASIC's memory, else "Bad PAGE" (a BBC Micro's `&1900` isn't). The
+  variables are left as they are. Test: `ours-page.txt`.
 - `LOMEM=` moves the variables (and clears them), `HIMEM=` lowers the top of memory; `*FX` is
   accepted and does nothing.
 - Files: `OPENUP` (07/12/2026) opens an existing file to read and write (0 if there is none): `PTR#`

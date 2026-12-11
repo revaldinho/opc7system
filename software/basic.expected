@@ -466,6 +466,38 @@ err 17 Escape
    10PRINT "kept"
 >RUN
 kept
+>NEW
+>10 PRINT "first"
+>P%=PAGE
+>PAGE=P%+1024
+>LIST
+>10 PRINT "second"
+>RUN
+second
+>PAGE=P%
+>LIST
+   10PRINT "first"
+>RUN
+first
+>PAGE=P%+1025:PRINT PAGE-P%
+      1024
+>LIST
+   10PRINT "second"
+>PAGE=P%:PAGE=PAGE:PRINT PAGE=P%
+        -1
+>PAGE=0
+
+Bad PAGE
+>PAGE=HIMEM
+
+Bad PAGE
+>20 PAGE=P%+1024:PRINT "still running"
+>RUN
+first
+still running
+>LIST
+   10PRINT "second"
+>PAGE=P%
 >PRINT 0.05, 0.005, 1.5E-7, 1E-10, 1/7000
       5E-2      5E-3    1.5E-7     1E-101.42857143E-4
 >PRINT 1E38, -2.5E20, 1E100, 1E300*10

@@ -69,6 +69,7 @@ MANIFEST {
 STATIC {
   page = 0; top = 0; himem = 0; lomem = 0; vartop = 0     // page, top: bytes; himem, lomem, vartop: words
   memtop = 0                                               // the top of BASIC's memory (a word address)
+  memstart = 0                                             // and its bottom
   ptr = 0; curline = 0; count = 0; prwidth = 0               // curline 0: the immediate line; width: WIDTH (0 none)
   errnum = 0; errline = 0; errmsg = 0; errbuf = 0
   errlev = 0; errlab = 0; endlab = 0; quitlab = 0
@@ -313,6 +314,26 @@ AND donew() BE
   0%page, 0%(page + 1) := #xFF, #xFF
   top := page + 2
   clearvars()
+}
+
+// PAGE=n (11/12/2026): where the program is, as the BBC's: the one at n if there is one there, else an
+// empty one; the program that was at PAGE stays where it is (PAGE set back finds it), and the variables
+// stay. n is rounded down to a word (the BBC rounds to 256 bytes), and must be in BASIC's memory
+AND setpage(n) BE
+{ LET l = 0
+  n := n & -4
+  UNLESS memstart * 4 <= n & n + 256 <= himem * 4 DO error(0, "Bad PAGE")
+  page, l := n, n
+  UNTIL atend(l) DO
+  { LET k = linelen(l)
+    IF k < 4 | 0%l > #x7F | l + k > himem * 4 - 2 | 0%(l + k - 1) ~= 13 DO
+    { 0%page, 0%(page + 1) := #xFF, #xFF                // not a program: an empty one
+      l := page
+      BREAK
+    }
+    l := l + linelen(l)
+  }
+  top := l + 2
 }
 
 AND doold() BE
@@ -1579,6 +1600,7 @@ AND start() = VALOF                                  // (mid-file: the native bu
   mem := getvec(words)
   UNLESS mem DO { writes("OPC7 BASIC: no memory*n"); RESULTIS 20 }
   page := mem * 4
+  memstart := mem                                      // (PAGE= may move page)
   himem := mem + words
   memtop := himem
   tmpbase := tmpvec
@@ -2706,6 +2728,7 @@ AND execute() = VALOF
         CASE tk_quit: longjump(errlev, quitlab)
         CASE tk_cls: plat_cls(); count := 0; ENDCASE
         CASE tk_mode: domode(intexpr()); ENDCASE
+        CASE tk_page: expect('=', 4, "Mistake"); setpage(intexpr()); ENDCASE
         CASE tk_lomem: CASE tk_himem:                     // LOMEM= (the variables move: all are cleared), HIMEM=
         { LET w = 0
           expect('=', 4, "Mistake")
