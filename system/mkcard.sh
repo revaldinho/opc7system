@@ -6,7 +6,9 @@
 # sial/basic or cg/basic (a name with a directory isn't looked for in the root). BASIC programs too
 # (08/12/2026): the demos (software/basicdemos), the PCW benchmarks (software/basictests/PCW, in PCW/), and
 # those kept outside the repository, in ../../extras (EXTRAS), when they are there: ClockSP5, the StarDot
-# benchmarks (RSelpBM's one-colour version), the BBC Literacy Project's 3D plot, and Examples/ (09/12/2026).
+# benchmarks (RSelpBM's one-colour version), the BBC Literacy Project's 3D plot, and Examples/ (09/12/2026);
+# and in BBC/, tokenised BBC BASIC programs: BBC-BASIC-examples/ (BBC BASIC for Z80 under CP/M), AgonLight/
+# (the Agon's demos) and BBC-BASIC-jgh/ (BBC Micro ones), as they are (11/12/2026).
 d=$(cd "$(dirname "$0")" && pwd); out=${1:-$d/build/card}
 PROGS="hello sortdemo viddemo sphere7 kochcurve dragoncurves screenspeed sddir kbtest basic"
 mkdir -p $out
@@ -31,5 +33,9 @@ for f in ClockSP5/ClockSP5.bas:CLOCKSP5.BAS StarDotBMs/RStextBM.bas:RSTEXTBM.BAS
          Examples/enigma.bas:enigma.bas Examples/pi-spigot.bas:pi-spigot.bas Examples/terrain.bas:terrain.bas; do   # (not the repository's)
   if [ -e $extras/${f%%:*} ]; then cp $extras/${f%%:*} $out/${f#*:}; else echo "mkcard.sh: no $extras/${f%%:*}, left out"; fi
 done
-( cd $out; ls -l *.BIN *.BAS *.bas SIAL CG PCW 2>/dev/null | awk '/:$/ {print} /^-/ {print "  " $9, $5}' )
+mkdir -p $out/BBC
+for g in BBC-BASIC-examples AgonLight BBC-BASIC-jgh; do
+  if [ -d $extras/$g ]; then cp $extras/$g/* $out/BBC/; else echo "mkcard.sh: no $extras/$g, left out"; fi
+done
+( cd $out; ls -l *.BIN *.BAS *.bas SIAL CG PCW BBC 2>/dev/null | awk '/:$/ {print} /^-/ {print "  " $9, $5}' )
 echo "mkcard.sh: copy $out's files to the card's root"
