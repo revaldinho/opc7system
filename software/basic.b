@@ -1005,14 +1005,46 @@ AND rhorn(x, c, n) = VALOF                             // c!0 + c!1 x + ... + c!
   RESULTIS s
 }
 
+// x = m * 2^ep: its root is that of N = m * 2^32 (or 2^31, ep odd) times 2^((ep - 32) / 2) (or
+// (ep - 31) / 2). N's root r, rounded: the top 16 bits (s) a pair of N's bits at a time, the rest a
+// Newton step (from above) from s, then corrected (at most 3 times), and rounded (N - r^2 > r)
 AND fsqr(x) = VALOF
-{ LET g = 0
-  IF x!0 = 0 RESULTIS x
+{ LET v = VEC 1
+  LET m, ep = x!0, rex(x) - 32
+  LET hi, lo, s, rem, q, r, er, dh, dl = m, 0, 0, 0, 0, 0, ep / 2 + 16, 0, 0
+  IF m = 0 RESULTIS x
   IF rsg(x) DO error(21, "-ve root")
-  rm, re, rs := signbit, fdiv(rex(x), 2) + 1, 0
-  g := mkreal()
-  FOR i = 1 TO 6 DO g := rscale2(radd(g, rdiv(x, g), 0), -1)
-  RESULTIS g
+  IF (ep & 1) ~= 0 DO hi, lo, er := m >> 1, m << 31, (ep - 31) / 2 + 32
+  FOR i = 30 TO 0 BY -2 DO
+  { LET t = ?
+    rem, s := rem << 2 | ((hi >> i) & 3), s << 1
+    t := s + s + 1
+    IF rem >= t DO rem, s := rem - t, s + 1
+  }
+  rem := rem << 15 | lo >> 17                          // rem * 2^32 + lo, over 2s * 2^16
+  q := ((rem >> 1) / s) << 1                           // (unsigned)
+  IF rem - q * s >= s DO q := q + 1
+  IF q > #xFFFF DO q := #xFFFF
+  r := s << 16 | q
+  sq64(r, v)
+  WHILE ult(hi, v!0) | v!0 = hi & ult(lo, v!1) DO { r := r - 1; sq64(r, v) }
+  dl, dh := lo - v!1, hi - v!0 - (ult(lo, v!1) -> 1, 0)  // N - r^2 (33 bits)
+  IF dh > (r >> 31) | dh = (r >> 31) & ult(r << 1, dl) DO   // > 2r: r one too small
+  { r := r + 1; sq64(r, v)
+    dl, dh := lo - v!1, hi - v!0 - (ult(lo, v!1) -> 1, 0)
+  }
+  IF dh > 0 | ult(r, dl) DO r := r + 1
+  TEST r = 0 THEN rm, re := signbit, er + 1 ELSE rm, re := r, er   // (rounded up to 2^32)
+  rs := 0
+  RESULTIS mkreal()
+}
+AND sq64(r, v) BE                                      // r * r (unsigned) into v!0 (high), v!1
+{ LET a1, a0 = r >> 16, r & #xFFFF
+  LET p0, p1 = a0 * a0, a0 * a1
+  LET mid = p1 + p1
+  LET lo = p0 + (mid << 16)
+  v!0 := a1 * a1 + (mid >> 16) + (ult(mid, p1) -> #x10000, 0) + (ult(lo, p0) -> 1, 0)
+  v!1 := lo
 }
 
 AND fsincos(x, c) = VALOF                              // sin x (c 0) or cos x (c 1)
@@ -2857,6 +2889,9 @@ AND dogcol() BE                                         // GCOL action, colour (
   TEST nextc() = ',' THEN { ptr := ptr + 1; c := intexpr() } ELSE c, a := a, 0
   setgcol(a, c)
 }
+AND skiptint() BE                                      // TINT t after GCOL or COLOUR: ignored
+  IF nextc() = 'T' & 0%(ptr + 1) = 'I' & 0%(ptr + 2) = 'N' & 0%(ptr + 3) = 'T' & ~isalnum(0%(ptr + 4)) DO
+  { ptr := ptr + 4; intexpr() }                        // (BBC BASIC for Windows' and the Agon's)
 AND setgcol(a, c) BE
   TEST (c & 128) ~= 0 THEN bgcol, bgact := c & 127, a
   ELSE { fgcol, fgact := c, a; plat_pen(c, a) }
@@ -2889,9 +2924,6 @@ AND gplot(k, x, y) BE
       CASE 18: CASE 19:
       { LET dx, dy = ax - gx, ay - gy
         LET r = isqrt(dx * dx + dy * dy)
-AND skiptint() BE                                      // TINT t after GCOL or COLOUR: ignored
-  IF nextc() = 'T' & 0%(ptr + 1) = 'I' & 0%(ptr + 2) = 'N' & 0%(ptr + 3) = 'T' & ~isalnum(0%(ptr + 4)) DO
-  { ptr := ptr + 4; intexpr() }                        // (BBC BASIC for Windows' and the Agon's)
         gellipse(gx, gy, r, r, 0, (k >> 3) = 19, pm)
         ENDCASE
       }

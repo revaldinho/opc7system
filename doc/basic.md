@@ -181,8 +181,9 @@ set one at a time.
 - The functions reduce their argument, then sum a short series by Horner's rule with the
   coefficients as packed reals: `SIN` and `COS` from x less a multiple of pi/2 (in two parts, so the
   reduction is accurate), `EXP` from x less a multiple of ln 2, `LN` from the mantissa in [0.71,
-  1.42), `ATN` reduced below tan 15 degrees; `SQR` by Newton's method; `TAN`, `ASN`, `ACS`, `LOG`,
-  `DEG` and `RAD` from those. They are within one or two units of the last bit.
+  1.42), `ATN` reduced below tan 15 degrees; `TAN`, `ASN`, `ACS`, `LOG`, `DEG` and `RAD` from those.
+  They are within one or two units of the last bit. `SQR` is exact, correctly rounded: the mantissa's
+  integer square root (12/12/2026; Newton's method on reals before, 3.5 times slower).
 - `PRINT#` writes a real as `&FF`, the mantissa (its sign in the top bit, low byte first) and the
   exponent + 128, as BBC BASIC does.
 - `basicdemos/sphere.bas` (the program used to compare piTubeDirect and Beeb816 in BBC BASIC; with
@@ -205,9 +206,9 @@ MODE, MODE INFO), so BCPL programs have the same.
   clears the screen, shows the cursor, and resets the colours, the pen and the origin.
 - `GCOL a,c` (or `GCOL c`): c < 128 the foreground, else the background (c - 128); a BBC BASIC's
   action (0 store, 1 OR, 2 AND, 3 EOR, 4 invert). With one bit a pixel, a colour's bit 0 is the pixel.
-- `PLOT k,x,y`: k & 4 absolute (else from the last point), k & 3 nothing (a move), the foreground,
   `TINT t` after it (or after `COLOUR`), BBC BASIC for Windows' and the Agon's, is accepted and
   ignored (12/12/2026).
+- `PLOT k,x,y`: k & 4 absolute (else from the last point), k & 3 nothing (a move), the foreground,
   invert, the background. The shapes: k 0-31 lines (dotted ones solid; 8-15, "without the last point",
   draw it), 64-71 a point, 80-87 a triangle with the last two points, 96-103 a rectangle from the
   last point; as the Master's and the BBC Micro's Graphics Extension ROM (11/12/2026), 144-151 a
