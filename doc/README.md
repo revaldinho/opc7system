@@ -8,7 +8,8 @@ Documents:
 
 - [manual.md](manual.md): the OPC7HP manual, the instruction set (a page for each instruction)
 - [firmware.md](firmware.md): the firmware guide, every jump block call
-- [basic.md](basic.md): OPC7 BASIC
+- [basic-reference.md](basic-reference.md): the OPC7 BASIC reference guide, every keyword
+- [basic.md](basic.md): OPC7 BASIC's design, how it works, and its tests
 - [storage.md](storage.md): the SD card, FAT, boot and CLI
 - [wiring.md](wiring.md): wiring the VGA and PS/2
 - [jumpblock.md](jumpblock.md): the jump block's design

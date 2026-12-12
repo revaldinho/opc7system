@@ -2,7 +2,8 @@
 
 A BBC BASIC-like interpreter, written from scratch in BCPL (`software/basic.b`), run from the CLI as
 `BASIC.BIN`, so that it has the memory from 0x20000 up. The CLI keeps the file management (renaming,
-directories); BASIC is a language.
+directories); BASIC is a language. For using it, see the reference guide, [basic-reference.md](basic-reference.md);
+this is how it was made and works.
 
 Decided (05/12/2026):
 - **The language:** BBC BASIC's, not a tiny BASIC. Its keywords, token values, operator precedence,

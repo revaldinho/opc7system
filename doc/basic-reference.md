@@ -1,0 +1,459 @@
+# OPC7 BASIC: reference guide (12/12/2026)
+
+OPC7 BASIC is BBC BASIC II with additions from later BBC BASICs, so that programs written for the BBC
+Micro, the Master, RISC OS, BBC BASIC for Windows, the Z80 under CP/M and the Agon Light run on it.
+This is a reference for using it. How it works inside, why things are as they are, and the tests
+are in [basic.md](basic.md).
+
+Where a feature comes from, if not BBC BASIC II, is shown in the **From** column:
+
+| Mark | Source |
+|---|---|
+| (blank) | BBC BASIC II, the BBC Micro's |
+| M | the BBC Master (BASIC IV) or the BBC Micro's Graphics Extension ROM |
+| V | BBC BASIC V, RISC OS's (and Matrix Brandy's) |
+| R | R. T. Russell's BBC BASICs: for Windows, for the Z80, the Agon Light's |
+| O | OPC7 BASIC's own |
+
+Keywords are upper case only: `print` is a variable's name, not `PRINT`.
+
+## 1. Starting and leaving
+
+| | |
+|---|---|
+| `basic` | at the CLI: start BASIC with no program |
+| `basic name` | at the CLI: start BASIC and `CHAIN` the program `name` |
+| Enter on a `.BAS` or `.BBC` file | in `fm`, the file manager: the same |
+| `QUIT` | back to the CLI (V) |
+
+BASIC has the memory from 0x20000 up.
+
+**Typing a line.** A line with a number is put in the program, replacing any line with that
+number; a number alone deletes that line. A line without a number runs at once. Lines are edited
+with the CLI's line editor: Left and Right move, typing inserts, Backspace and Delete delete, and
+Up and Down bring back the last 8 lines typed. The keys, with their Ctrl equivalents, are in
+[storage.md](storage.md), section 5. Esc stops a running program ("Escape") and, at the prompt,
+starts a new line.
+
+Abbreviations as on the BBC Micro work when typing: `P.` for `PRINT`, `L.` for `LIST` and the
+like. They are stored as the full keyword.
+
+## 2. Commands
+
+These are mostly typed at the prompt, but most can be used in a program too.
+
+| Command | | From |
+|---|---|---|
+| `AUTO [start[,step]]` | number the lines typed, from `start` (10), by `step` (10); Esc ends it | |
+| `CHAIN "name"` | `LOAD`, then `RUN` | |
+| `CLEAR` | forget all variables (except `A%`-`Z%` and `@%`) | |
+| `DELETE a,b` | delete lines `a` to `b` | |
+| `EDIT n` | put line `n` into the next prompt's line, to edit and enter again; a new number makes a copy | V |
+| `LIST [a][,b]` | list the program, or line `a`, or lines `a` to `b` (`LIST ,b`, `LIST a,`) | |
+| `LOAD "name"` | load a program: text, or tokenised in the BBC Micro's or R. T. Russell's format (found from the contents) | O (tokenised: R) |
+| `NEW` | start a new program | |
+| `OLD` | bring back the program after `NEW` | |
+| `RENUMBER [start[,step]]` | number the lines from `start` (10) by `step` (10), and the `GOTO`s and the like with them | |
+| `RUN` | clear the variables and run the program from its start | |
+| `SAVE "name"` | save the program as text; to a name ending `.BBC`, tokenised in the BBC Micro's format | O |
+
+`SAVE "x.BBC"` refuses a program that uses keywords BBC BASIC II hasn't (`WHILE`, `CASE`, `ENDIF`,
+`EDIT`, `QUIT`...): "Not BBC BASIC II at line n".
+
+**Star commands**, at the start of a statement (`*CAT`), or from a string with `OSCLI`:
+
+| Command | |
+|---|---|
+| `*CAT [dir]`, `*. [dir]` | list a directory |
+| `*CDIR name` | make a directory |
+| `*DELETE name` | delete a file or an empty directory |
+| `*RENAME from to` | rename a file or directory, or move it to another directory |
+| `*FX ...` | accepted, does nothing |
+
+A name with spaces goes in double quotes. Other star commands give "Bad command": the CLI does the
+rest.
+
+## 3. Numbers, strings and variables
+
+**Numbers.** Integers are 32 bits. Reals have BBC BASIC's 32-bit mantissa, about 9 significant digits,
+but a wider range: about 1E-300 to 1E300 (the BBC's ends near 1.7E38).
+- `&1F` is hexadecimal; `%1011` is binary (V).
+- `+`, `-` and `*` of integers give an integer, or a real if it would overflow.
+- `/` and `^` always give a real.
+- `DIV`, `MOD` and the logical operators work on integers, truncating reals.
+- Assigning a real to an integer variable truncates it (`A%=2.7` makes 2).
+
+**Strings** are up to 255 characters. In a string constant, `""` is one `"`.
+
+**Variables.** A name starts with a letter or `_`, then letters, digits, `_` or `` ` ``. The type
+comes from its last character:
+
+| Name | Type |
+|---|---|
+| `count`, `X` | real |
+| `count%`, `X%` | integer |
+| `name$` | string |
+
+`A%` to `Z%` and `@%` always exist, and keep their values through `RUN`, `CLEAR`, `NEW` and `LOAD`.
+`@%` sets how `PRINT` shows numbers, as on the BBC Micro. Other variables are created by assigning
+to them: using one first gives "No such variable".
+
+**Arrays.** `DIM A(10)`, `DIM B%(3,4)`, `DIM N$(20)`: each subscript from 0 to the size given, up to
+10 dimensions. `DIM P% 100` (no brackets) reserves room for at least 101 bytes and sets `P%` to its
+address, a word's.
+
+**Memory.** `?a` is the byte at address `a`, and `!a` the 32-bit word (4 bytes, low first); both can be
+assigned (`?a=65`, `!a=&12345678`) and take an offset (`a?3`, `a!4`). Addresses are byte addresses,
+as `PAGE` and `DIM` give. The `$` and `|` indirection operators aren't supported.
+
+## 4. Operators
+
+From the lowest priority to the highest:
+
+| Priority | Operators |
+|---|---|
+| 1 | `OR`, `EOR` |
+| 2 | `AND` |
+| 3 | `=`, `<>`, `<`, `>`, `<=`, `>=`; the shifts `<<`, `>>` (arithmetic), `>>>` (logical) (V) |
+| 4 | `+`, `-` |
+| 5 | `*`, `/`, `DIV`, `MOD` |
+| 6 | `^` |
+
+Before an operand: `-`, `+`, `NOT`, `?`, `!`. A comparison gives `TRUE` (-1) or `FALSE` (0). `+`
+joins strings, and strings compare as their characters do.
+
+## 5. Statements
+
+| Statement | | From |
+|---|---|---|
+| `BPUT#c, n` | write byte `n` to channel `c` | |
+| `BPUT#c, s$[;]` | write the string, then a newline unless `;` follows | V |
+| `CALL a` | run machine code at word address `a` (see section 9) | O |
+| `CASE v OF` ... `WHEN a,b:` ... `OTHERWISE` ... `ENDCASE` | choose by value; `CASE ... OF` ends its line, each `WHEN` and `OTHERWISE` starts one | V |
+| `CLG` | clear the graphics screen to the background colour | |
+| `CLOSE#c` | close channel `c`; `CLOSE#0` closes all | |
+| `CLS` | clear the screen | |
+| `COLOUR l,p` / `COLOUR l,r,g,b` | set logical colour `l` to physical colour `p`, or to red, green and blue (0-255) | R |
+| `COLOUR c` | accepted and ignored (text has one pair of colours) | |
+| `DATA a, b, ...` | values for `READ` | |
+| `DEF FNname(params)` ... `=value` | define a function; it returns with `=` | |
+| `DEF PROCname(params)` ... `ENDPROC` | define a procedure | |
+| `DIM ...` | arrays, or bytes of memory (section 3) | |
+| `DRAW x,y` | a line to `x,y` (`PLOT 5`) | |
+| `END` | end the program | |
+| `ENDPROC` | return from a procedure | |
+| `ENVELOPE ...`, `SOUND ...` | accepted and ignored: there is no sound | |
+| `ERROR n, s$` | raise error `n` with message `s$` | V |
+| `FOR v = a TO b [STEP s]` ... `NEXT [v][,w]` | a counted loop; `NEXT v, w` (or `NEXT,`) ends two | |
+| `GCOL [a,] c [TINT t]` | the graphics colour and action (section 7); `TINT` is ignored | (`TINT` R) |
+| `GOSUB n` ... `RETURN` | call the subroutine at line `n` | |
+| `GOTO n` | go to line `n` | |
+| `IF c THEN ... ELSE ...` | on one line; `THEN` or `ELSE` may be a line number | |
+| `IF c THEN` / `ELSE` / `ENDIF` | over several lines: `THEN` ends its line, `ELSE` and `ENDIF` start theirs | V |
+| `INPUT [prompt] v, ...` | read values typed; prompts as `PRINT`'s, including `TAB(x,y)`, `SPC` and `'` | (`TAB` M) |
+| `INPUT LINE [prompt] v$` | read a whole line, commas and spaces included | |
+| `INPUT#c, v, ...` | read values `PRINT#` wrote | |
+| `[LET] v = e` | assign | |
+| `LOCAL v, ...` | make variables local to a `PROC` or `FN` | |
+| `MODE n` | change mode and clear the screen (section 7) | |
+| `MOVE x,y` | move the graphics cursor (`PLOT 4`) | |
+| `ON n GOTO a, b, ... [ELSE ...]` | go to the `n`th line number; `GOSUB` too | |
+| `ON ERROR ...` / `ON ERROR OFF` | statements to run on an error / back to reporting errors | |
+| `OSCLI s$` | a star command from a string | |
+| `PLOT k,x,y` | draw (section 7) | |
+| `PRINT ...` | print (below) | |
+| `PRINT#c, e, ...` | write numbers and strings to channel `c` | |
+| `PROCname(args)` | call a procedure | |
+| `READ v, ...` | read the next `DATA` values | |
+| `REM ...` | a comment | |
+| `REPEAT` ... `UNTIL c` | loop until `c` is true | |
+| `REPORT` | print the last error's message | |
+| `RESTORE [n]` | `READ` from the start, or from line `n` | |
+| `STOP` | stop with the error "STOP" | |
+| `TRACE ...` | accepted and ignored | |
+| `VDU a, b; ...` | send bytes to the screen, a word (two bytes) for each followed by `;` (section 7) | |
+| `WHILE c` ... `ENDWHILE` | loop while `c` is true, tested at the top | V |
+| `WIDTH n` | a new line after `n` characters printed; `WIDTH 0` none | |
+
+**Assigning to the system's values:**
+
+| | |
+|---|---|
+| `HIMEM=a` | lower the top of BASIC's memory |
+| `LOMEM=a` | move the variables (and clear them) |
+| `PAGE=a` | use the program at `a`, or an empty one there; the old one stays where it was (word-aligned; "Bad PAGE" outside BASIC's memory) |
+| `PTR#c=n` | move in a file; past the end, the file is extended with zeros |
+| `TIME=n` | set the clock |
+
+**`PRINT`'s items:**
+
+| Item | |
+|---|---|
+| `;` | no gap; at the end, no new line |
+| `,` | to the next field (`@%`'s width) |
+| `'` | a new line |
+| `~` | the next number in hexadecimal |
+| `TAB(x)` | to column `x` (a new line first if past it) |
+| `TAB(x,y)` | to column `x`, row `y` |
+| `SPC n` | `n` spaces |
+
+## 6. Functions and values
+
+**Arithmetic**
+
+| Function | |
+|---|---|
+| `ABS x` | absolute value |
+| `ACS x`, `ASN x`, `ATN x` | inverse cosine, sine and tangent, in radians |
+| `COS x`, `SIN x`, `TAN x` | in radians |
+| `DEG x`, `RAD x` | radians to degrees, and back |
+| `EXP x` | e to the power `x` |
+| `INT x` | the integer at or below `x` |
+| `LN x`, `LOG x` | natural logarithm, base-10 logarithm |
+| `PI` | 3.14159265 |
+| `RND` | a random 32-bit integer |
+| `RND(n)` | `n` > 1: an integer from 1 to `n`; 1: a real from 0 to below 1; 0: the last again; negative: sets the seed |
+| `SGN x` | -1, 0 or 1 |
+| `SQR x` | square root (exactly rounded) |
+
+**Strings**
+
+| Function | |
+|---|---|
+| `ASC s$` | the first character's code (-1 for "") |
+| `CHR$ n` | the character with code `n` |
+| `EVAL s$` | the value of the expression in `s$` |
+| `INSTR(s$, t$[, start])` | where `t$` is in `s$`, from position `start` (1), or 0 |
+| `LEFT$(s$, n)`, `RIGHT$(s$, n)` | the first or last `n` characters |
+| `LEN s$` | the length |
+| `MID$(s$, start[, n])` | `n` characters (or the rest) from position `start` |
+| `STR$ x`, `STR$~ x` | a number as a string, in decimal or hexadecimal |
+| `STRING$(n, s$)` | `s$` repeated `n` times |
+| `VAL s$` | the number at the start of `s$` |
+
+**Input**
+
+| Function | |
+|---|---|
+| `GET`, `GET$` | wait for a key: its code, or as a string |
+| `INKEY(n)`, `INKEY$(n)` | wait up to `n` centiseconds for a key: its code or -1, or the key as a string or "" |
+
+`INKEY` with a negative number (scanning for a particular key) always gives 0 (`INKEY$`: "").
+
+**Files**
+
+| Function | |
+|---|---|
+| `OPENIN name$` | open a file to read: its channel, 1-8, or 0 if there's no such file |
+| `OPENOUT name$` | make a new, empty file, open to write and to read back |
+| `OPENUP name$` | open an existing file to read and write (0 if there's none) |
+| `BGET#c` | the next byte (at the end, &FE, then the error "Eof") |
+| `EOF#c` | `TRUE` at the end of the file |
+| `EXT#c` | the file's length |
+| `PTR#c` | the place in the file |
+
+**The system**
+
+| Value | |
+|---|---|
+| `ADVAL n` | 0 (no analogue inputs or buffers) |
+| `COUNT`, `POS` | the number of characters printed since the last new line |
+| `ERL`, `ERR` | the last error's line and number |
+| `FALSE`, `TRUE` | 0 and -1 |
+| `HIMEM`, `LOMEM`, `PAGE`, `TOP` | the top of memory, the start of the variables, the program's start and end (byte addresses) |
+| `POINT(x,y)` | the colour of the pixel at `x,y`, or -1 off the screen |
+| `TIME` | centiseconds since it was set |
+| `USR a` | run machine code at word address `a`, giving its r1 (section 9) | 
+| `VPOS` | always 0 |
+
+## 7. Graphics
+
+**Coordinates** are the BBC Micro's: 0 to 1279 across and 0 to 1023 up the screen, whatever the
+mode. They are scaled to the screen's pixels, so a circle is round.
+
+**Modes.** `MODE n` (or `VDU 22,n`) uses mode `n` if the system has it. The Tang Nano 20K has only
+mode 0: 512 x 256 pixels, 64 x 32 characters, two colours. Any other mode is mapped (O): a shadow
+mode (128-135) as its own number, else mode 0. So programs written for the BBC Micro's modes 1-7 or
+the Agon's modes run unchanged. `MODE` clears the screen, shows the cursor, and resets the colours,
+the graphics origin and the pen.
+
+**Colours.** With two colours, a colour's lowest bit decides the pixel. `GCOL a,c` sets the
+foreground colour `c` (`c` + 128: the background) and the action `a`:
+
+| `a` | Action |
+|---|---|
+| 0 | store |
+| 1 | OR |
+| 2 | AND |
+| 3 | EOR |
+| 4 | invert |
+
+What logical colours 0 and 1 look like is set by `VDU 19` or `COLOUR`, below.
+
+**`PLOT k,x,y`.** `k AND 4` means absolute coordinates (otherwise relative to the last point).
+`k AND 3` picks how to draw:
+
+| `k AND 3` | Draws with |
+|---|---|
+| 0 | nothing (a move) |
+| 1 | the foreground colour |
+| 2 | inverting |
+| 3 | the background colour |
+
+The shape is `k` minus `k AND 7`:
+
+| `k` | Shape | From |
+|---|---|---|
+| 0-31 | a line from the last point (dotted lines are drawn solid) | |
+| 64-71 | a point | |
+| 80-87 | a filled triangle, with the last two points | |
+| 96-103 | a filled rectangle, the last point the opposite corner | |
+| 144-151 | a circle's outline: centred on the last point, through `x,y` | M |
+| 152-159 | a filled circle | M |
+| 192-199 | an ellipse's outline: centred on the point before last; the last point on it, level with the centre; `x,y` its top (which slants it) | M |
+| 200-207 | a filled ellipse | M |
+
+Other shapes only move. `MOVE x,y` is `PLOT 4,x,y`, and `DRAW x,y` is `PLOT 5,x,y`.
+
+**`VDU` codes** acted on (the others below 32 are taken with their parameters and ignored):
+
+| Code | |
+|---|---|
+| 12 | `CLS` |
+| 16 | `CLG` |
+| 18,a,c | `GCOL a,c` |
+| 19,l,p,r,g,b | the palette: logical colour `l` (0 or 1) shows as physical colour `p` (0-7; 8-15 as 0-7, steady), or with `p` 16 (V, R) or 255 (the Agon) as the red, green and blue that follow (each on from 128) |
+| 22,n | `MODE n` |
+| 23,1,n | the text cursor: `n` 0 hides it, other values show it |
+| 25,k,x;y; | `PLOT k,x,y` |
+| 26 | the graphics origin back to 0,0 |
+| 29,x;y; | the graphics origin |
+| 30 | the text cursor home |
+| 31,x,y | `TAB(x,y)` |
+| 8, 9, 10, 11, 13 | the text cursor left, right, down, up, to the line's start |
+| 32 and up | printed |
+
+`COLOUR l,p` is `VDU 19,l,p,0,0,0`, and `COLOUR l,r,g,b` is `VDU 19,l,16,r,g,b` (R).
+
+## 8. Files
+
+A file's name is the card's, from the CLI's current directory (from the root if it starts with `/`;
+`..` is the parent). A name with a `:` is a stream instead: `UART:` the serial port, `SD:path` a file.
+
+- Programs: `SAVE`, `LOAD`, `CHAIN` (section 2). Text files can be read with the CLI's `type` and
+  written with any editor; lines may end with LF, CR or both.
+- Data: open a channel with `OPENIN`, `OPENOUT` or `OPENUP` (up to 8 open), then `BGET#`, `BPUT#`,
+  `INPUT#`, `PRINT#`, `PTR#`, `EXT#`, `EOF#`, and `CLOSE#` at the end. Files still open are closed when
+  BASIC ends.
+- `PRINT#` writes in BBC BASIC's format, so files made on the BBC can be read: an integer is &40 and
+  its 4 bytes, high first; a real &FF and its 5 bytes; a string 0, its length and its characters,
+  last first.
+
+## 9. Machine code and the assembler (O)
+
+OPC7 BASIC assembles OPC7 code, not 6502, Z80 or ARM. `[` starts assembly and `]` ends it. The
+statements are separated by `:` or line ends, and the mnemonics are lower case:
+
+```
+10 REM USR(sum) is A%+(A%-1)+...+1
+20 DIM code% 100
+30 FOR pass=0 TO 2 STEP 2
+40 P%=code% DIV 4
+50 [OPT pass
+60 .sum mov r4, r0        \ the total
+70 .loop add r4, r1       ; add r1, then count it down
+80 sub r1, r0, 1:nz.lmov pc, loop
+90 mov r1, r4
+100 mov pc, r13
+110 ]
+120 NEXT
+130 A%=100:PRINT USR(sum)
+```
+
+This prints 5050. The two passes (`OPT 0`, then `OPT 2`) let `loop` be used before it is defined.
+
+- `P%`, labels, `CALL` and `USR` take **word** addresses: hence `P%=code% DIV 4`.
+- `.label` sets the variable `label` to `P%`.
+- `OPT n` controls the pass: 1 lists the code, 2 reports errors, 4 stores the code at `O%`.
+- `EQUD` stores words and `EQUS` strings; `\` or `;` starts a comment.
+- `CALL` and `USR` pass `A%` to `G%` in r1 to r7. `USR` gives r1 back. The code returns with
+  `mov pc, r13`, keeping r8-r12 and r14.
+- A BBC Micro program's calls to the MOS (`CALL &FFEE` and the like) give an error naming the call,
+  such as "OSWORD not supported".
+
+The details are in [basic.md](basic.md), and the instructions in the OPC7 manual ([manual.md](manual.md)).
+
+## 10. Errors
+
+An error stops the program and prints its message and line, unless `ON ERROR` is set. `ERR` and
+`ERL` give its number and line, and `REPORT` prints its message.
+
+| Number | Message |
+|---|---|
+| 0 | errors without a number: "No room", "STOP", "Bad PAGE", "Bad HIMEM", "Bad LOMEM", "Silly", "Line too long", "Out of range", "Not BBC BASIC II", "Can't open the file", "Not open for reading", "Not open for writing", "Bad address", "CALL parameters not supported", "OS... not supported", and the assembler's: "Bad mnemonic", "Bad operand", "Bad predicate", "Register expected" |
+| 4 | Mistake |
+| 5 | Missing , |
+| 6 | Type mismatch |
+| 7 | No FN |
+| 9 | Missing " |
+| 10 | Bad DIM |
+| 11 | DIM space |
+| 12 | Not LOCAL |
+| 13 | No PROC |
+| 14 | Array |
+| 15 | Subscript |
+| 16 | Syntax error |
+| 17 | Escape |
+| 18 | Division by zero |
+| 19 | String too long |
+| 20 | Too big |
+| 21 | -ve root |
+| 22 | Log range |
+| 23 | Accuracy lost |
+| 24 | Exp range |
+| 25 | Bad MODE |
+| 26 | No such variable |
+| 27 | Missing ) |
+| 28 | Bad hex |
+| 29 | No such FN/PROC |
+| 30 | Bad call |
+| 31 | Arguments |
+| 32 | No FOR |
+| 33 | Can't match FOR |
+| 34 | FOR variable |
+| 35 | Too many FORs |
+| 36 | No TO |
+| 37 | Too many GOSUBs |
+| 38 | No GOSUB |
+| 39 | ON syntax |
+| 40 | ON range |
+| 41 | No such line |
+| 42 | Out of DATA |
+| 43 | No REPEAT |
+| 44 | Too many REPEATs |
+| 45 | Missing # |
+| 46 | Not in a 'WHILE' loop |
+| 47 | Cannot find 'ENDCASE' |
+| 48 | 'OF' missing |
+| 49 | Cannot find 'ENDWHILE' matching this 'WHILE'; Cannot find matching 'ENDIF' for this 'IF' or 'ELSE' |
+| 180 | Dir not empty |
+| 189 | Access violation |
+| 192 | Too many open files |
+| 196 | File exists |
+| 198 | Disc full |
+| 204 | Bad name |
+| 214 | File not found |
+| 220 | Syntax (a star command without its name) |
+| 222 | Channel |
+| 223 | Eof |
+| 254 | Bad command |
+
+## 11. Not supported, or different
+
+- No sound: `SOUND` and `ENVELOPE` are checked, then ignored.
+- `TRACE` and `COLOUR c` are ignored. `VPOS` is always 0, and `INKEY` with a negative number always 0.
+- `CALL` takes no parameter list after the address.
+- No `$` or `|` indirection. `LEFT$` and `RIGHT$` need their second argument.
+- A BBC program's 6502 or Z80 assembler, its MOS calls, and its `?&FE..` hardware accesses won't work.
+- `PRINT` prints numbers as BBC BASIC II does (`0.05` as `5E-2`). Matrix Brandy, which uses 64-bit
+  doubles, can differ in the ninth digit.
