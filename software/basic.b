@@ -2781,8 +2781,8 @@ AND execute() = VALOF
           ptr := ptr + 1
         } REPEAT
         ENDCASE
-        CASE tk_gcol: dogcol(); ENDCASE
-        CASE tk_colour: docolour(); ENDCASE
+        CASE tk_gcol: dogcol(); skiptint(); ENDCASE
+        CASE tk_colour: docolour(); skiptint(); ENDCASE
         CASE tk_move: { LET x = intexpr(); comma(); gplot(4, x, intexpr()); ENDCASE }
         CASE tk_draw: { LET x = intexpr(); comma(); gplot(5, x, intexpr()); ENDCASE }
         CASE tk_plot:
@@ -2889,6 +2889,9 @@ AND gplot(k, x, y) BE
       CASE 18: CASE 19:
       { LET dx, dy = ax - gx, ay - gy
         LET r = isqrt(dx * dx + dy * dy)
+AND skiptint() BE                                      // TINT t after GCOL or COLOUR: ignored
+  IF nextc() = 'T' & 0%(ptr + 1) = 'I' & 0%(ptr + 2) = 'N' & 0%(ptr + 3) = 'T' & ~isalnum(0%(ptr + 4)) DO
+  { ptr := ptr + 4; intexpr() }                        // (BBC BASIC for Windows' and the Agon's)
         gellipse(gx, gy, r, r, 0, (k >> 3) = 19, pm)
         ENDCASE
       }

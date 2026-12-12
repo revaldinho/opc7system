@@ -426,6 +426,8 @@ Missing )
 shapes done
 >COLOUR 1,255,0,0:COLOUR 0,0,0,255:COLOUR 1,2:COLOUR 7:VDU 19,0,255,0,255,0:VDU 19,0,24,0,0,0:PRINT "colours"
 colours
+>GCOL 0,1 TINT 64:COLOUR 1 TINT 128:PRINT "tint"
+tint
 >COLOUR 1,2,3
 
 Missing ,
