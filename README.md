@@ -4,6 +4,21 @@ OPC7HP is an alternative implementation of the 32 bit OPC7 from the
 [OPC series](https://github.com/revaldinho/opc): the same instruction set, with separate
 instruction and data ports (Harvard) and a four stage pipeline. Around it is an FPGA system
 with a boot ROM, main memory in SDRAM, a UART boot loader and GPIO, running on the Tang Nano 20K.
+The FPGA system provides VGA output, a PS/2 keyboard input and FAT file handling to use
+the Nano 20K's built it micro SD card slot for mass storage.
+
+Originally the OPC7 was programmed in assembler and in BCPL, using the SIAL2OPC tool. This
+repository provides additional programming tools. Firstly there is an alternative BCPL route,
+which generates OPC7 code directly by adding an OPC7 code generator backend to the BCPL toolset.
+Code generated in this way can be up to twice as efficient as code generated through the original SIAL
+translation route. Secondly, a new OPC7 BASIC is provided. This is a BBC BASIC-like language,
+able to run many programs written for the BBC Micro and Master computers as well as Z80 systems
+such as the AgonLight. The BASIC interpreter itself is written in BCPL.
+
+Full system documentation and language and firmware reference guides are provided in the `docs/`
+folder.
+
+Also
 
 This work started in the OPC repository as `opc7hp/` and moved here on 23/11/2026, with its history.
 It depends on the OPC repository, included as the git submodule `opc/`, for the original OPC7

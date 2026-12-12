@@ -1,7 +1,7 @@
 # OPC7 BASIC: reference guide (12/12/2026)
 
-OPC7 BASIC is BBC BASIC II with additions from later BBC BASICs, so that programs written for the BBC
-Micro, the Master, RISC OS, BBC BASIC for Windows, the Z80 under CP/M and the Agon Light run on it.
+OPC7 BASIC is BBC BASIC II -like language with additions from later BBC BASICs, so that many programs
+written for the BBC Micro, the Master, RISC OS, BBC BASIC for Windows, the Z80 under CP/M and the Agon Light run on it.
 This is a reference for using it. How it works inside, why things are as they are, and the tests
 are in [basic.md](basic.md).
 
