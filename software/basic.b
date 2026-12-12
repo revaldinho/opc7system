@@ -688,8 +688,17 @@ AND mkreal() = VALOF
 }
 
 AND rk(m, e) = VALOF { rm, re, rs := m, e, 0; RESULTIS mkreal() }   // a constant
-AND realint(n) = VALOF
-{ TEST n < 0 THEN rnorm(-n, 0, 32, 1) ELSE rnorm(n, 0, 32, 0)
+AND realint(n) = VALOF                                 // (rnorm's work, without the low word)
+{ LET e = 32
+  rs := 0
+  IF n = 0 DO { rm, re := 0, 0; RESULTIS mkreal() }
+  IF n < 0 DO n, rs := -n, 1                           // (-minint is minint: 2^31 unsigned)
+  IF (n >> 16) = 0 DO n, e := n << 16, e - 16
+  IF (n >> 24) = 0 DO n, e := n << 8, e - 8
+  IF (n >> 28) = 0 DO n, e := n << 4, e - 4
+  IF (n >> 30) = 0 DO n, e := n << 2, e - 2
+  IF n >= 0 DO n, e := n << 1, e - 1
+  rm, re := n, e
   RESULTIS mkreal()
 }
 AND rv(v, t) = t = t_real -> v, realint(v)            // a number (of type t) as a real
@@ -713,6 +722,8 @@ AND rnorm(hi, lo, e, s) BE
     }
     IF (hi >> 16) = 0 DO hi, lo, e := hi << 16 | lo >> 16, lo << 16, e - 16
     IF (hi >> 24) = 0 DO hi, lo, e := hi << 8 | lo >> 24, lo << 8, e - 8
+    IF (hi >> 28) = 0 DO hi, lo, e := hi << 4 | lo >> 28, lo << 4, e - 4
+    IF (hi >> 30) = 0 DO hi, lo, e := hi << 2 | lo >> 30, lo << 2, e - 2
     WHILE hi >= 0 DO hi, lo, e := hi << 1 | lo >> 31, lo << 1, e - 1
   }
   IF lo < 0 DO
