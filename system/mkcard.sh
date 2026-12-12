@@ -7,8 +7,9 @@
 # (08/12/2026): the demos (software/basicdemos), the PCW benchmarks (software/basictests/PCW, in PCW/), and
 # those kept outside the repository, in ../../extras (EXTRAS), when they are there: ClockSP5, the StarDot
 # benchmarks (RSelpBM's one-colour version), the BBC Literacy Project's 3D plot, and Examples/ (09/12/2026);
-# and in BBC/, tokenised BBC BASIC programs: BBC-BASIC-examples/ (BBC BASIC for Z80 under CP/M), AgonLight/
-# (the Agon's demos) and BBC-BASIC-jgh/ (BBC Micro ones), as they are (11/12/2026).
+# and in BBC/, other BBC BASIC programs, tokenised or text: BBC-BASIC-examples/ (BBC BASIC for Z80 under
+# CP/M), AgonLight/ (the Agon's demos) and BBC-BASIC-jgh/ (BBC Micro ones), as they are (11/12/2026).
+# BBC/ is emptied first, so it holds just what those folders have now (12/12/2026).
 d=$(cd "$(dirname "$0")" && pwd); out=${1:-$d/build/card}
 PROGS="hello sortdemo viddemo sphere7 kochcurve dragoncurves screenspeed sddir kbtest basic"
 mkdir -p $out
@@ -33,7 +34,7 @@ for f in ClockSP5/ClockSP5.bas:CLOCKSP5.BAS StarDotBMs/RStextBM.bas:RSTEXTBM.BAS
          Examples/enigma.bas:enigma.bas Examples/pi-spigot.bas:pi-spigot.bas Examples/terrain.bas:terrain.bas; do   # (not the repository's)
   if [ -e $extras/${f%%:*} ]; then cp $extras/${f%%:*} $out/${f#*:}; else echo "mkcard.sh: no $extras/${f%%:*}, left out"; fi
 done
-mkdir -p $out/BBC
+rm -rf "$out/BBC"; mkdir -p "$out/BBC"
 for g in BBC-BASIC-examples AgonLight BBC-BASIC-jgh; do
   if [ -d $extras/$g ]; then cp $extras/$g/* $out/BBC/; else echo "mkcard.sh: no $extras/$g, left out"; fi
 done
