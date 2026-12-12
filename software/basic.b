@@ -761,20 +761,31 @@ AND rmul(a, b) = VALOF
   RESULTIS mkreal()
 }
 
-AND rdiv(a, b) = VALOF                                 // 34 bits of quotient, one at a time
-{ LET ma, mb = a!0, b!0
-  LET r, rtop, qh, ql = ma, 0, 0, 0
+AND rdiv(a, b) = VALOF            // ma * 2^33 / mb, 34 bits: a bit, then three 16-bit digits (Knuth's
+{ LET ma, mb = a!0, b!0           // algorithm D: each digit estimated from mb's top half, then corrected
+  LET top, hi, lo, r, b1, b0 = 0, 0, 0, ma, mb >> 16, mb & #xFFFF    // at most twice), shifted down by 15
   IF mb = 0 DO error(18, "Division by zero")
   IF ma = 0 DO { rm := 0; RESULTIS mkreal() }
-  FOR i = 1 TO 34 DO
-  { LET bit = 0
-    IF rtop ~= 0 | ~ult(r, mb) DO r, bit := r - mb, 1
-    qh := qh << 1 | ql >> 31
-    ql := ql << 1 | bit
-    rtop := r >> 31
-    r := r << 1
+  UNLESS ult(ma, mb) DO top, r := 1, ma - mb           // (then r < mb throughout)
+  FOR k = 1 TO 3 DO
+  { LET rh, rl = r >> 16, r << 16                      // r * 2^16, 48 bits
+    LET q = ((r >> 1) / b1) << 1                       // r / b1 (unsigned)
+    LET t0, t1, ph, pl = ?, ?, ?, ?
+    IF r - q * b1 >= b1 DO q := q + 1
+    IF q > #xFFFF DO q := #xFFFF
+    t0, t1 := q * b0, q * b1                           // q * mb, 48 bits
+    pl := t0 + (t1 << 16)
+    ph := (t1 >> 16) + (ult(pl, t0) -> 1, 0)
+    WHILE ph > rh | ph = rh & ult(rl, pl) DO
+    { IF ult(pl, mb) DO ph := ph - 1
+      pl, q := pl - mb, q - 1
+    }
+    r := rl - pl
+    hi := hi << 16 | lo >> 16
+    lo := lo << 16 | q
   }
-  rnorm(qh, ql, rex(a) - rex(b) + 31, rsg(a) NEQV rsg(b))
+  hi := hi | top << 16                                 // the 49-bit quotient: top, hi (16 bits), lo
+  rnorm(hi >> 15, lo >> 15 | hi << 17, rex(a) - rex(b) + 31, rsg(a) NEQV rsg(b))
   RESULTIS mkreal()
 }
 
