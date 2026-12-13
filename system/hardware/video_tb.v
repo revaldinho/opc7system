@@ -1,5 +1,6 @@
 // video_tb.v - test of opc7_video.v (24/11/2026), MODE 1 (1024 x 768, pclk 64.8 MHz against clk 72, unrelated
-// clocks) or MODE 0 (800 x 600, pclk = clk, pce every second cycle): iverilog -P video_tb.MODE=0.
+// clocks) or MODE 0 (800 x 600, pclk = clk, pce every second cycle): iverilog -P video_tb.MODE=0; or MODE 3
+// (720 x 400 at 70 Hz, pclk 28.35 MHz).
 // - CPU side: random word and byte writes and reads of the whole frame and the control register, against a
 //   reference, with junk addresses when io_v is low, running all the while the display is checked.
 // - Display side: a monitor that sees only the outputs. From the sync edges it measures the line and frame
@@ -13,12 +14,13 @@
 `timescale 1ns / 1ps
 module video_tb;
   parameter MODE = 1;
-  localparam HA = MODE ? 1024 : 800, HF = 24, HSW = MODE ? 136 : 72, HB = MODE ? 160 : 128;
-  localparam VA = MODE ? 768 : 600, VF = MODE ? 3 : 1, VSW = MODE ? 6 : 2, VB = MODE ? 29 : 22;
-  localparam HT = HA + HF + HSW + HB, VT = VA + VF + VSW + VB, SX = MODE ? 2 : 1, SY = MODE ? 3 : 2;
-  localparam X0 = (HA - 512 * SX) / 2, Y0 = (VA - 256 * SY) / 2, POL = MODE ? 0 : 1;
+  localparam M3 = MODE == 3, M1 = MODE == 1;           // MODE 3 (13/12/2026): 720 x 400 at 70 Hz, 28.35 MHz
+  localparam HA = M3 ? 720 : M1 ? 1024 : 800, HF = M3 ? 18 : 24, HSW = M3 ? 108 : M1 ? 136 : 72, HB = M3 ? 54 : M1 ? 160 : 128;
+  localparam VA = M3 ? 400 : M1 ? 768 : 600, VF = M3 ? 12 : M1 ? 3 : 1, VSW = M3 ? 2 : M1 ? 6 : 2, VB = M3 ? 35 : M1 ? 29 : 22;
+  localparam HT = HA + HF + HSW + HB, VT = VA + VF + VSW + VB, SX = M1 ? 2 : 1, SY = M3 ? 1 : M1 ? 3 : 2;
+  localparam X0 = (HA - 512 * SX) / 2, Y0 = (VA - 256 * SY) / 2, HPOL = M1 || M3 ? 0 : 1, VPOL = M1 ? 0 : 1;
   reg clk = 0; always #6.944 clk = !clk;                // 72 MHz
-  reg pclk1 = 0; always #7.716 pclk1 = !pclk1;          // 64.8 MHz
+  reg pclk1 = 0; always #(M3 ? 17.637 : 7.716) pclk1 = !pclk1;   // 64.8 MHz (MODE 3: 28.35)
   reg half = 0; always @(posedge clk) half <= !half;
   wire pclk = MODE ? pclk1 : clk, pce = MODE ? 1'b1 : half;
   reg rst = 1, io_v = 0, io_we = 0; reg [15:0] io_a = 0; reg [31:0] io_wd = 0;
@@ -71,7 +73,7 @@ module video_tb;
   reg cur_vis = 0; integer n_vis = 0, n_inv = 0;
   always @(negedge vsa) begin cur_vis = dut.fcnt[0]; if (check) begin n_vis = n_vis + cur_vis; end end
   integer ppm = 0, ppmf; reg ppm_on;
-  wire hsa = hs == POL, vsa = vs == POL;
+  wire hsa = hs == HPOL, vsa = vs == VPOL;
   initial ppm_on = $test$plusargs("ppm");
   reg hsa_q = 0, vsa_q = 0;
   always @(posedge pclk) if (pce) begin

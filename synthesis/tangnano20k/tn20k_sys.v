@@ -10,7 +10,8 @@
 // lit when the CPU has halted, LEDs 0-4 GPIO output bits 0-4. With VIDEO 1 the display (opc7_video.v)
 // drives a VGA connector through five pins (a Pmod VGA with each colour's bits tied): VMODE 1, 1024 x 768,
 // its pixel clock 64.8 MHz from the second PLL; VMODE 0, 800 x 600, the system clock and an enable one
-// cycle in two (36 MHz at 72). Built by build_sys.sh with the
+// cycle in two (36 MHz at 72); VMODE 3 (a trial, 13/12/2026), 720 x 400 at 70 Hz, 28.35 MHz from the
+// second PLL's divided output. Built by build_sys.sh with the
 // program's rom.hex and ram.hex in the working directory.
 module tn20k_sys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, PLL_IDIV = 0, PLL_FBDIV = 1, PLL_ODIV = 16, VIDEO = 0, VMODE = 1) (input clk27, input btn, input uart_rx, output uart_tx, output [5:0] led,
 `ifdef VIDEO_PINS
@@ -41,7 +42,11 @@ module tn20k_sys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, PLL_
   end
   // the display's clock
   wire pclk, pce, v_r, v_g, v_b, v_hs, v_vs;
-  generate if (VIDEO && VMODE) begin : vid_pll
+  generate if (VIDEO && VMODE == 3) begin : vid_pll3
+    // 28.35 MHz = 27 x 42 / 5 / 8, for the 28.322 MHz of 720 x 400 at 70 Hz (CLKOUT 226.8, VCO 907.2 MHz)
+    tn20k_pll #(.IDIV_SEL(4), .FBDIV_SEL(41), .ODIV_SEL(4), .SDIV(8)) pll(.clock_in(clk27), .clock_out(), .clock_outd(pclk), .locked());
+    assign pce = 1'b1;
+  end else if (VIDEO && VMODE) begin : vid_pll
     // 64.8 MHz = 27 x 12 / 5, for the 65 MHz of 1024 x 768 at 60 Hz (VCO 518.4 MHz)
     tn20k_pll #(.IDIV_SEL(4), .FBDIV_SEL(11), .ODIV_SEL(8)) pll(.clock_in(clk27), .clock_out(pclk), .locked());
     assign pce = 1'b1;

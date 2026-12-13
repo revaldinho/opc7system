@@ -20,8 +20,11 @@
 // Display side (pclk, with pce a clock enable: pclk may be clk, or another clock, as the frame is a dual
 // clock RAM; the control bits cross through synchronisers). MODE 1: 1024 x 768 at 60 Hz, 65 MHz pixel
 // clock (64.8 from the Tang Nano's PLL), each frame pixel 2 x 3, filling the screen; syncs negative.
-// MODE 0: 800 x 600 at 56 Hz, 36 MHz, each frame pixel 1 x 2, with a border, syncs positive. VESA timings
-// in both; the vertical sync changes at the leading edge of a horizontal sync. Every output is from a register
+// MODE 0: 800 x 600 at 56 Hz, 36 MHz, each frame pixel 1 x 2, with a border, syncs positive. MODE 3
+// (13/12/2026, a trial, for the ECP5's 640-wide modes): 720 x 400 at 70 Hz, 28.322 MHz (28.35 from the
+// Tang Nano's PLL), each frame pixel 1 x 1, with a border; horizontal sync negative, vertical positive
+// (the VGA text mode). Monitors take 640 x 400 at 70 Hz to be this too, and sample it at 720 a line;
+// tried on both: a true 720 x 400 is much sharper. VESA timings in all; the vertical sync changes at the leading edge of a horizontal sync. Every output is from a register
 // and all are delayed alike.
 module opc7_video #(parameter MODE = 1, BLINK = 4) (
   input clk, input rst, input io_v, input io_we, input [15:0] io_a, input [31:0] io_wd,
@@ -31,10 +34,11 @@ module opc7_video #(parameter MODE = 1, BLINK = 4) (
 
   // the timing: active, front porch, sync, back porch; the syncs' level when active; the frame's pixel
   // size and place
-  localparam HA = MODE ? 1024 : 800, HF = 24,            HS = MODE ? 136 : 72, HB = MODE ? 160 : 128;
-  localparam VA = MODE ? 768 : 600,  VF = MODE ? 3 : 1,  VS = MODE ? 6 : 2,    VB = MODE ? 29 : 22;
-  localparam POL = MODE ? 1'b0 : 1'b1;
-  localparam SX = MODE ? 2 : 1, SY = MODE ? 3 : 2;
+  localparam M3 = MODE == 3, M1 = MODE == 1;
+  localparam HA = M3 ? 720 : M1 ? 1024 : 800, HF = M3 ? 18 : 24, HS = M3 ? 108 : M1 ? 136 : 72, HB = M3 ? 54 : M1 ? 160 : 128;
+  localparam VA = M3 ? 400 : M1 ? 768 : 600,  VF = M3 ? 12 : M1 ? 3 : 1, VS = M3 ? 2 : M1 ? 6 : 2, VB = M3 ? 35 : M1 ? 29 : 22;
+  localparam HPOL = M1 || M3 ? 1'b0 : 1'b1, VPOL = M1 ? 1'b0 : 1'b1;
+  localparam SX = M1 ? 2 : 1, SY = M3 ? 1 : M1 ? 3 : 2;
   localparam X0 = (HA - 512 * SX) / 2, X1 = X0 + 512 * SX, Y0 = (VA - 256 * SY) / 2, Y1 = Y0 + 256 * SY;
   localparam HT = HA + HF + HS + HB, VT = VA + VF + VS + VB;
 
@@ -124,7 +128,7 @@ module opc7_video #(parameter MODE = 1, BLINK = 4) (
     if (ld2) sh <= dq; else if (sf2) sh <= {sh[30:0], 1'b0};
     // 4
     {vid_r, vid_g, vid_b} <= col;
-    vid_hs <= hs3 ? POL : !POL;
-    vid_vs <= vs3 ? POL : !POL;
+    vid_hs <= hs3 ? HPOL : !HPOL;
+    vid_vs <= vs3 ? VPOL : !VPOL;
   end
 endmodule

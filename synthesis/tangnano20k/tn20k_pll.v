@@ -12,12 +12,14 @@
  *
  * Parameterised (23/11/2026): CLKOUT = 27 MHz x (FBDIV_SEL + 1) / (IDIV_SEL + 1), the VCO at CLKOUT x
  * ODIV_SEL (500-1250 MHz). The build scripts' table (pll_params in build_sys.sh and sdram_test/build.sh)
- * gives them for 54, 81, 94.5, 99 and 108 MHz.
+ * gives them for 54, 81, 94.5, 99 and 108 MHz. clock_outd (13/12/2026) is CLKOUT / SDIV (2-128, even),
+ * for a clock the input divider can't reach (it must leave the PFD at 3 MHz or more).
  */
 
-module tn20k_pll #(parameter IDIV_SEL = 0, FBDIV_SEL = 1, ODIV_SEL = 16) (
+module tn20k_pll #(parameter IDIV_SEL = 0, FBDIV_SEL = 1, ODIV_SEL = 16, SDIV = 2) (
         input  clock_in,
         output clock_out,
+        output clock_outd,
         output locked
     );
 
@@ -25,8 +27,9 @@ module tn20k_pll #(parameter IDIV_SEL = 0, FBDIV_SEL = 1, ODIV_SEL = 16) (
         .FCLKIN("27.0"),
         .IDIV_SEL(IDIV_SEL), // -> PFD (range: 3-500 MHz)
         .FBDIV_SEL(FBDIV_SEL), // -> CLKOUT (range: 3.90625-625 MHz)
-        .ODIV_SEL(ODIV_SEL) // -> VCO (range: 500-1250 MHz)
-    ) pll (.CLKOUTP(), .CLKOUTD(), .CLKOUTD3(), .RESET(1'b0), .RESET_P(1'b0), .CLKFB(1'b0), .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0), .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0), 
+        .ODIV_SEL(ODIV_SEL), // -> VCO (range: 500-1250 MHz)
+        .DYN_SDIV_SEL(SDIV)
+    ) pll (.CLKOUTP(), .CLKOUTD(clock_outd), .CLKOUTD3(), .RESET(1'b0), .RESET_P(1'b0), .CLKFB(1'b0), .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0), .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0), 
         .CLKIN(clock_in), // 27.0 MHz
         .CLKOUT(clock_out), // 54.0 MHz
         .LOCK(locked)

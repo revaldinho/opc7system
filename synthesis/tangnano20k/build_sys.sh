@@ -10,9 +10,9 @@
 # MHZ (default 81 since 25/11/2026, with the 4K word instruction cache; 54, 72, 94.5, 99, 108) sets the system
 # clock and RATIO (default 2, or 1) the SDRAM's, MHZ / RATIO (default 40.5 MHz): build/<prog>/ for the defaults, else
 # build/<prog>.<MHZ>m.r<RATIO>/. CAP_T overrides the read capture (sdram_cap below).
-# The display (opc7_video.v; VMODE=0 for 800 x 600) and its pins (tn20k_video.cst) are in by default
+# The display (opc7_video.v; VMODE=0 for 800 x 600, VMODE=3 for 720 x 400, a trial) and its pins (tn20k_video.cst) are in by default
 # (since 01/12/2026: VIDEO=1 had to be given, and a build without it was easy to load by mistake);
-# VIDEO=0 leaves them out, in a build directory with .novid (VMODE=0: .vid0).
+# VIDEO=0 leaves them out, in a build directory with .novid (VMODE=0: .vid0, 3: .vid3).
 # sdram_cap MHZ RATIO: the read capture in system cycles (CAP_T), as measured on the board for the
 # SDRAM clock MHZ / RATIO: 3 SDRAM cycles at 54 MHz (single reads only: bursts need 2.5, which ratio 1
 # can't capture), 2.5 at 40.5 and at 36 (bursts, 23/11/2026); others unmeasured
@@ -40,7 +40,7 @@ opc=$(cd $d/../../opc && pwd)
 mhz=${MHZ:-81}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $mhz)"; [ -n "$khz" ] || exit 2
 [ $mhz = 81 ] && [ $ratio = 2 ] || w=$w.${mhz}m.r$ratio
 VIDEO=${VIDEO-1}; [ "$VIDEO" = 0 ] && VIDEO=          # the display unless VIDEO=0 (below, VIDEO set means in)
-[ -z "$VIDEO" ] && w=$w.novid; [ "$VMODE" = 0 ] && [ -n "$VIDEO" ] && w=$w.vid0
+[ -z "$VIDEO" ] && w=$w.novid; [ -n "$VMODE" ] && [ "$VMODE" != 1 ] && [ -n "$VIDEO" ] && w=$w.vid$VMODE   # (VMODE=3: 720 x 400, a trial)
 w=$w${TAG:+.$TAG}      # TAG: a build directory of its own; SYSPARAMS: opc7hsys parameters, as -set NAME VALUE ...
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}
 [ $p = loader ] || [ -n "$BRAM" ] || { echo "the SDRAM can't be loaded from a bitstream: build the loader, or use BRAM=1"; exit 2; }
