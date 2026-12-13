@@ -70,9 +70,9 @@ and its outputs are 3.3 V. The data and strobe pins are on the **right** header 
 board's own uses of that header (below). The receiver in the FPGA isn't built yet: these pins are reserved
 for it (planned 13/12/2026).
 
-The keyboard's card edge, seen from the solder side, where the pads are:
+The keyboard's card edge, solder side up (the pads are on that side) with the edge towards you:
 
-![The MAX II card edge, solder side: 18 pads A to V from the notch end. A-E function keys, F strobe, H J K L M N P data bits 6, 7, 5, 4, 3, 2, 1, R +5 V, S ground, T U V not connected](img/maxii-edge.svg)
+![The MAX II card edge, solder side up and edge towards you: 18 pads V to A from left to right, then the notch. A-E function keys, F strobe, H J K L M N P data bits 6, 7, 5, 4, 3, 2, 1, R +5 V, S ground, T U V not connected](img/maxii-edge.svg)
 
 | MAX II edge pin | Signal | 74LVC245 input | 74LVC245 output | FPGA pin | Right header position |
 |---|---|---|---|---|---|
