@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 932 290" width="932" height="290">
+<rect width="100%" height="100%" rx="6" fill="#fbfcfd"/>
+<path d="M40 24 H908 V150 H80 V110 H58 V150 H40 Z" fill="#f2efe4" stroke="#16202b" stroke-width="1.5"/>
+<text x="69.0" y="166" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" fill="#16202b" text-anchor="middle">NOTCH</text>
+<text x="474.0" y="46" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="13" font-weight="600" fill="#16202b" text-anchor="middle">MAX II KEYBOARD PCB — SOLDER SIDE, CARD EDGE TOWARDS YOU</text>
+<rect x="107" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="122.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">A</text>
+<rect x="102" y="180" width="40" height="26" fill="#e6f2e6" stroke="#16202b" stroke-width="1"/>
+<text x="122.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">FN 2</text>
+<text x="122.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">1</text>
+<rect x="151" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="166.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">B</text>
+<rect x="146" y="180" width="40" height="26" fill="#e6f2e6" stroke="#16202b" stroke-width="1"/>
+<text x="166.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">FN 2</text>
+<text x="166.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">2</text>
+<rect x="195" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="210.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">C</text>
+<rect x="190" y="180" width="40" height="26" fill="#e6f2e6" stroke="#16202b" stroke-width="1"/>
+<text x="210.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">FN 1</text>
+<text x="210.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">3</text>
+<rect x="239" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="254.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">D</text>
+<rect x="234" y="180" width="40" height="26" fill="#e6f2e6" stroke="#16202b" stroke-width="1"/>
+<text x="254.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">FN 1</text>
+<text x="254.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">4</text>
+<rect x="283" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="298.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">E</text>
+<rect x="278" y="180" width="40" height="26" fill="#e6f2e6" stroke="#16202b" stroke-width="1"/>
+<text x="298.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">FN 3</text>
+<text x="298.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">5</text>
+<rect x="327" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="342.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">F</text>
+<rect x="322" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="342.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="10" font-weight="600" fill="#16202b" text-anchor="middle">STROBE</text>
+<text x="342.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">6</text>
+<rect x="371" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="386.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">H</text>
+<rect x="366" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="386.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">BIT 6</text>
+<text x="386.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">7</text>
+<rect x="415" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="430.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">J</text>
+<rect x="410" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="430.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">BIT 7</text>
+<text x="430.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">8</text>
+<rect x="459" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="474.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">K</text>
+<rect x="454" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="474.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">BIT 5</text>
+<text x="474.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">9</text>
+<rect x="503" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="518.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">L</text>
+<rect x="498" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="518.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">BIT 4</text>
+<text x="518.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">10</text>
+<rect x="547" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="562.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">M</text>
+<rect x="542" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="562.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">BIT 3</text>
+<text x="562.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">11</text>
+<rect x="591" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="606.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">N</text>
+<rect x="586" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="606.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">BIT 2</text>
+<text x="606.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">12</text>
+<rect x="635" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="650.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">P</text>
+<rect x="630" y="180" width="40" height="26" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="650.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">BIT 1</text>
+<text x="650.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">13</text>
+<rect x="679" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="694.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">R</text>
+<rect x="674" y="180" width="40" height="26" fill="#f8e1e1" stroke="#16202b" stroke-width="1"/>
+<text x="694.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">+5 V</text>
+<text x="694.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">14</text>
+<rect x="723" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="738.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">S</text>
+<rect x="718" y="180" width="40" height="26" fill="#e4e6e9" stroke="#16202b" stroke-width="1"/>
+<text x="738.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">GND</text>
+<text x="738.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">15</text>
+<rect x="767" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="782.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">T</text>
+<rect x="762" y="180" width="40" height="26" fill="#ffffff" stroke="#16202b" stroke-width="1"/>
+<text x="782.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">+12 V</text>
+<text x="782.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">16</text>
+<rect x="811" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="826.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">U</text>
+<rect x="806" y="180" width="40" height="26" fill="#ffffff" stroke="#16202b" stroke-width="1"/>
+<text x="826.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="11" font-weight="600" fill="#16202b" text-anchor="middle">−12 V</text>
+<text x="826.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">17</text>
+<rect x="855" y="90" width="30" height="60" rx="3" fill="#d9b44a" stroke="#16202b" stroke-width="1"/>
+<text x="870.0" y="125" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#16202b" text-anchor="middle">V</text>
+<rect x="850" y="180" width="40" height="26" fill="#ffffff" stroke="#16202b" stroke-width="1"/>
+<text x="870.0" y="197" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="10" font-weight="600" fill="#16202b" text-anchor="middle">SERIAL</text>
+<text x="870.0" y="84" font-family="'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#5a6876" text-anchor="middle">18</text>
+<rect x="40" y="219" width="14" height="14" fill="#e3ebf6" stroke="#16202b" stroke-width="1"/>
+<text x="60" y="230" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" fill="#16202b" text-anchor="start">DATA, STROBE: FIRST 74LVC245</text>
+<rect x="267.20000000000005" y="219" width="14" height="14" fill="#e6f2e6" stroke="#16202b" stroke-width="1"/>
+<text x="287.20000000000005" y="230" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" fill="#16202b" text-anchor="start">FUNCTION KEYS: SECOND 74LVC245, OR GND</text>
+<rect x="582.4" y="219" width="14" height="14" fill="#f8e1e1" stroke="#16202b" stroke-width="1"/>
+<text x="602.4" y="230" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" fill="#16202b" text-anchor="start">+5 V</text>
+<rect x="656" y="219" width="14" height="14" fill="#e4e6e9" stroke="#16202b" stroke-width="1"/>
+<text x="676" y="230" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" fill="#16202b" text-anchor="start">GROUND</text>
+<rect x="742.4" y="219" width="14" height="14" fill="#ffffff" stroke="#16202b" stroke-width="1"/>
+<text x="762.4" y="230" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="600" fill="#16202b" text-anchor="start">NOT CONNECTED</text>
+<text x="40" y="256" font-family="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" font-size="12" font-weight="400" fill="#5a6876" text-anchor="start">Pads counted from the notch end, 0.156" pitch. From the component side the order is reversed: A on the right.</text>
+</svg>

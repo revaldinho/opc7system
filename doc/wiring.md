@@ -1,4 +1,4 @@
-# Wiring the Tang Nano 20K: VGA and PS/2
+# Wiring the Tang Nano 20K: VGA, PS/2 and the MAX II keyboard
 
 The OPC7 system needs only two things wired to the Tang Nano 20K: a VGA monitor, through a Digilent Pmod VGA, and
 a PS/2 keyboard. Everything else is on the board. The UART is the USB-C port's serial bridge, at 115200 baud. The
@@ -22,7 +22,8 @@ pin diagram):
 | 19 | 3V3 | 3.3 V | Pmod VGA VCC; the keyboard's supply (below) |
 | 20 | GND | ground | Pmod VGA GND; socket pin 3 |
 
-The right header has more power pins: 5V at position 1, and GND at 2 and 12, with 3V3 at 13.
+The right header has more power pins: 5V at position 1, GND at 2 and 15, and 3V3 at 16 (from Sipeed's pin diagram;
+corrected 13/12/2026). Its signal pins are in the MAX II section below.
 
 All the signal pins are 3.3 V I/O, and none of them is 5 V tolerant. Pins 25-29 are otherwise only used by the
 board's LCD connector, so leave that connector empty.
@@ -60,6 +61,74 @@ A 6-pin mini-DIN socket, with pins as numbered on the socket (keyboard side):
   other). Never connect a 5 V keyboard's lines to the FPGA directly.
 - **Layout:** the keyboard is read as scan code set 2, with the UK layout. For a US layout, make the key
   tables with `system/mkkeys.py us` and rebuild the ROM.
+
+## MAX II keyboard (parallel ASCII)
+
+The Maxi Switch MAX II sends each key as 7 data bits and a strobe, at 5 V TTL levels. The FPGA's pins are not 5 V
+tolerant, so the 8 signals go through one **74LVC245** octal buffer powered at **3.3 V**: its inputs accept 5 V,
+and its outputs are 3.3 V. The data and strobe pins are on the **right** header (USB-C end at the top), chosen to avoid the
+board's own uses of that header (below). The receiver in the FPGA isn't built yet: these pins are reserved
+for it (planned 13/12/2026).
+
+The keyboard's card edge, seen from the solder side, where the pads are:
+
+![The MAX II card edge, solder side: 18 pads A to V from the notch end. A-E function keys, F strobe, H J K L M N P data bits 6, 7, 5, 4, 3, 2, 1, R +5 V, S ground, T U V not connected](img/maxii-edge.svg)
+
+| MAX II edge pin | Signal | 74LVC245 input | 74LVC245 output | FPGA pin | Right header position |
+|---|---|---|---|---|---|
+| P | data bit 1 (least significant) | A1 (pin 2) | B1 (pin 18) | 76 | 3 |
+| N | data bit 2 | A2 (pin 3) | B2 (pin 17) | 42 | 5 |
+| M | data bit 3 | A3 (pin 4) | B3 (pin 16) | 41 | 6 |
+| L | data bit 4 | A4 (pin 5) | B4 (pin 15) | 48 | 10 |
+| K | data bit 5 | A5 (pin 6) | B5 (pin 14) | 49 | 12 |
+| F | strobe | A6 (pin 7) | B6 (pin 13) | 86 | 13 |
+| H | data bit 6 | A7 (pin 8) | B7 (pin 12) | 72 | 17 |
+| J | data bit 7 | A8 (pin 9) | B8 (pin 11) | 71 | 18 |
+
+The rest of the wiring:
+
+| Connection | To |
+|---|---|
+| 74LVC245 pin 20 (VCC) | 3V3 (right header position 16) |
+| 74LVC245 pin 10 (GND) | GND (right header position 15) |
+| 74LVC245 pin 1 (DIR) | 3V3: A to B, keyboard to FPGA |
+| 74LVC245 pin 19 (/OE) | GND: always enabled |
+| MAX II edge pin R (+5 V) | 5V (right header position 1); the keyboard takes about 90 mA |
+| MAX II edge pin S (ground) | GND (right header position 2) |
+| MAX II edge pins T (+12 V), U (-12 V), V (serial) | not connected: they are for the serial option |
+
+The function keys go through a **second 74LVC245**, wired the same way (VCC to 3V3, GND to GND, DIR to 3V3, /OE
+to GND). They look like bare switch contacts: A and B are the two ends of function 2's switch, C and D of
+function 1's, and E one end of function 3's. One end of each switch goes to ground and the other has a pull-up,
+so the FPGA reads 0 while the key is held:
+
+| MAX II edge pin | Signal | 74LVC245 input | 74LVC245 output | FPGA pin | Header position |
+|---|---|---|---|---|---|
+| C | function 1 | A1 (pin 2) | B1 (pin 18) | 53 | right 19 |
+| A | function 2 | A2 (pin 3) | B2 (pin 17) | 52 | right 20 |
+| E | function 3 | A3 (pin 4) | B3 (pin 16) | 73 | left 1 |
+| D, B | function 1 and 2's other ends | not used | | GND | |
+
+- **Pull-ups:** 10 kOhm from each of C, A and E to the keyboard's +5 V (edge pin R).
+- **Check first:** before grounding B and D, check with a meter, keyboard unpowered, that A-B and C-D close only
+  when their keys are pressed and are not connected to R or S. Then find E's other end when function 3 is
+  pressed: if it is S, E needs only its pull-up; if it is another pin, ground that one too.
+- **Unused inputs:** tie the second 245's spare inputs A4-A8 (pins 5-9) to GND.
+- Pins 53 and 52 are the HDMI connector's EDID lines, harmless with nothing plugged into it. Pin 73 is at the
+  USB-C end of the left header; the right header has no other free pins (below).
+
+- **The keyboard's edge pins** are lettered as in its leaflet (no G, I, O or Q): 18 pads at 0.156" pitch, A at
+  the notch end. R and S are confirmed as +5 V and ground by their tracks to the supply capacitor; the rest are
+  from the leaflet.
+- **The strobe:** about 20 us per key. Its polarity is set by an option diode that isn't fitted on this
+  keyboard, so it is still to be measured; the receiver can be made to take either.
+- **The pins avoided** on the right header: 80 is the SD card's DAT2, which must stay high, so leave it
+  unconnected. 56, 54, 55 and 51 go to the audio amplifier, and 79 to the WS2812 LED. 42, 41, 48 and 49 are shared only with the LCD connector, which stays empty, as for
+  the VGA pins.
+- **Spare pins** if needed later: 74, 75 and 77 on the left header (positions 2, 3 and 5; 77 is otherwise only
+  the LCD connector's clock).
+- Check the positions against the board before powering up: they are from Sipeed's pin diagram, which agrees
+  with the left-header positions already in use.
 
 ## The SD card
 
