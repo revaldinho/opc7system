@@ -98,21 +98,19 @@ The rest of the wiring:
 | MAX II edge pins T (+12 V), U (-12 V), V (serial) | not connected: they are for the serial option |
 
 The function keys go through a **second 74LVC245**, wired the same way (VCC to 3V3, GND to GND, DIR to 3V3, /OE
-to GND). They look like bare switch contacts: A and B are the two ends of function 2's switch, C and D of
-function 1's, and E one end of function 3's. One end of each switch goes to ground and the other has a pull-up,
-so the FPGA reads 0 while the key is held:
+to GND). Measured on the keyboard (13/12/2026): A and B are the two ends of function 2's switch, and C and D of
+function 1's, bare contacts not connected to +5 V or ground. E is function 3's output, pulled up to +5 V on the
+keyboard through 5.1 kOhm and pulled to ground while the key is held. With one end of each bare switch grounded
+and a pull-up on the other, the FPGA reads 0 while a function key is held:
 
 | MAX II edge pin | Signal | 74LVC245 input | 74LVC245 output | FPGA pin | Header position |
 |---|---|---|---|---|---|
-| C | function 1 | A1 (pin 2) | B1 (pin 18) | 53 | right 19 |
-| A | function 2 | A2 (pin 3) | B2 (pin 17) | 52 | right 20 |
-| E | function 3 | A3 (pin 4) | B3 (pin 16) | 73 | left 1 |
+| C | function 1: the blank key above the gap between LF and ENTER | A1 (pin 2) | B1 (pin 18) | 53 | right 19 |
+| A | function 2: the blank key below the wide ENTER key | A2 (pin 3) | B2 (pin 17) | 52 | right 20 |
+| E | function 3: the REPT key | A3 (pin 4) | B3 (pin 16) | 73 | left 1 |
 | D, B | function 1 and 2's other ends | not used | | GND | |
 
-- **Pull-ups:** 10 kOhm from each of C, A and E to the keyboard's +5 V (edge pin R).
-- **Check first:** before grounding B and D, check with a meter, keyboard unpowered, that A-B and C-D close only
-  when their keys are pressed and are not connected to R or S. Then find E's other end when function 3 is
-  pressed: if it is S, E needs only its pull-up; if it is another pin, ground that one too.
+- **Pull-ups:** 10 kOhm from each of C and A to the keyboard's +5 V (edge pin R). E needs none: it has its own.
 - **Unused inputs:** tie the second 245's spare inputs A4-A8 (pins 5-9) to GND.
 - Pins 53 and 52 are the HDMI connector's EDID lines, harmless with nothing plugged into it. Pin 73 is at the
   USB-C end of the left header; the right header has no other free pins (below).
