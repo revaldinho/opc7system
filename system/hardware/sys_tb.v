@@ -196,6 +196,21 @@ module sys_tb;
       if (sys.cached_ram.w_full && sys.dwait) ms_wf = ms_wf + 1;
     end
   end endgenerate
+  // +pipestats (13/12/2026): the events a longer fetch (or load) would cost a cycle more each, counted
+  // until the halt: instructions completing in EX, jumps taken in EX (with mispredicted backward jumps
+  // among them), redirects from EA (early and predicted jumps), interrupts, and loads leaving MEM
+  integer ps_cyc = 0, ps_ins = 0, ps_exr = 0, ps_mis = 0, ps_ear = 0, ps_eag = 0, ps_int = 0, ps_ld = 0;
+  always @(negedge clk) if (!halted) begin
+    ps_cyc = ps_cyc + 1;
+    if (sys.cpu.ex_q) ps_ins = ps_ins + 1;
+    if (sys.cpu.ex_redir) ps_exr = ps_exr + 1;
+    if (sys.cpu.ex_mis) ps_mis = ps_mis + 1;
+    if (sys.cpu.ea_early && !sys.cpu.ex_redir && !sys.cpu.ex_int && !sys.cpu.int_q) ps_ear = ps_ear + 1;
+    if (sys.cpu.ea_early && sys.cpu.ea_go) ps_eag = ps_eag + 1;
+    if (sys.cpu.ex_int) ps_int = ps_int + 1;
+    if (sys.cpu.mem_q && (sys.cpu.mem_ir_q == 5'h1B || sys.cpu.mem_ir_q == 5'h1F) && !sys.cpu.mem_hold && !sys.cpu.flush)
+      ps_ld = ps_ld + 1;
+  end
   // the end
   always @(negedge clk) begin
     cycles = cycles + 1;
@@ -214,6 +229,9 @@ module sys_tb;
                  ms_if, ms_irom, ms_iseq, ms_ifc, ms_df, ms_dseq, ms_dfc);
         $display("sys_tb memstats: cycles %0d; I waits %0d, D waits %0d (both %0d); I fills %0d, D fills %0d; words written %0d, waits on a full buffer %0d",
                  cycles, ms_iw, ms_dw, ms_bw, ms_if, ms_df, ms_wr, ms_wf);
+      if ($test$plusargs("pipestats"))
+        $display("sys_tb pipestats: cycles %0d, instructions %0d, EX jumps %0d (mispredicted %0d), EA redirects %0d (%0d leaving EA), interrupts %0d, loads %0d",
+                 ps_cyc, ps_ins, ps_exr, ps_mis, ps_ear, ps_eag, ps_int, ps_ld);
       $display("sys_tb: %0s at cycle %0d, %0d characters sent, PC 0x%05x", halted ? "halted" : "stopped (maxcycles)", halt_cycle, nchars, sys.cpu.PC_q);
       $finish;
     end
