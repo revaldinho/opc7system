@@ -33,3 +33,4 @@ date             cpu    version       LOGIC LOGIC%   LUT4   ALU  MUX2   DFF RAM1
 2026-11-13 17:49 opc7hp 834d013        1333   6.4%   1193   140     0   416    16     8      0    104.5/109.9/112.0  [-nowidelut] mulstep, divstep
 2026-11-13 17:49 opc7   834d013        1879   9.1%   1721   158   902   154    16     8      0       68.7/72.9/73.6  mulstep, divstep
 2026-12-05 16:10 opc7hp ab025c4+       1397   6.7%   1257   140     0   418    16     8      0       95.4/96.8/97.8  [-nowidelut] bext, bdep
+2026-12-09 22:44 opc7hp 855115a        1964   9.5%   1824   140   769   418    16     8      0       95.2/97.5/99.8  
