@@ -282,6 +282,29 @@ LIST
 OLD
 LIST
 RUN
+REM page mode (VDU 14, VDU 15, Ctrl-O): a 32-row screen waits after 32 lines, then after every 31 more;
+REM each waiting takes one key from the lines below, so a wrong count shows as an error
+VDU 14:FOR I%=1 TO 61:PRINT I%:NEXT:VDU 15:PRINT "61 lines, one wait"
+a
+VDU 14:FOR I%=1 TO 63:PRINT I%:NEXT:VDU 15:PRINT "63 lines, two waits"
+bc
+PRINT CHR$14;:FOR I%=1 TO 15:PRINT STRING$(100,"x"):NEXT:PRINT CHR$15;"15 long lines (30 rows), none"
+PRINT "and the next line runs"
+VDU 14:FOR I%=1 TO 16:PRINT STRING$(100,"y"):NEXT:VDU 15:PRINT "16 long lines (32 rows), one wait"
+d
+VDU 14:FOR I%=1 TO 31:PRINT STRING$(64,"z"):NEXT:VDU 15:PRINT "31 full rows, none"
+PRINT "and the next line runs"
+VDU 14:FOR I%=1 TO 32:PRINT STRING$(64,"w"):NEXT:VDU 15:PRINT "32 full rows, one wait"
+e
+VDU 14:FOR I%=1 TO 40:PRINT I%:NEXT:PRINT "not reached"
+
+VDU 15:PRINT "Esc at the wait: Escape"
+
+FOR I%=1 TO 40:PRINT I%:NEXT:PRINT "Ctrl-O on: one wait"
+f
+
+FOR I%=1 TO 40:PRINT I%:NEXT:PRINT "Ctrl-O again: off, none"
+PRINT "and the next line runs"
 NEW
 10 PRINT "first"
 P%=PAGE

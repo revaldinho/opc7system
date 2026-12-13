@@ -38,6 +38,14 @@ with `!` runs. `CALL`'s parameter list isn't supported. An `ON ERROR` handler no
 returns to the prompt (as Brandy). Tests: `sound.bas`, `onerror.txt` (against Brandy); `ours-width.txt`,
 `ours-call.txt` (the system only: natively `CALL` just prints its address).
 
+**Page mode** (13/12/2026), as the BBC Micro's: `VDU 14` on, `VDU 15` off, or Ctrl-O while a line is
+typed (the line editor passes the control keys it doesn't use to the caller's function; Ctrl-N, the
+BBC's, is the editor's Down). `scrch`, under `out`, counts the screen's rows since the keyboard was
+last read (`key`, `inkey`, `rdline`), with the column so that a line wrapped by the ROM counts each
+row (the ROM wraps lazily: a full row's next character, not a newline, starts the next row); at a
+screenful less one it waits for a key. Test: `ours-pagemode.txt` (each wait takes a key from the
+lines that follow, so a miscount shows as an error).
+
 **Line editing** (10/12/2026): lines typed at the prompt, for `AUTO` and for `INPUT` are edited with
 the CLI's line editor (`software/edit.h`; the keys are in [storage.md](storage.md), section 5): the
 cursor moves along the line, typing inserts, and Up and Down (^P, ^N) bring back the last 8 lines

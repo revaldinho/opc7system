@@ -71,6 +71,7 @@ STATIC {
   memtop = 0                                               // the top of BASIC's memory (a word address)
   memstart = 0                                             // and its bottom
   ptr = 0; curline = 0; count = 0; prwidth = 0               // curline 0: the immediate line; width: WIDTH (0 none)
+  pagemode = FALSE; prow = 0; pcol = 0                     // page mode (VDU 14): the rows since a key, the column
   errnum = 0; errline = 0; errmsg = 0; errbuf = 0
   errlev = 0; errlab = 0; endlab = 0; quitlab = 0
   onerrptr = 0; onerrline = 0
@@ -180,10 +181,36 @@ AND out(c) BE
   { IF c ~= '*n' & capbuf%0 < 255 DO { capbuf%0 := capbuf%0 + 1; capbuf%(capbuf%0) := c }
     RETURN
   }
-  IF prwidth > 0 & c ~= '*n' & count >= prwidth DO { wrch('*n'); count := 0 }   // WIDTH, as on the BBC Micro
-  wrch(c)
+  IF prwidth > 0 & c ~= '*n' & count >= prwidth DO { scrch('*n'); count := 0 }   // WIDTH, as on the BBC Micro
+  scrch(c)
   TEST c = '*n' THEN count := 0 ELSE count := count + 1
 }
+
+// c to the screen. Page mode (13/12/2026, as the BBC Micro's: VDU 14 on, VDU 15 off, or Ctrl-O at the
+// prompt): after a screenful of rows (less one) since the keyboard was last read, wait for a key (Esc an
+// Escape error). Rows, not lines: a long line wraps onto more, as the ROM wraps it (the cursor waits at
+// a full row's end, and the next character, not a newline, starts a new row)
+AND scrch(c) BE
+{ TEST c >= 32 THEN
+  { IF pcol >= (gw >> 3) DO { pagerow(); pcol := 0 }    // (8-pixel characters)
+    pcol := pcol + 1
+  }
+  ELSE SWITCHON c INTO
+  { CASE '*n': pagerow(); pcol := 0; ENDCASE
+    CASE '*c': pcol := 0; ENDCASE
+    CASE 8:  IF pcol > 0 DO pcol := pcol - 1; ENDCASE
+    CASE 9:  IF pcol < (gw >> 3) DO pcol := (pcol | 7) + 1; ENDCASE
+    CASE 12: prow, pcol := 0, 0; ENDCASE
+    CASE 14: pagemode, prow := TRUE, 0; ENDCASE
+    CASE 15: pagemode := FALSE; ENDCASE
+  }
+  wrch(c)
+}
+AND pagerow() BE                                       // a new row about to start
+{ IF pagemode & prow >= (gh >> 3) - 1 DO key(rdch())  // (key: Esc an error, prow reset)
+  prow := prow + 1
+}
+AND edkey(ch) BE IF ch = 15 DO pagemode, prow := ~pagemode, 0   // Ctrl-O while a line is typed
 
 AND outs(s) BE FOR i = 1 TO s%0 DO out(s%i)
 
@@ -1273,12 +1300,14 @@ AND rnd() = VALOF                                      // xorshift32
 // a key for GET and INKEY: Esc (27, from the keyboard or the UART) is an Escape error, as on the BBC
 // Micro (09/12/2026; the keyboard's Escape flag cleared with it)
 AND key(k) = VALOF
-{ IF k = 27 DO { plat_escape(); error(17, "Escape") }
+{ prow := 0                                            // (page mode: the keyboard read)
+  IF k = 27 DO { plat_escape(); error(17, "Escape") }
   RESULTIS k
 }
 
 AND inkey(cs) = VALOF                                  // a key within cs centiseconds, or -1
 { LET t = plat_time() + cs
+  prow := 0
   { LET k = plat_readkey()
     IF k >= 0 RESULTIS key(k)
     IF plat_time() >= t RESULTIS -1
@@ -1726,7 +1755,7 @@ AND dotab() BE
     ptr := ptr + 1
     y := intexpr()
     plat_tab(x, y)
-    count := x
+    count, pcol := x, x
   }
   ELSE
   { IF count > x DO newl()
@@ -2780,7 +2809,7 @@ AND execute() = VALOF
         CASE tk_end: longjump(errlev, endlab)
         CASE tk_stop: error(0, "STOP")
         CASE tk_quit: longjump(errlev, quitlab)
-        CASE tk_cls: plat_cls(); count := 0; ENDCASE
+        CASE tk_cls: plat_cls(); count, prow, pcol := 0, 0, 0; ENDCASE
         CASE tk_mode: domode(intexpr()); ENDCASE
         CASE tk_page: expect('=', 4, "Mistake"); setpage(intexpr()); ENDCASE
         CASE tk_lomem: CASE tk_himem:                     // LOMEM= (the variables move: all are cleared), HIMEM=
@@ -2873,7 +2902,7 @@ AND domode(n) BE
   }
   plat_setmode(n)
   plat_cursor(TRUE)                                     // as on the BBC Micro, a new mode shows the cursor
-  count := 0
+  count, prow, pcol := 0, 0, 0
   gfxinit()
   gw, gh := v!0, v!1
 }
@@ -3021,7 +3050,9 @@ AND vdu(b) BE
 AND w16(i) = VALOF { LET v = vduq!i | vduq!(i + 1) << 8; RESULTIS v >= 32768 -> v - 65536, v }
 
 AND vducmd() BE SWITCHON vducode INTO
-{ CASE 12: plat_cls(); count := 0; ENDCASE
+{ CASE 12: plat_cls(); count, prow, pcol := 0, 0, 0; ENDCASE
+  CASE 14: pagemode, prow := TRUE, 0; ENDCASE
+  CASE 15: pagemode := FALSE; ENDCASE
   CASE 16: doclg(); ENDCASE
   CASE 18: setgcol(vduq!0, vduq!1); ENDCASE
   CASE 19: setpal(vduq!0, vduq!1, vduq!2, vduq!3, vduq!4); ENDCASE
@@ -3030,8 +3061,8 @@ AND vducmd() BE SWITCHON vducode INTO
   CASE 25: gplot(vduq!0, w16(1), w16(3)); ENDCASE
   CASE 26: gox, goy := 0, 0; ENDCASE
   CASE 29: gox, goy := w16(0), w16(2); ENDCASE
-  CASE 30: plat_tab(0, 0); count := 0; ENDCASE
-  CASE 31: plat_tab(vduq!0, vduq!1); count := vduq!0; ENDCASE
+  CASE 30: plat_tab(0, 0); count, pcol := 0, 0; ENDCASE
+  CASE 31: plat_tab(vduq!0, vduq!1); count, pcol := vduq!0, vduq!0; ENDCASE
   CASE 8: CASE 9: CASE 10: CASE 11: CASE 13: out(vducode); ENDCASE
   DEFAULT: IF vducode >= 32 DO out(vducode); ENDCASE
 }
@@ -3520,8 +3551,9 @@ AND rdline(hist) = VALOF
 { LET r = 0
   UNLESS edpre DO lbuf%0 := 0
   edpre := FALSE
-  r := edline(lbuf, lbuf%0 > 238 -> lbuf%0, 238, hist)
+  r := edline(lbuf, lbuf%0 > 238 -> lbuf%0, 238, hist, edkey)
   newl()
+  prow := 0
   IF r = 27 DO { plat_escape(); error(17, "Escape") }    // (the key's Escape flag cleared too)
   RESULTIS r = 0
 }

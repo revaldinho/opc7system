@@ -38,6 +38,14 @@ starts a new line.
 Abbreviations as on the BBC Micro work when typing: `P.` for `PRINT`, `L.` for `LIST` and the
 like. They are stored as the full keyword.
 
+**Page mode** stops long output, such as a `LIST`, scrolling past faster than it can be read, as on
+the BBC Micro. Ctrl-O, pressed while typing a line, turns it on or off; in a program, `VDU 14` turns
+it on and `VDU 15` off. In page mode BASIC waits for a key each time a screenful has gone by since
+the keyboard was last read: on the Tang Nano's 32-row screen, after 32 lines and then after every 31
+more, so the last line of one page is the first of the next. A long line counts as the rows it
+wraps onto. Any key shows the next page, and Esc stops with "Escape". (On the BBC Micro the keys were
+Ctrl-N and Ctrl-O, but here Ctrl-N is the line editor's Down.)
+
 ## 2. Commands
 
 These are mostly typed at the prompt, but most can be used in a program too.
@@ -320,6 +328,7 @@ Other shapes only move. `MOVE x,y` is `PLOT 4,x,y`, and `DRAW x,y` is `PLOT 5,x,
 | Code | |
 |---|---|
 | 12 | `CLS` |
+| 14, 15 | page mode on, off (section 1) |
 | 16 | `CLG` |
 | 18,a,c | `GCOL a,c` |
 | 19,l,p,r,g,b | the palette: logical colour `l` (0 or 1) shows as physical colour `p` (0-7; 8-15 as 0-7, steady), or with `p` 16 (V, R) or 255 (the Agon) as the red, green and blue that follow (each on from 128) |

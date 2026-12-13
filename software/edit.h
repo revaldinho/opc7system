@@ -1,5 +1,6 @@
-// edit.h - the line editor shared by the CLI and BASIC (10/12/2026): edline(buf, max, hist) edits a line
-// in buf from the console (rdch, echoed with wrch), hist a history from edhistory() (or 0, none).
+// edit.h - the line editor shared by the CLI and BASIC (10/12/2026): edline(buf, max, hist, keyfn)
+// edits a line in buf from the console (rdch, echoed with wrch), hist a history from edhistory() (or 0,
+// none), keyfn (or 0) given the control keys it doesn't use (BASIC's Ctrl-O, page mode; 13/12/2026).
 // Keys (^ is Ctrl: every key has one, for the MAX keyboard and serial terminals, which send the arrows
 // as Esc sequences):
 //
@@ -10,6 +11,7 @@
 //                     ^K      delete from the cursor to the end
 //                     ^U      clear the line
 //   Up    Down        ^P ^N   the lines entered before (history), older and newer
+//                     ^O      (BASIC, through keyfn) page mode on or off
 //   Enter                     take the line
 //
 // Typing inserts at the cursor. The cursor goes back with BS (8), which on the screen goes back over a
@@ -50,9 +52,9 @@ AND ed_show(buf, q, n, blank, p) BE
 }
 
 // edit buf (a string; its text, if any, is shown first, to edit) up to max characters, with the history
-// hist (0: none). The result: 0 Enter, buf the line; endstreamch the input's end, or 27 Esc (buf as
+// hist (0: none); keyfn(ch) (0: none) for a control key not used here. The result: 0 Enter, buf the line; endstreamch the input's end, or 27 Esc (buf as
 // typed). The caller writes the newline.
-AND edline(buf, max, hist) = VALOF
+AND edline(buf, max, hist, keyfn) = VALOF
 { LET n, p, h = buf%0, buf%0, 0          // length, cursor (the characters before it), history step
   IF n > max DO n, p := max, max
   ed_show(buf, 0, n, 0, n)
@@ -60,6 +62,7 @@ AND edline(buf, max, hist) = VALOF
     IF ch = endstreamch | ch = 27 DO { buf%0 := n; RESULTIS ch }
     SWITCHON ch INTO
     { DEFAULT:
+        IF ch < 32 & keyfn ~= 0 DO keyfn(ch)
         IF (32 <= ch < 127 | 160 <= ch <= 255) & n < max DO
         { FOR i = n TO p + 1 BY -1 DO buf%(i + 1) := buf%i
           n, p := n + 1, p + 1

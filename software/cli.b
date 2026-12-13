@@ -43,7 +43,7 @@ GET "edit"
 LET readline() BE
 { LET r = 0
   line%0 := 0
-  r := edline(line, maxline, history)
+  r := edline(line, maxline, history, 0)
   IF r = endstreamch DO quitting := TRUE
   IF r = 27 DO line%0 := 0
   newline()
