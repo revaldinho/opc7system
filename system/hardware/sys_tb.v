@@ -214,10 +214,20 @@ module sys_tb;
   // a data read of the reserved RAM below 0x2000 but above the tables (14/12/2026): the boot ROM holds code
   // only since then and the data port never reads it, so such a read was probably meant for the ROM (as
   // KL SET VECTOR's read of a slot was). Reported, not stopped: the loader's r and c commands may do it.
-  always @(negedge clk)
+  // The CPU makes loads speculatively, in the shadow of a jump not yet decided, so a read is reported
+  // only if its load then leaves MEM without being cancelled (flush); a cancelled one is not the
+  // program's (BASIC's PRINT# of an integer reads it as a real's pointer there: 14/12/2026).
+  reg         lo_p = 0;                       // such a read taken, its load in MEM
+  reg  [19:0] lo_a = 0, lo_pc = 0;
+  always @(negedge clk) begin
+    if (lo_p && sys.cpu.flush) lo_p = 0;
+    else if (lo_p && !sys.cpu.mem_hold) begin
+      $display("sys_tb: a data read at 0x%05x, below 0x2000 above the tables (instruction at 0x%05x)", lo_a, lo_pc);
+      lo_p = 0;
+    end
     if (!halted && sys.d_take && sys.vda && sys.rnw && sys.address < 20'h2000 && sys.address >= 20'h400)
-      $display("sys_tb: a data read at 0x%05x, below 0x2000 above the tables (instruction at 0x%05x)",
-               sys.address, sys.cpu.ea_pc_q - 20'd1);
+      begin lo_p = 1; lo_a = sys.address; lo_pc = sys.cpu.ea_pc_q - 20'd1; end
+  end
   // the end
   always @(negedge clk) begin
     cycles = cycles + 1;

@@ -7,7 +7,8 @@
 // the request after it (or hold it for the next fill).
 // Writes: w_push puts a word (w_addr, w_data) into the write buffer, WB_DEPTH entries; w_full is
 // high when it has no room, and w_push must then be low. The buffer is written to the SDRAM in order,
-// in the background, one word an access.
+// in the background, one word an access. A word pushed with w_prot below 2**WP_AW is protected
+// (14/12/2026): it is written with every byte masked, so the SDRAM ignores it, and w_drop pulses.
 // Order: a fill starts only when the write buffer is empty, so it reads what every earlier store
 // wrote (the data cache doesn't allocate on a store, and the instruction cache never sees stores);
 // then the data cache's fill before the instruction cache's. The SDRAM's word addresses are the
@@ -20,12 +21,12 @@
 // Nothing here is reset by a system reset (a break), only by rst_n: what has been started finishes,
 // and what is in the write buffer is still written.
 module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, INIT_US = 200,
-                     LINE = 8, WB_DEPTH = 4, ROM_AW = 12) (
+                     LINE = 8, WB_DEPTH = 4, ROM_AW = 12, WP_AW = 13) (
   input clk, input rst_n,
   input i_req, input [19:0] i_addr, output i_valid, output i_done,
   input d_req, input [19:0] d_addr, output d_valid, output d_done,
   output [31:0] rdata,
-  input w_push, input [19:0] w_addr, input [31:0] w_data, output w_full, output w_empty,
+  input w_push, input [19:0] w_addr, input [31:0] w_data, input w_prot, output w_drop, output w_full, output w_empty,
   output [ROM_AW-1:0] rom_addr, input [31:0] rom_data,
   output ready,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
@@ -34,7 +35,7 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
 
   // the write buffer: a FIFO in distributed RAM
   localparam WBW = $clog2(WB_DEPTH);
-  reg  [51:0]  wb [0:WB_DEPTH-1];
+  reg  [52:0]  wb [0:WB_DEPTH-1];          // {protected, address, data}
   reg  [WBW-1:0] wb_rd = 0, wb_wr = 0;
   reg  [WBW:0] wb_n = 0;
   wire         wb_pop;
@@ -42,7 +43,7 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
   assign w_full = wb_full;
   assign w_empty = wb_n == 0;
   always @(posedge clk) begin
-    if (w_push) begin wb[wb_wr] <= {w_addr, w_data}; wb_wr <= wb_wr + 1'b1; end
+    if (w_push) begin wb[wb_wr] <= {w_prot, w_addr, w_data}; wb_wr <= wb_wr + 1'b1; end
     if (wb_pop) wb_rd <= wb_rd + 1'b1;
     if (!rst_n) {wb_rd, wb_wr, wb_n, wb_full} <= 0;
     else begin
@@ -50,7 +51,11 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
       wb_full <= wb_n + w_push - wb_pop == WB_DEPTH;
     end
   end
-  wire [51:0]  wb_head = wb[wb_rd];
+  wire [52:0]  wb_head = wb[wb_rd];
+  // the write protection (14/12/2026): an entry pushed with w_prot (the system's WP bit at the store's
+  // take) to a word below 2**WP_AW is written with every byte masked, so the SDRAM ignores it (w_drop)
+  wire         wb_mask = wb_head[52] && wb_head[51:32+WP_AW] == 0;
+  assign       w_drop = wb_pop && wb_mask;
 
   // the arbiter: g is the access the controller is doing
   localparam G_NONE = 2'd0, G_I = 2'd1, G_D = 2'd2, G_W = 2'd3;
@@ -59,7 +64,7 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
   wire [31:0]  c_rdata;
   sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .INIT_US(INIT_US), .BURST(LINE)) ctrl(
     .clk(clk), .rst_n(rst_n), .req(g != G_NONE), .we(g == G_W), .burst(g != G_W),
-    .addr({1'b0, g == G_W ? wb_head[51:32] : g == G_D ? d_addr : i_addr}), .wdata(wb_head[31:0]),
+    .addr({1'b0, g == G_W ? wb_head[51:32] : g == G_D ? d_addr : i_addr}), .wdata(wb_head[31:0]), .wmask(wb_mask),
     .ack(ack), .rvalid(rvalid), .rdata(c_rdata), .rdata_e(), .rdata_l(), .rdata_h(), .rdata_i(), .ready(c_ready),
     .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
     .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),

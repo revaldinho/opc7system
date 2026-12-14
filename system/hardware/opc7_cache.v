@@ -15,8 +15,10 @@
 // request is taken: from the RAM in the compare cycle, then from rep_q, which keeps it. wait comes from the cache's registered state and
 // its RAMs only, as the CPU needs; it is also high while the cache is being invalidated, and for the
 // data cache while the write buffer is full (w_full), so that every write taken can be pushed.
-// The first 2**RO_AW words are read only (the boot ROM): a store there doesn't update a cached line.
-// RO_AW 0: none (the data cache since 14/12/2026, whose words below the ROM's size are RAM).
+// The first 2**RO_AW words are read only while prot is high at a store's take: the store doesn't update
+// a cached line there (the write protection of the tables, 14/12/2026: the system ignores the store,
+// opc7_memsys.v masking it at the SDRAM). prot is registered with the request, so it is off the
+// address's path. RO_AW 0: none.
 // A store answers at once (the CPU needs no reply); if it hits, its word is written into the line in
 // the next cycle, and a load taken at that same edge, of that word, gets the new value (bypass: the
 // two registered addresses are compared in the load's compare cycle).
@@ -30,7 +32,7 @@
 // wait depends on the cache's registers only, not on its RAMs: a shorter path into the CPU.
 module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HIT2 = 0, TAG_LUTRAM = 0, RO_AW = 12, HASH = 0) (
   input clk, input rst_n, input cpu_rst, input inv, input xwait,
-  input take, input [19:0] addr, input we, input [31:0] wdata,
+  input take, input [19:0] addr, input we, input [31:0] wdata, input prot,
   output wait_o, output [31:0] rdata,
   output f_req, output [19:0] f_addr, input f_valid, input f_done, input [31:0] f_data,
   output w_push, output [19:0] w_addr, output [31:0] w_data, input w_full);
@@ -48,7 +50,8 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
   function [LINES_AW-1:0] set_of(input [19:0] a);
     set_of = HASH ? a[WAY_AW-1:LINE_AW] ^ a[19:WAY_AW] : a[WAY_AW-1:LINE_AW];
   endfunction
-  wire [LINES_AW-1:0] a_set = set_of(addr), q_set;   // the take's set and the request's
+  wire [LINES_AW-1:0] q_set;                         // the request's set
+  wire [LINES_AW-1:0] a_set = set_of(addr);          // the take's (apart: Icarus refuses a function call in a list)
 
   // the RAMs, one data and one tag RAM a way: read at a take, written by fills, store hits and
   // invalidation. The tags: in block RAM, or with TAG_LUTRAM in distributed RAM, read into a register
@@ -90,7 +93,7 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
   end endgenerate
 
   // the request being looked up or filled
-  reg         q_v = 1'b0, q_we = 1'b0;
+  reg         q_v = 1'b0, q_we = 1'b0, q_p = 1'b0;
   reg  [19:0] q_a = 0;
   reg  [31:0] q_wd = 0;
   reg         inv_pend = 1'b1;
@@ -112,7 +115,7 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
   wire [31:0] d_hit = WAYS == 2 && hitw[WAYS-1] ? d_qv[32*(WAYS-1) +: 32] : d_qv[31:0];
   wire        look = run && q_v && !inv_pend;                      // the tag compare cycle
   wire        miss = look && !q_we && !hit;
-  wire        q_ro = RO_AW != 0 && q_a[19:RO_AW] == 0;            // in the ROM: never written
+  wire        q_ro = RO_AW != 0 && q_p && q_a[19:RO_AW] == 0;     // protected: not written
   wire        upd  = WRITE && look && q_we && hit && !q_ro;       // a store hit: write its word
   // WAYS 2: the way filled (f_way), chosen at a miss: an invalid one, else the one not used last (mru)
   reg  [WAYS-1:0] f_way = 1;
@@ -151,7 +154,7 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
   always @(posedge clk) begin
     if (inv || cpu_rst) inv_pend <= 1'b1;
     if (look && !q_we && hit) rep_q <= rdata;           // a hit's reply, kept until the next take
-    if (!wait_o) {q_a, q_we, q_wd} <= {addr, we, wdata};   // (the request, if one is taken: q_v says)
+    if (!wait_o) {q_a, q_we, q_wd, q_p} <= {addr, we, wdata, prot};   // (the request, if one is taken: q_v says)
     s_upd_q <= upd;
     if (upd) {s_a_q, s_wd_q} <= {q_a, q_wd};
     if (take) q_v <= !cpu_rst;

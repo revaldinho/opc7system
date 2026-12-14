@@ -14,6 +14,7 @@
         #   c addr n               print the sum of n words from addr (mod 2**32)
         #   ?                      list the commands
         #
+        # Stores below 0x02000 (: and z) are ignored: the tables' RAM is write protected (MEM_PROT, 14/12/2026).
         # Numbers are hex. Programs start at 0x02000 (sial2opc.py --codestart 0x2000, as sysrun.sh builds); the host
         # (sysload.py) zeroes the program's range first, since its image leaves out blocks of zeros.
         # With a display (opc7_video.v; read back from its control register) it is also the loader's screen:

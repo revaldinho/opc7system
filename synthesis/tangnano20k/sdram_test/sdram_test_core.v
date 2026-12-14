@@ -28,7 +28,7 @@ module sdram_test_core #(parameter N_WORDS = 1 << 21, DIV = 469, CLK_KHZ = 54000
   wire        ack, ready, rvalid;
   reg  [2:0]  bk = 0;                           // the word of the burst
   sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .SCLK_PH(SCLK_PH), .INIT_US(INIT_US)) ctrl(
-    .clk(clk), .rst_n(rst_n), .req(req), .we(we), .burst(BURST && !we), .addr(a), .rvalid(rvalid), .wdata(pat(a, pass)), .ack(ack),
+    .clk(clk), .rst_n(rst_n), .req(req), .we(we), .burst(BURST && !we), .addr(a), .rvalid(rvalid), .wdata(pat(a, pass)), .wmask(1'b0), .ack(ack),
     .rdata(rdata), .rdata_e(rdata_e), .rdata_l(rdata_l), .rdata_h(rdata_h), .rdata_i(rdata_i), .ready(ready),
     .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
     .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),

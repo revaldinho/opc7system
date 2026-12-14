@@ -77,8 +77,21 @@ as data are RAM, reserved for the system: its tables, copied there from the tabl
 
 Only the jump block, the reset and interrupt vectors, the font's RAM address and the system space
 are fixed; the loader, the other tables and the routines may move between ROM versions, so call
-through the slots, never the routines' own addresses. A program may change the font in RAM (a
-character's two words) to define its own characters; the next reset or `g` restores it.
+through the slots, never the routines' own addresses.
+
+### The write protection
+
+Since 14 December 2026 the tables' RAM, 0x00000-0x01FFF, is write protected while bit 0 (WP) of
+I/O 0x32 (`MEM_PROT`) is set, which the ROM does at reset and at each `g`, after copying the
+tables. A data store there is then ignored, and bit 1 of `MEM_PROT` is set; it stays set until 1 is
+written to it. This catches a block copy that runs too far, a runaway pointer, and BCPL's stores
+through a null pointer (address 0 is the font), which would otherwise change the tables silently.
+Reads are never protected.
+
+A program may clear WP itself, with `out` to `MEM_PROT`, to change the tables (to define its own
+font, for one), at its own risk; the next reset or `g` restores them and sets WP again. Writes to
+`MEM_PROT`: bit 0 the new WP, bit 1 set to clear the dropped flag. The change applies from the next
+store, even one straight after the `out`.
 
 ### The system variables
 

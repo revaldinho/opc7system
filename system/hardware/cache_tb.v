@@ -10,8 +10,10 @@
 //   a code phase: the instruction port stops, the data port writes new code words, the instruction
 //   cache is invalidated (as the loader's g does), and the instruction port reads on, checked against
 //   the new words.
-// - Both ports also read the boot ROM (below 0x1000, filled from a ROM here), the data port stores
-//   to it now and then (ignored), and both start before the SDRAM is ready.
+// - The instruction port also reads the boot ROM (below 0x1000, filled from a ROM here); the data port
+//   reads and writes the RAM there (since 14/12/2026 the ROM is code only), with a random protection
+//   bit (prot) at each store: a protected store there is ignored (memsys masks it at the SDRAM, the
+//   data cache doesn't update its line). Both ports start before the SDRAM is ready.
 // Run (in system/): iverilog -o build/cache_sim hardware/cache_tb.v hardware/opc7_cache.v hardware/opc7_memsys.v hardware/sdram_ctrl.v hardware/sdram_model.v
 // (-P cache_tb.IWAYS=1 or -P cache_tb.DWAYS=2 for the other caches: the instruction cache is 2-way, the
 // data cache direct mapped, by default), then vvp -n build/cache_sim [+seed=S +drate=P]. +cycles=N (default 300000), +seed=S, +drate=P (the data port's request rate, percent: default 75;
@@ -26,7 +28,7 @@ module cache_tb;
   wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
 
   // the two ports
-  reg         i_req = 0, d_req = 0, d_we = 0, i_inv = 0, d_inv = 0;
+  reg         i_req = 0, d_req = 0, d_we = 0, i_inv = 0, d_inv = 0, d_p = 0;
   reg  [19:0] i_a = 0, d_a = 0;
   reg  [31:0] d_wd = 0;
   wire        iwait, dwait;
@@ -39,17 +41,18 @@ module cache_tb;
   reg  [31:0] rom [0:4095], rom_q = 0;
   always @(posedge clk) rom_q <= rom[rom_a];
   opc7_cache #(.SIZE_AW(12), .WAYS(IWAYS), .WRITE(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(i_inv), .xwait(1'b0),
-    .take(i_take), .addr(i_a), .we(1'b0), .wdata(32'h0), .wait_o(iwait), .rdata(i_rd),
+    .take(i_take), .addr(i_a), .we(1'b0), .wdata(32'h0), .prot(1'b0), .wait_o(iwait), .rdata(i_rd),
     .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd), .f_data(f_data),
     .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
   opc7_cache #(.SIZE_AW(12), .WAYS(DWAYS), .WRITE(1)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(1'b0), .inv(d_inv), .xwait(1'b0),
-    .take(d_take), .addr(d_a), .we(d_we), .wdata(d_wd), .wait_o(dwait), .rdata(d_rd),
+    .take(d_take), .addr(d_a), .we(d_we), .wdata(d_wd), .prot(d_p), .wait_o(dwait), .rdata(d_rd),
     .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd), .f_data(f_data),
     .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));
-  opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .INIT_US(110)) mem(
+  wire        w_drop;
+  opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .INIT_US(110), .WP_AW(12)) mem(
     .clk(clk), .rst_n(rst_n), .i_req(i_freq), .i_addr(i_fa), .i_valid(i_fv), .i_done(i_fd),
     .d_req(d_freq), .d_addr(d_fa), .d_valid(d_fv), .d_done(d_fd), .rdata(f_data),
-    .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full), .w_empty(w_empty), .rom_addr(rom_a), .rom_data(rom_q), .ready(ready),
+    .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_prot(d_p), .w_drop(w_drop), .w_full(w_full), .w_empty(w_empty), .rom_addr(rom_a), .rom_data(rom_q), .ready(ready),
     .sdram_clk(sclk), .sdram_cke(scke), .sdram_cs_n(scs_n), .sdram_ras_n(sras_n), .sdram_cas_n(scas_n),
     .sdram_we_n(swe_n), .sdram_addr(saddr), .sdram_ba(sba), .sdram_dqm(sdqm), .sdram_dq(sdq));
   sdram_model #(.T_CLK(4.0)) sdram(.clk(sclk), .cke(scke), .cs_n(scs_n), .ras_n(sras_n), .cas_n(scas_n),
@@ -60,12 +63,12 @@ module cache_tb;
   integer k;
   initial begin
     for (k = 0; k < (1 << 20); k = k + 1) ref[k] = 0;
-    for (k = 0; k < 4096; k = k + 1) begin rom[k] = 32'hC0DE0000 ^ (k * 32'h10003); ref[k] = rom[k]; end
+    for (k = 0; k < 4096; k = k + 1) rom[k] = 32'hC0DE0000 ^ (k * 32'h10003);   // (ref: the RAM there, 0)
   end
 
   localparam D_BASE = 20'h20000, D_SPAN = 3 * 4096, I_BASE = 20'h40000, I_SPAN = 3 * 4096;
   integer cycles = 300000, seed = 1, drate = 75, cyc = 0, errors = 0;
-  integer n_ld = 0, n_st = 0, n_if = 0, n_byp = 0, n_dinv = 0, n_code = 0, n_iwait = 0, n_dwait = 0, n_romi = 0, n_romd = 0, n_roms = 0;
+  integer n_ld = 0, n_st = 0, n_if = 0, n_byp = 0, n_dinv = 0, n_code = 0, n_iwait = 0, n_dwait = 0, n_romi = 0, n_romd = 0, n_roms = 0, n_drop = 0;
   // pending replies: the expected word, and the reply held until the next take
   reg         i_pend = 0, d_pend = 0, i_held = 0;
   reg  [31:0] i_exp = 0, d_exp = 0, i_last = 0;
@@ -122,7 +125,8 @@ module cache_tb;
         end
         d_wd = $random(seed);
         if (!d_we && ($random(seed) & 3) == 0) d_a = last_st;
-        if (($random(seed) & 31) == 0) d_a = $random(seed) & 12'hFFF;      // the ROM (a store is ignored)
+        if (($random(seed) & 31) == 0) d_a = $random(seed) & 12'hFFF;      // the low RAM (protected: ignored)
+        d_p = $random(seed) & 1;
         if (code_left > 0) begin d_req = 1; d_we = 1; d_a = I_BASE + ($unsigned($random(seed)) % I_SPAN); end
         if (code_inv && !d_pend) begin d_req = 0; end
       end
@@ -137,20 +141,21 @@ module cache_tb;
       @(posedge clk); #0.1;
       // what was taken at this edge
       if (i_tk) begin
-        i_pend = 1; i_held = 0; i_pa = i_a; i_exp = ref[i_a]; n_if = n_if + 1; n_romi = n_romi + (i_a < 4096);
+        i_pend = 1; i_held = 0; i_pa = i_a; i_exp = i_a < 4096 ? rom[i_a] : ref[i_a]; n_if = n_if + 1; n_romi = n_romi + (i_a < 4096);
       end
       if (d_tk) begin
         if (d_we) begin
-          if (d_a >= 4096) ref[d_a] = d_wd; else n_roms = n_roms + 1;
+          if (d_a >= 4096 || !d_p) ref[d_a] = d_wd; if (d_a < 4096) n_roms = n_roms + 1;
           last_st = d_a; n_st = n_st + 1;
           if (code_left > 0) begin code_left = code_left - 1; if (code_left == 0) code_inv = 1; end
         end else begin d_pend = 1; d_exp = ref[d_a]; n_romd = n_romd + (d_a < 4096); n_ld = n_ld + 1; n_byp = n_byp + (d_a == last_st); end
         if (code_left == 0) d_pa = d_a;
       end
       @(negedge clk);
+      n_drop = n_drop + w_drop;
       cyc = cyc + 1;
     end
-    $display("cache_tb: ROM: %0d fetches, %0d loads, %0d stores", n_romi, n_romd, n_roms);
+    $display("cache_tb: below 0x1000: %0d ROM fetches; RAM %0d loads, %0d stores (%0d dropped, protected)", n_romi, n_romd, n_roms, n_drop);
     $display("cache_tb: %0d cycles, %0d fetches, %0d loads (%0d of a word just stored), %0d stores, %0d code phases, %0d D invalidations; iwait %0d, dwait %0d cycles; model errors %0d",
              cyc, n_if, n_ld, n_byp, n_st, n_code, n_dinv, n_iwait, n_dwait, sdram.errors);
     if (errors == 0 && sdram.errors == 0) $display("cache_tb: PASS");

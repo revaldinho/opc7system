@@ -44,7 +44,7 @@
 module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RATIO, SCLK_PH = RATIO,
                     INIT_US = 200, BURST = 8) (
   input clk, input rst_n,
-  input req, input we, input burst, input [20:0] addr, input [31:0] wdata,
+  input req, input we, input burst, input [20:0] addr, input [31:0] wdata, input wmask,
   output reg ack = 1'b0, output reg rvalid = 1'b0, output reg [31:0] rdata = 0, output reg [31:0] rdata_e = 0, output reg [31:0] rdata_l = 0,
   output reg [31:0] rdata_h = 0, output reg [31:0] rdata_i = 0,
   output ready,
@@ -87,6 +87,9 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
   reg  [20:0] a_addr = 0;
   reg  [31:0] a_wdata = 0, dq_out = 0;
   reg         dq_oe = 1'b0;
+  // wmask (14/12/2026, the write protection): a write with every byte masked (DQM high), which the SDRAM
+  // ignores; DQM is set with each WRITE's data and cleared with each READ (whose DQM latency is 2)
+  reg         a_wmask = 1'b0, dqm_q = 1'b0;
   reg  [CAP_T+RATIO:0] rd_t = 0;           // bit n: a READ was registered n+1 cycles of clk ago
 
   // the clock enable: en is high in the last cycle of clk of each SDRAM cycle
@@ -108,7 +111,7 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
 `endif
   assign sdram_cke = 1'b1;
   assign {sdram_cs_n, sdram_ras_n, sdram_cas_n, sdram_we_n} = cmd;
-  assign sdram_dqm = 4'b0000;
+  assign sdram_dqm = {4{dqm_q}};
   assign sdram_dq = dq_oe ? dq_out : 32'bz;
   assign ready = inited && state == S_IDLE;
 
@@ -172,12 +175,12 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
               cnt <= T_RFC; next <= S_IDLE; state <= S_WAIT;
             end
           end else if (req && !ack) begin  // (the cycle of an ack, req is still the last access's)
-            a_we <= we; a_burst <= burst && !we; a_wdata <= wdata;
+            a_we <= we; a_burst <= burst && !we; a_wdata <= wdata; a_wmask <= wmask;
             a_addr <= burst && !we ? addr & ~(BURST - 1) : addr; rd_k <= 0; cap_k <= 0;
             if (bopen[r_bank] && brow[r_bank] == r_row) begin
               if (we) begin                // a write to an open row: now
                 cmd <= C_WRITE; sdram_ba <= r_bank; sdram_addr <= {3'b000, addr[7:0]};
-                dq_out <= wdata; dq_oe <= 1'b1; ack <= 1'b1;
+                dq_out <= wdata; dqm_q <= wmask; dq_oe <= 1'b1; ack <= 1'b1;
                 if (bwait[r_bank] < W_WRP) bwait[r_bank] <= W_WRP;
               end else state <= S_RW;
             end else if (bopen[r_bank]) begin
@@ -204,7 +207,8 @@ module sdram_ctrl #(parameter CLK_KHZ = 54000, RATIO = 1, CL = 2, CAP_T = 3 * RA
         S_RW: begin                        // READ or WRITE (the row stays open)
           cmd <= a_we ? C_WRITE : C_READ;
           sdram_ba <= a_bank; sdram_addr <= {3'b000, a_col | rd_k};
-          if (a_we) begin dq_out <= a_wdata; dq_oe <= 1'b1; ack <= 1'b1; if (bwait[a_bank] < W_WRP) bwait[a_bank] <= W_WRP; end
+          if (!a_we) dqm_q <= 1'b0;
+          if (a_we) begin dq_out <= a_wdata; dqm_q <= a_wmask; dq_oe <= 1'b1; ack <= 1'b1; if (bwait[a_bank] < W_WRP) bwait[a_bank] <= W_WRP; end
           rd_k <= rd_k + 1'b1;
           if (a_we) state <= S_IDLE;
           else if (!a_burst || rd_k == BURST - 1) begin

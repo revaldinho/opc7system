@@ -202,12 +202,16 @@ sys_init:
         # display (SCR_FLAG): all of the system space a program relies on, so that it is right however
         # RAM was left (30/11/2026: a z of all RAM had cleared SCR_FLAG). Uses r1-r3.
 jb_init:
+        mov     r1, r0, 2              # the write protection off (and its dropped flag cleared) for the copy
+        out     r1, r0, MEM_PROT
         mov     r1, r0                 # the tables: the table ROM to RAM from 0 (opc7sys_defs.s), so that the
 ji_t:   in      r2, r1, IOROM          # boot ROM is never read as data (14/12/2026); at reset and each g, as
         sto     r2, r1                 # the vectors (a copy in RAM can't then be left wrong)
         add     r1, r0, 1
         cmp     r1, r0, IOROM_WORDS
         nz.mov  pc, r0, ji_t
+        mov     r1, r0, 1              # then on: stores to the tables are ignored (MEM_PROT; TXT SET MATRIX
+        out     r1, r0, MEM_PROT       # is the way to change the font)
         in      r1, r0, VID_CTL        # 0 without a display (0x0071 at reset with one, and the loader's
         and     r1, r0, 0x7FFF         # 0x0073 at g)
         nz.mov  r1, r0, 1

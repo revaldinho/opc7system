@@ -18,6 +18,7 @@ MANIFEST {
   // I/O ports
   io_uartst = #x00; io_uartdata = #x01; io_gpioin = #x10; io_gpioout = #x11; io_gpiodir = #x12
   io_cache = #x30; io_vidctl = #x40; io_cursor = #x41
+  io_memprot = #x32                           // bit 0 WP: stores to #x0-#x1FFF (the tables) ignored; bit 1 one was
   io_intpend = #x50; io_intmask = #x51; io_intwhich = #x52   // the interrupt controller
   io_cycles = #x60; io_clock = #x61                           // cycles since reset; the clock in kHz
   io_t1period = #x64; io_t1count = #x65; io_t1ctl = #x66; io_t2period = #x68; io_t2count = #x69; io_t2ctl = #x6A

@@ -19,6 +19,8 @@
         EQU     UART_DATA, 0x01
         EQU     CACHE_CTL, 0x30        # write: bit 0 invalidates the instruction cache, bit 1 the data cache
         EQU     RESET_ST, 0x31         # read: bit 0 set if the last reset was a break on the UART (not power-on or S1)
+        EQU     MEM_PROT, 0x32         # bit 0 WP: data stores to 0x0000-0x1FFF (the tables) ignored; bit 1 one was
+                                       # (sticky: write 1 to clear); both 0 at reset (14/12/2026)
         EQU     VID_CTL, 0x40          # the display's control register (0 without one)
         EQU     VID_CUR, 0x41          # its text cursor, col + 256 * row
         EQU     INT_PEND, 0x50         # the interrupt controller: events (write 1s to clear them)

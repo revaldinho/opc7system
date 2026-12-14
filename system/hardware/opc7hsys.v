@@ -18,6 +18,9 @@
 //   0x30       cache control: write bit 0 to invalidate the instruction cache, bit 1 the data cache;
 //              reads bit 0 set if there is an instruction cache, bit 1 a data cache (0 without)
 //   0x31       the last reset: bit 0 set if it was a break on the UART (04/12/2026; see brk_rst)
+//   0x32       write protection (14/12/2026): bit 0 WP, read and write: while set, data stores to
+//              0x00000-0x01FFF (the tables' RAM) are ignored; bit 1 set when one was (sticky: write 1
+//              to clear it). Both 0 at reset (jb_init sets WP after copying the tables). See wp.
 //   0x50-0x52  the interrupt controller (opc7_int.v, 26/11/2026): pending, mask, which; on the CPU's
 //              int_b[0] (vector 0x0002). Sources: 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room,
 //              4 the PS/2 receiver.
@@ -152,36 +155,54 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   always @(posedge clk) ior_q <= iorom[io_a[IOROM_AW-1:0]];
   // cache control, an OUT to 0x30: bit 0 invalidates the instruction cache, bit 1 the data cache
   wire        cc_wr = io_v && io_we && io_a == 16'h0030;
+  // the write protection (14/12/2026), I/O 0x32: a store taken while wp_t is high, to a word below
+  // 2**ROM_AW, is ignored (wp_drop). wp_t is WP as a store taken now must see it: an OUT to 0x32 is
+  // done in the cycle after its take (from io_v), the cycle in which the next store can be taken, so
+  // its new value is used then. Each build checks the address from a register, not from the CPU's
+  // late address: the data cache and the write buffer keep wp_t with each store; the uncached SDRAM
+  // keeps it with its pending request; only the block RAM checks the address at the take.
+  reg         wp = 1'b0, wp_drop = 1'b0;
+  wire        wp_wr = io_v && io_we && io_a == 16'h0032;
+  wire        wp_t = wp_wr ? io_wd[0] : wp;
+  wire        wp_dropped;                     // a store ignored, from the RAM side
+  always @(posedge clk)
+    if (!rst_i_n) {wp, wp_drop} <= 0;
+    else begin
+      if (wp_wr) wp <= io_wd[0];
+      if (wp_dropped) wp_drop <= 1'b1;
+      else if (wp_wr && io_wd[1]) wp_drop <= 1'b0;
+    end
   wire        m_dwait;                        // the memory's data port wait (dwait: or io_w)
   generate if (SDRAM && CACHE) begin : cached_ram
     wire        i_freq, d_freq, i_fv, i_fd, d_fv, d_fd, w_push, w_full, w_empty;
     wire [19:0] i_fa, d_fa, w_a;
     wire [31:0] f_data, w_d;
-    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .HASH(IC_HASH), .WRITE(0), .HIT2(IC_HIT2), .RO_AW(ROM_AW)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
-      .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take), .addr(iaddr), .we(1'b0), .wdata(32'h0),
+    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .HASH(IC_HASH), .WRITE(0), .HIT2(IC_HIT2), .RO_AW(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+      .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take), .addr(iaddr), .we(1'b0), .wdata(32'h0), .prot(1'b0),
       .wait_o(iwait), .rdata(ram_ri), .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd),
       .f_data(f_data), .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
-    opc7_cache #(.SIZE_AW(DC_AW), .WAYS(DC_WAYS), .HASH(DC_HASH), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM), .RO_AW(0)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
-      .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda), .addr(address), .we(!rnw), .wdata(dout),
+    opc7_cache #(.SIZE_AW(DC_AW), .WAYS(DC_WAYS), .HASH(DC_HASH), .WRITE(1), .HIT2(DC_HIT2), .TAG_LUTRAM(DC_TAG_LUTRAM), .RO_AW(ROM_AW)) dcache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+      .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda), .addr(address), .we(!rnw), .wdata(dout), .prot(wp_t),
       .wait_o(dwait), .rdata(ram_rd), .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd),
       .f_data(f_data), .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));
-    opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US), .ROM_AW(ROM_AW)) mem(
+    opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US), .ROM_AW(ROM_AW), .WP_AW(ROM_AW)) mem(
       .clk(clk), .rst_n(rst_n), .i_req(i_freq), .i_addr(i_fa), .i_valid(i_fv), .i_done(i_fd),
       .d_req(d_freq), .d_addr(d_fa), .d_valid(d_fv), .d_done(d_fd), .rdata(f_data),
-      .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full), .w_empty(w_empty), .rom_addr(rom_fa), .rom_data(rom_q), .ready(),
+      .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_prot(wp_t), .w_drop(wp_dropped), .w_full(w_full), .w_empty(w_empty), .rom_addr(rom_fa), .rom_data(rom_q), .ready(),
       .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
       .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),
       .sdram_dqm(sdram_dqm), .sdram_dq(sdram_dq));
   end else if (SDRAM) begin : sdram_ram
     // each port: a RAM request taken makes it pending (its wait high) until the SDRAM has done it
-    reg         i_pend = 1'b0, d_pend = 1'b0, d_we = 1'b0;
+    reg         i_pend = 1'b0, d_pend = 1'b0, d_we = 1'b0, d_p = 1'b0;
+    wire        d_mask = d_p && d_a[19:ROM_AW] == 0;   // a protected store: written with every byte masked
     reg  [19:0] i_a = 0, d_a = 0;
     reg  [31:0] d_wd = 0, i_rep = 0, d_rep = 0;
     reg  [1:0]  g = 0;                          // the port with the SDRAM: 0 none, 1 instruction, 2 data
     wire        ack, ready;
     wire [31:0] rdata;
     sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US)) ctrl(.clk(clk), .rst_n(rst_n), .req(g != 0), .we(g == 2 && d_we),
-      .burst(1'b0), .addr({1'b0, g == 2 ? d_a : i_a}), .wdata(d_wd), .ack(ack), .rvalid(), .rdata(rdata), .rdata_e(), .rdata_l(),
+      .burst(1'b0), .addr({1'b0, g == 2 ? d_a : i_a}), .wdata(d_wd), .wmask(d_mask), .ack(ack), .rvalid(), .rdata(rdata), .rdata_e(), .rdata_l(),
       .rdata_h(), .rdata_i(), .ready(ready),
       .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
       .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_addr(sdram_addr), .sdram_ba(sdram_ba),
@@ -190,7 +211,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
       if (!rst_i_n) {i_pend, d_pend, g} <= 0;
       else begin
         if (i_take && !i_rom) begin i_pend <= 1'b1; i_a <= iaddr; end
-        if (d_take && vda) begin d_pend <= 1'b1; d_a <= address; d_we <= !rnw; d_wd <= dout; end
+        if (d_take && vda) begin d_pend <= 1'b1; d_a <= address; d_we <= !rnw; d_wd <= dout; d_p <= wp_t; end
         if (g == 0 && ready) begin
           if (d_pend) g <= 2; else if (i_pend) g <= 1;
         end else if (ack) begin
@@ -201,6 +222,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
       end
     assign {iwait, dwait} = {i_pend, d_pend || io_w};
     assign {ram_ri, ram_rd} = {i_rep, d_rep};
+    assign wp_dropped = g == 2 && ack && d_we && d_mask;
   end else begin : bram_ram
     // no_rw_check: the CPU never uses din in a write cycle (see top_opc7hp.v)
     (* no_rw_check *) reg [31:0] ram [0:(1 << RAM_AW) - 1];
@@ -212,9 +234,11 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
 `endif
       $readmemh(RAM_FILE, ram);
     end
+    wire        d_prot = wp_t && address[19:ROM_AW] == 0;   // (this build's write path is not the critical one)
+    assign wp_dropped = d_take && vda && !rnw && d_prot;
     always @(posedge clk)
       if (d_take && vda) begin
-        if (!rnw) ram[address[RAM_AW-1:0]] <= dout;
+        if (!rnw && !d_prot) ram[address[RAM_AW-1:0]] <= dout;
         ram_d <= ram[address[RAM_AW-1:0]];
       end
     always @(posedge clk) if (i_take) ram_i <= ram[iaddr[RAM_AW-1:0]];
@@ -258,7 +282,8 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   wire [31:0] gpio_rdata = io_a[1:0] == 2'd0 ? gpio_s1 : io_a[1:0] == 2'd1 ? gpio_o :
                            io_a[1:0] == 2'd2 ? gpio_d : 32'h0;
   // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
-  wire [31:0] cc_rdata = io_a[3:0] == 4'h0 ? (SDRAM && CACHE ? 32'h3 : 32'h0) : io_a[3:0] == 4'h1 ? {31'h0, brk_rst} : 32'h0;
+  wire [31:0] cc_rdata = io_a[3:0] == 4'h0 ? (SDRAM && CACHE ? 32'h3 : 32'h0) : io_a[3:0] == 4'h1 ? {31'h0, brk_rst} :
+                         io_a[3:0] == 4'h2 ? {30'h0, wp_drop, wp} : 32'h0;
   wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata :
                            dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : dev == 4'h7 ? ps2_rdata :
                            dev == 4'h8 ? spi_rdata : 32'h0;

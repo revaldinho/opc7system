@@ -37,6 +37,7 @@ The dashed box is planned, not built. The drawing is made by `gen_diagram.py`.
 | `0x20-0x21` | CPC-CPLINK | reads 0 (not yet built) | ignored |
 | `0x30` | Cache control | bit 0: instruction cache present; bit 1: data cache present | bit 0, bit 1: invalidate it |
 | `0x31` | Reset status | bit 0: the last reset was a break on the UART (not power-on or S1) | - |
+| `0x32` | Write protection | bit 0: WP, data stores to 0x0000-0x1FFF ignored; bit 1: one was | bit 0: WP; bit 1: clear the flag |
 | `0x50` | Interrupts pending | bit 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room, 4 PS/2 byte waiting (masked or not) | 1s clear the timer events |
 | `0x51` | Interrupt mask | as written (reset 0; the loader sets bit 1) | 1: the source may interrupt |
 | `0x52` | Interrupt source | the lowest numbered pending, unmasked source, or 0xFFFFFFFF | - |
@@ -82,6 +83,7 @@ Other I/O addresses read as 0 and ignore writes.
 | 6j | Firmware: TXT OUTPUT keeps every register, as the CPC's does, over a new TXT OUTPUT RAW that BCPL's screen stream uses at its old speed; CON WRCH to the screen 10% faster. | done 9 Dec |
 | 6k | The documents in Markdown for GitHub: the manual ([manual.md](manual.md), from `gen_manual.py`) and this page, their drawings as SVG files. | done 10 Dec |
 | 6l | Two ROMs: the boot ROM holds code only, read only by instruction fetches (single-ported), and its tables (the font, the keyboard's, the strings, the jump block's defaults) are in a 1K-word table ROM in I/O space at 0x2000, copied to RAM from 0 at reset and at each `g`, so a program can change the font. The data port never reads the boot ROM. On the Tang Nano, 16 seeds: clk median 78.5 to 80.3 MHz, seeds meeting 81 MHz 2 to 6, the best 82.4 to 86.0; LUT4 4495 to 4542, BSRAM 42 to 44 of 46. | done 14 Dec |
+| 6m | Write protection of the tables' RAM (0x0000-0x1FFF, I/O 0x32): stores there ignored while WP is set, as the ROM sets it after each copy, with a sticky flag; checked from registers (the write buffer keeps WP with each store, masked at the SDRAM by DQM). Tang Nano, 16 seeds: 6 LUT4, 11 DFF and 1 RAM16 more; Fmax unchanged within the seeds' spread (median 82.6 MHz). | done 14 Dec |
 | 6 | The parallel ASCII keyboard (Maxi Switch Max II: waiting for its connector), other cache designs. | later |
 | 7 | The CPC-CPLINK interface (a link to an Amstrad CPC as terminal). | last |
 
