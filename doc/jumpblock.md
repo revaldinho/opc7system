@@ -106,6 +106,8 @@ without a handler is masked off.
 | 8 | TXT SET COLOURS | r1 fg, r2 bg, r3 border (each 0-7) | | 4 red, 2 green, 1 blue |
 | 9 | TXT GET COLOURS | | r1 fg, r2 bg, r3 border | |
 | 10 | TXT OUTPUT RAW | r1 char | | TXT OUTPUT without keeping the registers (09/12/2026): BCPL's |
+| 11 | TXT SET MATRIX | r1 char (0-255), r2 rows 0-3, r3 rows 4-7 | C: done | the font in RAM, past its write protection (14/12/2026) |
+| 12 | TXT GET MATRIX | r1 char (0-255) | r1 rows 0-3, r2 rows 4-7; C | |
 
 ### 0x0840 GRA: graphics (pack 2)
 
@@ -230,7 +232,7 @@ That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, 
 | 0x0800-0x09FF | the jump block (16 packs reserved, 9 used; JB_BCPL at 0x09E0) |
 | 0xFFF00-0xFFFFF | the system space, as above |
 
-Everything else may move: the loader at 0x0200 and the routines from 0x0A00 (to 0x0F28 now,
+Everything else may move: the loader at 0x0200 and the routines from 0x0A00 (to 0x0F48 now,
 14/12/2026; the ROM is 8K words since 05/12/2026, to 0x1FFF, so programs start at 0x2000). The ROM
 holds code only since 14/12/2026: its tables (the font, the keyboard's, the strings,
 `jb_defaults` and `jb_packs`) are in the table ROM in I/O space, copied to RAM from 0 at reset and at `g`, the font

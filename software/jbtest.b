@@ -98,6 +98,28 @@ AND start() = VALOF
   check("sio read", sys(Sys_ext, SIO_READ_CHAR, 0), -1)
   check("con read", sys(Sys_ext, CON_READ_CHAR, 0), -1)
 
+  // TXT SET MATRIX and TXT GET MATRIX (14/12/2026): the font in the tables' RAM, write protected
+  { LET w0, w1 = callrom(TXT_GET_MATRIX, 224), callr2()   // (224's own, to put back)
+    check("wp on", inw(io_memprot), 1)
+    callrom(TXT_SET_MATRIX, 224, #x183C7EFF, #x81422418)
+    check("get matrix", callrom(TXT_GET_MATRIX, 224), #x183C7EFF)
+    check("get matrix 2", callr2(), #x81422418)
+    check("matrix in RAM", !448, #x183C7EFF)
+    check("wp kept, nothing dropped", inw(io_memprot), 1)
+    !448 := 0                                        // a store of the program's own: ignored
+    check("store ignored", !448, #x183C7EFF)
+    checkin("dropped", inw(io_memprot), 1, 3)          // (3 once the store reaches the memory)
+    outw(io_memprot, 3)                              // the flag cleared, WP on
+    check("not a character", callrom(TXT_SET_MATRIX, 256, 0, 0), 0)
+    check("not a character 2", callrom(TXT_GET_MATRIX, 256), 0)
+    outw(io_memprot, 0)                              // WP off: TXT SET MATRIX leaves it so
+    callrom(TXT_SET_MATRIX, 224, #x0F0F0F0F, 0)
+    check("wp left off", inw(io_memprot), 0)
+    outw(io_memprot, 1)
+    callrom(TXT_SET_MATRIX, 224, w0, w1)
+    check("put back", callrom(TXT_GET_MATRIX, 224), w0)
+  }
+
   // SCR and the screen
   scr := sys(Sys_ext, SCR_PRESENT, 0)
   check("present", scr, inw(io_vidctl) = 0 -> 0, 1)
@@ -118,6 +140,14 @@ AND start() = VALOF
     check("get cursor row", callr2(), 7)
     callrom(TXT_DRAW_CHAR, 'A', 63, 31)
     check("draw char", inw(io_cursor), #x705)
+    { LET w0, w1 = callrom(TXT_GET_MATRIX, 224), callr2()
+      callrom(TXT_SET_MATRIX, 224, #x183C7EFF, #x81422418)
+      callrom(TXT_DRAW_CHAR, 224, 0, 0)               // its new shape drawn: the frame's bytes
+      check("matrix drawn", inw(io_frameb), #x18)
+      check("matrix drawn 2", inw(io_frameb + 64 * 3), #xFF)
+      check("matrix drawn 3", inw(io_frameb + 64 * 7), #x18)
+      callrom(TXT_SET_MATRIX, 224, w0, w1)
+    }
     ctl := inw(io_vidctl) & 3
     callrom(TXT_SET_COLOURS, 3, 5, 6)
     check("colours", inw(io_vidctl) & #x7FFF, (6 << 12) + (5 << 8) + (3 << 4) + ctl)

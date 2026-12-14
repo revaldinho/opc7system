@@ -228,6 +228,42 @@ txt_get_colours:                                # r1 foreground, r2 background, 
         and     r3, r0, 7
         mov     pc, r13
 
+        # TXT SET MATRIX (14/12/2026): r1 a character (0-255), r2 its rows 0-3, r3 rows 4-7 (the font's
+        # form: the first row in the top byte, the leftmost pixel in a byte's top bit); C set. Not a
+        # character: C clear. The font is in the tables' RAM, write protected (MEM_PROT): WP is cleared for
+        # the two stores and put back as it was, with interrupts off meanwhile, so that nothing else can
+        # store there unprotected. Characters on the screen are not redrawn. Uses r4.
+txt_set_matrix:
+        cmp     r1, r0, 256
+        c.mov   pc, r0, mx_no
+        PUSH    (r5)
+        getpsr  r5, psr
+        putpsr  psr, r0                         # interrupts off
+        in      r4, r0, MEM_PROT
+        and     r4, r0, 1                       # WP as it was (a program may have cleared it)
+        out     r0, r0, MEM_PROT                # off (bit 1 0: the dropped flag left alone)
+        add     r1, r1
+        sto     r2, r1, FONT
+        sto     r3, r1, FONT + 1
+        out     r4, r0, MEM_PROT                # (counts from the next store: these two are done)
+        putpsr  psr, r5
+        POP     (r5)
+        SEC     ()
+        mov     pc, r13
+mx_no:  mov     r1, r0
+        CLC     ()
+        mov     pc, r13
+        # TXT GET MATRIX (14/12/2026): r1 a character (0-255); r1 := its rows 0-3, r2 rows 4-7, C set. Not
+        # a character: r1 0, C clear.
+txt_get_matrix:
+        cmp     r1, r0, 256
+        c.mov   pc, r0, mx_no
+        add     r1, r1
+        ld      r2, r1, FONT + 1
+        ld      r1, r1, FONT
+        SEC     ()
+        mov     pc, r13
+
         # ---------------------------------------------------------------- GRA: graphics
         # GRA PLOT: r1 x (0-511), r2 y (0-255), r3 the mode: 0 clear, 2 invert, 4 the pen (GRA SET PEN), 5
         # nothing, else set (so BCPL's TRUE sets); a point off the frame is left out. Uses r1-r5.

@@ -334,6 +334,7 @@ Other shapes only move. `MOVE x,y` is `PLOT 4,x,y`, and `DRAW x,y` is `PLOT 5,x,
 | 19,l,p,r,g,b | the palette: logical colour `l` (0 or 1) shows as physical colour `p` (0-7; 8-15 as 0-7, steady), or with `p` 16 (V, R) or 255 (the Agon) as the red, green and blue that follow (each on from 128) |
 | 22,n | `MODE n` |
 | 23,1,n | the text cursor: `n` 0 hides it, other values show it |
+| 23,c,r0,...,r7 | character `c` (32-255) defined: eight bytes, the top row first, the leftmost pixel in each byte's top bit, as on the BBC Micro (14/12/2026). Characters already on the screen keep their old shape; the next reset or `g` restores the font. The other VDU 23 commands are ignored |
 | 25,k,x;y; | `PLOT k,x,y` |
 | 26 | the graphics origin back to 0,0 |
 | 29,x;y; | the graphics origin |

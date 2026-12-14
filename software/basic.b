@@ -3057,7 +3057,11 @@ AND vducmd() BE SWITCHON vducode INTO
   CASE 18: setgcol(vduq!0, vduq!1); ENDCASE
   CASE 19: setpal(vduq!0, vduq!1, vduq!2, vduq!3, vduq!4); ENDCASE
   CASE 22: domode(vduq!0); ENDCASE
-  CASE 23: IF vduq!0 = 1 DO plat_cursor(vduq!1 ~= 0); ENDCASE   // the others (character shapes...) ignored
+  CASE 23: TEST vduq!0 = 1 THEN plat_cursor(vduq!1 ~= 0)      // VDU 23,1,n: the cursor
+           ELSE IF vduq!0 >= 32 DO                             // VDU 23,c,r0...r7: character c's shape,
+             plat_charset(vduq!0, vduq!1 << 24 | vduq!2 << 16 | vduq!3 << 8 | vduq!4,   // a byte a row,
+                          vduq!5 << 24 | vduq!6 << 16 | vduq!7 << 8 | vduq!8)       // top first
+           ENDCASE                                             // (the others ignored)
   CASE 25: gplot(vduq!0, w16(1), w16(3)); ENDCASE
   CASE 26: gox, goy := 0, 0; ENDCASE
   CASE 29: gox, goy := w16(0), w16(2); ENDCASE

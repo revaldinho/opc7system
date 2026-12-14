@@ -88,8 +88,8 @@ written to it. This catches a block copy that runs too far, a runaway pointer, a
 through a null pointer (address 0 is the font), which would otherwise change the tables silently.
 Reads are never protected.
 
-A program may clear WP itself, with `out` to `MEM_PROT`, to change the tables (to define its own
-font, for one), at its own risk; the next reset or `g` restores them and sets WP again. Writes to
+A program may clear WP itself, with `out` to `MEM_PROT`, to change the tables (a whole font at once, for one;
+TXT SET MATRIX changes a character), at its own risk; the next reset or `g` restores them and sets WP again. Writes to
 `MEM_PROT`: bit 0 the new WP, bit 1 set to clear the dropped flag. The change applies from the next
 store, even one straight after the `out`.
 
@@ -390,6 +390,23 @@ r1-r7 across a call anyway, as compiled BCPL doesn't (BCPL's `SCREEN:` stream us
 - **Entry:** r1 the character, as TXT OUTPUT.
 - **Registers:** changes r1-r6 and the flags; keeps the rest.
 - **Related:** TXT OUTPUT.
+
+#### TXT SET MATRIX (0x082B)
+Define a character's shape (14/12/2026), as BASIC's `VDU 23`.
+- **Entry:** r1 the character (0-255), r2 its rows 0-3, r3 its rows 4-7: a byte a row, the first row
+  in the top byte, the leftmost pixel in each byte's top bit (the font's form, section 2).
+- **Exit:** C set; C clear, r1 0, for r1 above 255.
+- **Registers:** changes r1-r4 and the flags; keeps the rest.
+- **Notes:** the font is in the tables' RAM, which is write protected (section 2): this call clears
+  the protection for its two stores, with interrupts off, and puts it back as it was. Characters
+  already on the screen keep their old shape. The next reset or `g` restores the font.
+- **Related:** TXT GET MATRIX.
+
+#### TXT GET MATRIX (0x082C)
+- **Entry:** r1 the character (0-255).
+- **Exit:** r1 its rows 0-3, r2 its rows 4-7, C set; C clear, r1 0, for r1 above 255.
+- **Registers:** changes r1, r2 and the flags; keeps the rest.
+- **Related:** TXT SET MATRIX.
 
 ### GRA: graphics (pack 2, 0x0840)
 
