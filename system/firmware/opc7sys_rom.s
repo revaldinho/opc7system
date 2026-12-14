@@ -71,13 +71,15 @@ sv_no:  mov     r1, r0
         CLC     ()
         mov     pc, r13
 
-        # KL SET INTERRUPT: r1 a source (0-7, not 1, the tick's timer, nor 4, the keyboard), r2 a program's handler for it (0:
-        # none); r1 := the old one, C set (C clear, r1 0, for a source it can't have). A source with a
-        # handler is enabled, one without masked off. The handler is called (link r13) with r1 the source
-        # and interrupts off; it must clear its event (or read the UART, for its sources) and may change
-        # r1-r4 and the flags only.
+        # KL SET INTERRUPT: r1 a source (0-7, not 1, the tick's timer, nor 4, the keyboard; 8 the CPU's
+        # second interrupt line, 14/12/2026), r2 a program's handler for it (0: none); r1 := the old one,
+        # C set (C clear, r1 0, for a source it can't have). A source with a handler is enabled, one
+        # without masked off (source 8: INT2_CTL). The handler is called (link r13) with r1 the source and
+        # interrupts off; it must clear its event (or read the UART, for its sources; at the device, for
+        # source 8) and may change r1-r4 and the flags only.
 kl_set_interrupt:
         cmp     r1, r0, 8
+        z.mov   pc, r0, si_2
         c.mov   pc, r0, sv_no
         cmp     r1, r0, 1
         z.mov   pc, r0, sv_no
@@ -95,6 +97,17 @@ kl_set_interrupt:
         out     r1, r0, INT_MASK
         POP     (r1)
         POP     (r13)
+        putpsr  psr, r7
+        SEC     ()
+        mov     pc, r13
+si_2:   getpsr  r7, psr                # source 8: its handler and its line's enable
+        putpsr  psr, r0
+        lld     r1, INT2_H
+        lsto    r2, INT2_H
+        mov     r3, r0
+        cmp     r2, r0
+        nz.mov  r3, r0, 1
+        out     r3, r0, INT2_CTL
         putpsr  psr, r7
         SEC     ()
         mov     pc, r13
@@ -243,6 +256,10 @@ ji_h:   sto     r0, r2
         add     r2, r0, 1
         sub     r1, r0, 1
         nz.mov  pc, r0, ji_h
+        out     r0, r0, INT2_CTL       # the second line: off, no handler, its vector to the ROM's handler
+        lsto    r0, INT2_H
+        lmov    r1, int2_handler
+        lsto    r1, INT2_V
         mov     pc, r13
 
         # ---------------------------------------------------------------- interrupts
@@ -291,6 +308,33 @@ ih_back:
         POP     (r2)
         mov     pc, r0, ih_next
 ih_done:
+        POP     (r1)
+        rti     pc, pc
+
+        # int2_handler (14/12/2026): the CPU's second interrupt line (int_b[1], vector 0x0004, through
+        # INT2_V, which a program may point at a handler of its own: it must keep every register and end
+        # rti pc, pc). Calls the program's handler for source 8 (INT2_H, set by KL SET INTERRUPT) with r1
+        # 8, as int_handler calls the controller's; without one, the line is disabled (INT2_CTL), as a
+        # source without a handler is masked off.
+int2_handler:
+        PUSH    (r1)
+        PUSH    (r2)
+        PUSH    (r3)
+        PUSH    (r4)
+        PUSH    (r13)
+        mov     r1, r0, 8
+        lld     r2, INT2_H
+        cmp     r2, r0
+        z.mov   pc, r0, i2_none
+        jsr     r13, r2
+        mov     pc, r0, i2_back
+i2_none:
+        out     r0, r0, INT2_CTL
+i2_back:
+        POP     (r13)
+        POP     (r4)
+        POP     (r3)
+        POP     (r2)
         POP     (r1)
         rti     pc, pc
 

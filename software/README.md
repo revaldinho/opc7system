@@ -20,7 +20,7 @@ BCPL programs with `GET "opc7sys"` (`opc7sys.h`) are linked with two modules by 
 (a letter on the UART before each test; its input is the number of repetitions); all need `VIDEO=1`.
 `kbtest` reads keys from the PS/2 keyboard (in simulation, the scan codes in `kbtest.ps2`, which `sys_tb.v`'s keyboard
 model types; on the board, type them). `jbtest` tests the jump block's calls (with or without the display) and `jbint` (assembler) a program's own interrupt
-handler; `wptest` (assembler) the write protection of the tables' RAM (I/O 0x32). `inttest` tests the interrupt controller, the timers and the ROM's 1 kHz tick (`sys_ticks`, milliseconds), with or without
+handler; `wptest` (assembler) the write protection of the tables' RAM (I/O 0x32), and `int2test` (assembler) the CPU's second interrupt line (source 8, I/O 0x33; `sys_tb.v` drives it from GPIO bit 30). `inttest` tests the interrupt controller, the timers and the ROM's 1 kHz tick (`sys_ticks`, milliseconds), with or without
 the display; `TICK_KHZ=500 ../system/sysrun.sh` runs a program with a tick every 500 cycles. `sphere7` draws
 the BBC Sphere demo with `drawline` and prints its time (`SIMARGS=+maxcycles=2000000000`: it runs 15M cycles).
 

@@ -90,7 +90,7 @@ AND start() = VALOF
   check("not a slot 3", callrom(KL_SET_VECTOR, #x1000, a), 0)
   check("the tick's source", callrom(KL_SET_INTERRUPT, int_timer1, a), 0)
   check("the keyboard's source", callrom(KL_SET_INTERRUPT, int_ps2, a), 0)
-  check("no source 8", callrom(KL_SET_INTERRUPT, 8, a), 0)
+  check("no source 9", callrom(KL_SET_INTERRUPT, 9, a), 0)   // (8: the CPU's int_b[1], 14/12/2026)
   check("mask", inw(io_intmask), (1 << int_timer1) | (1 << int_ps2))
 
   // SIO and CON (no input: the UART has nothing)

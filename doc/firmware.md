@@ -93,6 +93,16 @@ TXT SET MATRIX changes a character), at its own risk; the next reset or `g` rest
 `MEM_PROT`: bit 0 the new WP, bit 1 set to clear the dropped flag. The change applies from the next
 store, even one straight after the `out`.
 
+### The second interrupt line
+
+The CPU's `int_b[1]` (14/12/2026) has the vector 0x0004, which jumps through INT2_V in the system
+space. At reset and at each `g` INT2_V holds the ROM's handler, which calls a program's handler for
+source 8 (KL SET INTERRUPT) like the controller's sources; without one it disables the line. A
+program wanting the fastest response may point INT2_V at a handler of its own, which must keep every
+register and end with `rti pc, pc`. The line reaches the CPU only while bit 0 of I/O 0x33 is set
+(bit 1 reads whether its device wants it): the CPU has no mask for it, so the enable stops a device
+without a handler from interrupting for ever. `int_b[1]` comes before `int_b[0]` if both are wanted.
+
 ### The system variables
 
 Programs normally reach these through calls; those a program may read directly are marked *r*.
@@ -112,6 +122,8 @@ Programs normally reach these through calls; those a program may read directly a
 | 0xFFF26 | CLI_LINE | *r* while CLI_RUN: the command's line, likewise |
 | 0xFFF27 | SCR_MODE | *r* the screen mode: SCR GET MODE |
 | 0xFFF28-2A | GRA_COL, GRA_ACT, GRA_OP | the graphics pen: GRA GET PEN |
+| 0xFFF2B | INT2_V | the second interrupt line's vector (below) |
+| 0xFFF2C | INT2_H | a program's handler for it, source 8: KL SET INTERRUPT |
 
 At reset and at each `g` the ROM sets everything here a program relies on: the vectors to the
 ROM's routines, CON WRCH to the UART alone, no interrupt handlers, the keyboard buffer empty, mode
@@ -297,11 +309,12 @@ Give an interrupt source a handler.
 - **Exit:** C set and r1 the old handler; a source that can't have one: C clear, r1 0.
 - **The sources:** 0 the UART has received a byte (a level: until it is read); 1 timer 1, the
   tick (refused: the ROM's); 2 timer 2 (an event); 3 the UART has room to send (a level); 4 the
-  PS/2 keyboard (refused: the ROM's); 5-7 none yet.
+  PS/2 keyboard (refused: the ROM's); 5-7 none yet; 8 the CPU's second interrupt line, `int_b[1]`
+  (14/12/2026: no device drives it yet), enabled at I/O 0x33 while it has a handler.
 - **The handler** is called by the ROM's interrupt handler with `jsr r13`, r1 the source and
   interrupts off. It must clear its event (write its bit, 1 << source, to the pending register,
-  I/O 0x50; or for the UART's levels, read or fill the UART), may change r1-r4 and the flags
-  only, and returns with `mov pc, r13`. Handlers are removed at the next `g`, and when a program the CLI ran ends (the CLI also stops
+  I/O 0x50; or for the UART's levels, read or fill the UART; for source 8, at its device), may
+  change r1-r4 and the flags only, and returns with `mov pc, r13`. Handlers are removed at the next `g`, and when a program the CLI ran ends (the CLI also stops
   timer 2).
 - **Registers:** changes r1-r3, r7 and the flags; keeps the rest.
 - **Related:** KL SET VECTOR.

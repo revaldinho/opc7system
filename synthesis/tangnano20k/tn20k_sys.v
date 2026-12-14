@@ -67,7 +67,7 @@ module tn20k_sys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, PLL_
   opc7hsys #(.RAM_AW(14), .ROM_FILE("rom.hex"), .RAM_FILE("ram.hex"), .UART_DIV(UART_DIV), .SDRAM(SDRAM),
              .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO), .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE)) sys(
     .clk(clk), .rst_n(rst_n), .uart_rx(uart_rx), .uart_tx(uart_tx),
-    .gpio_in(32'h0), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .halted(halted),
+    .gpio_in(32'h0), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .int2_n(1'b1), .halted(halted),   // (int_b[1]: no source yet)
     .pclk(pclk), .pce(pce), .vid_r(v_r), .vid_g(v_g), .vid_b(v_b), .vid_hs(v_hs), .vid_vs(v_vs),
     .ps2_clk(ps2_clk), .ps2_dat(ps2_dat), .ps2_clk_oe(ps2_clk_oe), .ps2_dat_oe(ps2_dat_oe),
     .sd_sck(sd_sck), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs_n(sd_cs_n),

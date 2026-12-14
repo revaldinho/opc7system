@@ -33,7 +33,7 @@
         ORG     0x0002
         lmov    pc, int_handler        # int_b[0]: the interrupt controller (opc7sys_rom.s)
         ORG     0x0004
-        lmov    pc, int_handler        # int_b[1]: unused, held high; the same handler if it ever comes
+        lld     pc, INT2_V             # int_b[1]: through its vector in RAM, int2_handler (opc7sys_rom.s)
 
         ORG     0x0200
 loader:

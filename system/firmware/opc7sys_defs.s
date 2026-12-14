@@ -21,6 +21,7 @@
         EQU     RESET_ST, 0x31         # read: bit 0 set if the last reset was a break on the UART (not power-on or S1)
         EQU     MEM_PROT, 0x32         # bit 0 WP: data stores to 0x0000-0x1FFF (the tables) ignored; bit 1 one was
                                        # (sticky: write 1 to clear); both 0 at reset (14/12/2026)
+        EQU     INT2_CTL, 0x33         # the CPU's second interrupt line: bit 0 enabled; read bit 1 wanted (14/12/2026)
         EQU     VID_CTL, 0x40          # the display's control register (0 without one)
         EQU     VID_CUR, 0x41          # its text cursor, col + 256 * row
         EQU     INT_PEND, 0x50         # the interrupt controller: events (write 1s to clear them)
@@ -62,6 +63,8 @@
         EQU     GRA_COL, 0xFFF28       # the graphics pen: its colour (GRA SET PEN)
         EQU     GRA_ACT, 0xFFF29       # and its action: 0 store, 1 OR, 2 AND, 3 EOR, 4 invert, else none
         EQU     GRA_OP, 0xFFF2A        # what the pen does to a pixel here: 0 clear, 1 set, 2 invert, 5 nothing
+        EQU     INT2_V, 0xFFF2B        # the second interrupt line's vector (0x0004 jumps through it): int2_handler
+        EQU     INT2_H, 0xFFF2C        # and a program's handler for it, source 8 (0: none) (14/12/2026)
         EQU     JV, 0xFFF40            # the jump block's vectors (64)
         EQU     PROG_START, 0x02000
         EQU     TBL, 0xF0000           # where the tables are assembled (in no memory: see above)

@@ -38,6 +38,7 @@ The dashed box is planned, not built. The drawing is made by `gen_diagram.py`.
 | `0x30` | Cache control | bit 0: instruction cache present; bit 1: data cache present | bit 0, bit 1: invalidate it |
 | `0x31` | Reset status | bit 0: the last reset was a break on the UART (not power-on or S1) | - |
 | `0x32` | Write protection | bit 0: WP, data stores to 0x0000-0x1FFF ignored; bit 1: one was | bit 0: WP; bit 1: clear the flag |
+| `0x33` | Second interrupt line | bit 0: enabled; bit 1: wanted (its input low) | bit 0: enable |
 | `0x50` | Interrupts pending | bit 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room, 4 PS/2 byte waiting (masked or not) | 1s clear the timer events |
 | `0x51` | Interrupt mask | as written (reset 0; the loader sets bit 1) | 1: the source may interrupt |
 | `0x52` | Interrupt source | the lowest numbered pending, unmasked source, or 0xFFFFFFFF | - |

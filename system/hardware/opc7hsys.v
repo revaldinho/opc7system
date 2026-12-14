@@ -21,10 +21,14 @@
 //   0x32       write protection (14/12/2026): bit 0 WP, read and write: while set, data stores to
 //              0x00000-0x01FFF (the tables' RAM) are ignored; bit 1 set when one was (sticky: write 1
 //              to clear it). Both 0 at reset (jb_init sets WP after copying the tables). See wp.
+//   0x33       the second interrupt line (14/12/2026): bit 0 its enable, read and write, 0 at reset;
+//              read bit 1: the input int2_n is low (wanted). The CPU's int_b[1] (vector 0x0004, ahead of
+//              int_b[0]) is low while both are: the enable stops a source without a handler from
+//              interrupting for ever, as the controller's mask does for its sources.
 //   0x50-0x52  the interrupt controller (opc7_int.v, 26/11/2026): pending, mask, which; on the CPU's
 //              int_b[0] (vector 0x0002). Sources: 0 UART RX data, 1 timer 1, 2 timer 2, 3 UART TX room,
 //              4 the PS/2 receiver.
-//              int_b[1] (vector 0x0004) is unused, held high
+//              int_b[1] (vector 0x0004): the input int2_n, enabled at 0x33
 //   0x60-0x6A  the cycle counter, the clock in kHz (TIMER_KHZ) and two timers (opc7_int.v)
 //   0x70-0x71  the PS/2 keyboard receiver (opc7_ps2.v, 30/11/2026): status, data; interrupt source 4
 //              (a byte waiting). ps2_clk and ps2_dat are the lines; the _oe outputs would pull them low
@@ -66,6 +70,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   input clk, input rst_n,
   input uart_rx, output uart_tx,
   input [31:0] gpio_in, output [31:0] gpio_out, output [31:0] gpio_oe,
+  input int2_n,                               // the CPU's second interrupt line (int_b[1]), low: wanted
   output halted,
   input pclk, input pce, output vid_r, output vid_g, output vid_b, output vid_hs, output vid_vs,
   input ps2_clk, input ps2_dat, output ps2_clk_oe, output ps2_dat_oe,
@@ -100,7 +105,12 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   always @(posedge clk)
     if (!rst_i_n) halted_q <= 1'b0; else if (hlt) halted_q <= 1'b1;
 
-  opc7hpcpu cpu(.idin(idin), .din(din), .clk(clk), .reset_b(rst_i_n), .int_b({1'b1, !irq}), .clken(!halted_q),
+  // the second interrupt line (14/12/2026): int2_n synchronised, and its enable (I/O 0x33)
+  reg  [1:0]  int2_s = 2'b11;
+  reg         int2_en = 1'b0;
+  always @(posedge clk) int2_s <= {int2_s[0], int2_n};
+  wire        int2 = !int2_s[1];
+  opc7hpcpu cpu(.idin(idin), .din(din), .clk(clk), .reset_b(rst_i_n), .int_b({!(int2 && int2_en), !irq}), .clken(!halted_q),
                 .iwait(iwait), .dwait(dwait), .vda(vda), .vio(vio), .dout(dout), .address(address), .rnw(rnw),
                 .iaddr(iaddr), .ird(ird), .hlt(hlt));
 
@@ -165,6 +175,8 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   wire        wp_wr = io_v && io_we && io_a == 16'h0032;
   wire        wp_t = wp_wr ? io_wd[0] : wp;
   wire        wp_dropped;                     // a store ignored, from the RAM side
+  always @(posedge clk)
+    if (!rst_i_n) int2_en <= 1'b0; else if (io_v && io_we && io_a == 16'h0033) int2_en <= io_wd[0];
   always @(posedge clk)
     if (!rst_i_n) {wp, wp_drop} <= 0;
     else begin
@@ -283,7 +295,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
                            io_a[1:0] == 2'd2 ? gpio_d : 32'h0;
   // 0x30 read: bit 0 an instruction cache, bit 1 a data cache
   wire [31:0] cc_rdata = io_a[3:0] == 4'h0 ? (SDRAM && CACHE ? 32'h3 : 32'h0) : io_a[3:0] == 4'h1 ? {31'h0, brk_rst} :
-                         io_a[3:0] == 4'h2 ? {30'h0, wp_drop, wp} : 32'h0;
+                         io_a[3:0] == 4'h2 ? {30'h0, wp_drop, wp} : io_a[3:0] == 4'h3 ? {30'h0, int2, int2_en} : 32'h0;
   wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata :
                            dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : dev == 4'h7 ? ps2_rdata :
                            dev == 4'h8 ? spi_rdata : 32'h0;

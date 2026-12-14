@@ -18,11 +18,13 @@ MANIFEST {
   // I/O ports
   io_uartst = #x00; io_uartdata = #x01; io_gpioin = #x10; io_gpioout = #x11; io_gpiodir = #x12
   io_cache = #x30; io_vidctl = #x40; io_cursor = #x41
+  io_int2 = #x33                              // bit 0: the CPU's int_b[1] enabled; bit 1 wanted (source 8)
   io_memprot = #x32                           // bit 0 WP: stores to #x0-#x1FFF (the tables) ignored; bit 1 one was
   io_intpend = #x50; io_intmask = #x51; io_intwhich = #x52   // the interrupt controller
   io_cycles = #x60; io_clock = #x61                           // cycles since reset; the clock in kHz
   io_t1period = #x64; io_t1count = #x65; io_t1ctl = #x66; io_t2period = #x68; io_t2count = #x69; io_t2ctl = #x6A
   int_uartrx = 0; int_timer1 = 1; int_timer2 = 2; int_uarttx = 3; int_ps2 = 4   // its sources
+  int_line2 = 8                               // KL SET INTERRUPT's source for the CPU's int_b[1]
   io_ps2st = #x70; io_ps2data = #x71          // the PS/2 receiver (the ROM's: read keys by KM or CON)
   sys_ticks = #xFFF01                         // milliseconds since reset (the ROM's 1 kHz tick)
   cli_run = #xFFF06                           // not 0 while the CLI runs a program (its end returns there)

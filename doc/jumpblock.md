@@ -41,7 +41,8 @@ each call in the CPC Firmware Guide's style with examples for BASIC's assembler,
 | 0xFFF25-26 | CLI_CWD, CLI_LINE: while CLI_RUN, the CLI's current directory and the command's line (BCPL strings) |
 | 0xFFF27 | SCR_MODE: the screen mode |
 | 0xFFF28-2A | GRA_COL, GRA_ACT, GRA_OP: the graphics pen's colour and action, and what it does to a pixel |
-| 0xFFF2B-3F | free, for more variables |
+| 0xFFF2B-2C | INT2_V, INT2_H: the second interrupt line's vector and a program's handler for it (14/12/2026) |
+| 0xFFF2D-3F | free, for more variables |
 | 0xFFF40-0xFFF7F | the vectors (64: 56 calls now) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
 
@@ -82,7 +83,7 @@ Slot addresses are 0x0800 + 32 x pack + n. Those marked *later* are reserved for
 | 5 | KL CLOCK | | r1 clock in kHz | |
 | 6 | KL FLUSH CACHES | r1 bits (1 instruction, 2 data) | | I/O 0x30 |
 | 7 | KL SET VECTOR | r1 a call's slot, r2 address | r1 the old address; C | redirection; not a slot: r1 0, C clear |
-| 8 | KL SET INTERRUPT | r1 source (0-7), r2 handler (0: none) | r1 the old handler; C | a program's own handler for a source, which is enabled while it has one; sources 1 (the tick) and 4 (the keyboard) refused |
+| 8 | KL SET INTERRUPT | r1 source (0-8; 8 the CPU's int_b[1]), r2 handler (0: none) | r1 the old handler; C | a program's own handler for a source, which is enabled while it has one; sources 1 (the tick) and 4 (the keyboard) refused |
 | 9 | KL ADD TICKER | r1 block, r2 period ms | | *later*: the CPC's ticker events, a routine run from the tick |
 | 10 | KL DEL TICKER | r1 block | | *later* |
 
@@ -227,7 +228,7 @@ That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, 
 | Address | What |
 |---|---|
 | 0x0000 | reset: to the loader |
-| 0x0002, 0x0004 | interrupt vectors: to int_handler |
+| 0x0002, 0x0004 | interrupt vectors: to int_handler; 0x0004 through INT2_V (14/12/2026) |
 | 0x0010-0x01FF | the boot from the SD card (opc7sys_boot.s, 04/12/2026) |
 | 0x0800-0x09FF | the jump block (16 packs reserved, 9 used; JB_BCPL at 0x09E0) |
 | 0xFFF00-0xFFFFF | the system space, as above |
