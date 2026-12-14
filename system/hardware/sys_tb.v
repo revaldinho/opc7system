@@ -211,6 +211,13 @@ module sys_tb;
     if (sys.cpu.mem_q && (sys.cpu.mem_ir_q == 5'h1B || sys.cpu.mem_ir_q == 5'h1F) && !sys.cpu.mem_hold && !sys.cpu.flush)
       ps_ld = ps_ld + 1;
   end
+  // a data read of the reserved RAM below 0x2000 but above the tables (14/12/2026): the boot ROM holds code
+  // only since then and the data port never reads it, so such a read was probably meant for the ROM (as
+  // KL SET VECTOR's read of a slot was). Reported, not stopped: the loader's r and c commands may do it.
+  always @(negedge clk)
+    if (!halted && sys.d_take && sys.vda && sys.rnw && sys.address < 20'h2000 && sys.address >= 20'h400)
+      $display("sys_tb: a data read at 0x%05x, below 0x2000 above the tables (instruction at 0x%05x)",
+               sys.address, sys.cpu.ea_pc_q - 20'd1);
   // the end
   always @(negedge clk) begin
     cycles = cycles + 1;

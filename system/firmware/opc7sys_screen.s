@@ -1,14 +1,13 @@
         # opc7sys_screen.s - the jump block's TXT, GRA, SCR and IO calls (text and graphics on the display,
         # I/O for BCPL) in the OPC7 system's boot ROM (24/11/2026; the jump block's 28/11/2026), assembled
-        # after opc7sys_rom.s, which it follows in the ROM, with the font (opc7sys_font.s, mkfont.py, at
-        # FONT). Without a display (VIDEO 0) the I/O isn't decoded: the calls do nothing visible and read 0.
+        # after opc7sys_rom.s, which it follows in the ROM, with the font (opc7sys_font.s, mkfont.py: in RAM
+        # at FONT, opc7sys_defs.s, from the table ROM). Without a display (VIDEO 0) the I/O isn't decoded: the calls do nothing visible and read 0.
         # Each call: link r13, arguments in r1-r5, may change r1-r7 and the flags (see opc7sys_rom.s).
         #
         # The text screen is 64 x 32. The cursor is in the display's register 0x41, col + 256 * row; a col of
         # 64 is a line just filled, whose new line comes with the next character (so a full line and then
         # a new line are one new line). The frame is 512 x 256 pixels, by bytes at 0x4000 + 64 * y + x / 8
         # (bit 7 the leftmost), or by words at 0x1000 + 16 * y + x / 32.
-        EQU     FONT, 0x0600
 
         # ---------------------------------------------------------------- TXT: text
         # TXT OUTPUT (09/12/2026): TXT OUTPUT RAW, through its slot (so redirecting that redirects both),

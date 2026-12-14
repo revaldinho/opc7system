@@ -1,7 +1,9 @@
         # opc7sys_font.s - the display's 8 x 8 characters, made by mkfont.py from
         # unscii-8 of UNSCII 2.1 by Viznut (public domain), http://viznut.fi/unscii/
-        # Two words a character: rows 0-3, rows 4-7, the first row in the top byte.
-        ORG     0x0600
+        # Two words a character: rows 0-3, rows 4-7, the first row in the top byte. The first of the
+        # tables (assembled at TBL into the table ROM, copied to RAM from 0 at reset), so at RAM 0.
+        ORG     TBL
+font:
         WORD    0x00000000, 0x00000000, 0x7E81A581, 0xBD99817E       # 00
         WORD    0x7EFFDBFF, 0xC3E7FF7E, 0x6CFEFEFE, 0x7C381000       # 02
         WORD    0x10387CFE, 0x7C381000, 0x18186666, 0x18183C00       # 04

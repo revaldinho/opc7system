@@ -183,7 +183,7 @@ bt_found:                              # the first cluster: bytes 20-21 (high), 
         ld      r1, r0, BUFL + 4
         lsto    r1, B_SUM
 
-        mov     r3, r0, s_boot         # "boot: CLI.BIN"
+        mov     r3, r0, s_boot - TBL         # "boot: CLI.BIN"
         jsr     r11, r0, puts
         mov     r1, r0, PROG_START     # RAM zeroed, PROG_START to below BV
         lmov    r2, BV
@@ -233,19 +233,19 @@ bt_cd:  lld     r1, B_SUM
         mov     pc, r1
 
 f_nocard:                              # why not: the string for the loader
-        mov     r3, r0, s_nocard
+        mov     r3, r0, s_nocard - TBL
         mov     pc, r0, bt_ret
-f_nofs: mov     r3, r0, s_nofs
+f_nofs: mov     r3, r0, s_nofs - TBL
         mov     pc, r0, bt_ret
 f_nocli:
-        mov     r3, r0, s_nocli
+        mov     r3, r0, s_nocli - TBL
         mov     pc, r0, bt_ret
-f_bad:  mov     r3, r0, s_bad
+f_bad:  mov     r3, r0, s_bad - TBL
         mov     pc, r0, bt_ret
 f_short:
-        mov     r3, r0, s_short
+        mov     r3, r0, s_short - TBL
         mov     pc, r0, bt_ret
-f_sum:  mov     r3, r0, s_sum
+f_sum:  mov     r3, r0, s_sum - TBL
 bt_ret: POP     (r13)
         mov     pc, r13
 
@@ -367,21 +367,3 @@ fatblk: lld     r1, B_FAT
         ljsr    r13, SD_READ_BLOCK
         POP     (r13)
         mov     pc, r10
-
-s_nocard:
-        STRING  "boot: no SD card\r\n"
-        WORD    0
-s_nofs: STRING  "boot: no FAT filesystem\r\n"
-        WORD    0
-s_nocli:
-        STRING  "boot: no CLI.BIN\r\n"
-        WORD    0
-s_bad:  STRING  "boot: CLI.BIN is not a program\r\n"
-        WORD    0
-s_boot: STRING  "boot: CLI.BIN\r\n"
-        WORD    0
-s_short:
-        STRING  "boot: CLI.BIN is too short\r\n"
-        WORD    0
-s_sum:  STRING  "boot: CLI.BIN's checksum is wrong\r\n"
-        WORD    0

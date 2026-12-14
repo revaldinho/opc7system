@@ -16,6 +16,7 @@
 // its RAMs only, as the CPU needs; it is also high while the cache is being invalidated, and for the
 // data cache while the write buffer is full (w_full), so that every write taken can be pushed.
 // The first 2**RO_AW words are read only (the boot ROM): a store there doesn't update a cached line.
+// RO_AW 0: none (the data cache since 14/12/2026, whose words below the ROM's size are RAM).
 // A store answers at once (the CPU needs no reply); if it hits, its word is written into the line in
 // the next cycle, and a load taken at that same edge, of that word, gets the new value (bypass: the
 // two registered addresses are compared in the load's compare cycle).
@@ -111,7 +112,7 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
   wire [31:0] d_hit = WAYS == 2 && hitw[WAYS-1] ? d_qv[32*(WAYS-1) +: 32] : d_qv[31:0];
   wire        look = run && q_v && !inv_pend;                      // the tag compare cycle
   wire        miss = look && !q_we && !hit;
-  wire        q_ro = q_a[19:RO_AW] == 0;                           // in the ROM: never written
+  wire        q_ro = RO_AW != 0 && q_a[19:RO_AW] == 0;            // in the ROM: never written
   wire        upd  = WRITE && look && q_we && hit && !q_ro;       // a store hit: write its word
   // WAYS 2: the way filled (f_way), chosen at a miss: an invalid one, else the one not used last (mru)
   reg  [WAYS-1:0] f_way = 1;

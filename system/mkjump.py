@@ -3,8 +3,9 @@
 
   firmware/opc7sys_slots.s  EQUs of every call's slot address (for the ROM and every program)
   firmware/opc7sys_jump.s   the slots themselves (ORG 0x0800), each `lld pc, JV + k` through its vector
-                            in RAM, and the vectors' initial values (jb_defaults: the routines, assembled where
-                            the routines end), for the ROM
+                            in RAM, for the ROM, and the vectors' initial values (jb_defaults: the routines)
+                            and the slots' map for KL SET VECTOR (jb_packs), the last of the tables (assembled
+                            at TBL into the table ROM, copied to RAM at reset)
   ../software/opc7sys_slots.h  the same addresses for BCPL (GET by opc7sys.h)
 
 Run it after changing the table: python3 mkjump.py. A call's routine is the label pack_name in lower
@@ -46,9 +47,19 @@ with open(os.path.join(d, 'firmware', 'opc7sys_slots.s'), 'w') as f:
 with open(os.path.join(d, 'firmware', 'opc7sys_jump.s'), 'w') as f:
     f.write('        # ' + head % ('opc7sys_jump.s', '../', '../../') + '\n')
     f.write('        # Each slot jumps through its vector (JV + k, in the system space); KL SET VECTOR changes one.\n')
-    f.write('\n        # the vectors at reset (jb_init copies them), where the ROM\'s routines end (no ORG)\njb_defaults:\n')
+    f.write('\n        # the vectors at reset (jb_init copies them), then the slots\' map: the last of the tables (no ORG)\njb_defaults:\n')
     for p, n, i, a in calls:
         f.write('        WORD    %s\n' % (p + '_' + n).lower())
+    # each pack's calls and its first call's k, for KL SET VECTOR (14/12/2026: it read the slot's own
+    # word before, but the ROM is never read as data now)
+    f.write('\n        # KL SET VECTOR\'s map of the slots: a word a pack, its calls << 16 | its first k\njb_packs:\n')
+    k, packs = 0, {}
+    for pn, p, names in TABLE:
+        packs[pn] = (len(names), k, p)
+        k += len(names)
+    for pn in range(16):
+        n, k0, p = packs.get(pn, (0, 0, ''))
+        f.write('        WORD    0x%08X           # %s\n' % (n << 16 | k0, p or ('JB_BCPL' if pn == 15 else '-')))
     k = 0
     for pn, p, names in TABLE:
         if not names:

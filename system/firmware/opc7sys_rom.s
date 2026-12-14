@@ -40,23 +40,29 @@ kl_flush_caches:                       # r1 bit 0 the instruction cache, bit 1 t
         mov     pc, r13
 
         # KL SET VECTOR: r1 a call's slot, r2 the new routine; r1 := the old one, C set. Not a slot: r1 0,
-        # C clear. A slot is `lld pc, JV + k`: its own word gives k.
+        # C clear. A slot is `lld pc, JV + k`; k comes from its pack's word in jb_packs (opc7sys_jump.s, in
+        # the tables: its calls << 16 | its first k), not from the slot's own word, as the ROM is never read
+        # as data (14/12/2026).
 kl_set_vector:
         mov     r3, r1
         sub     r3, r0, 0x0800
         cmp     r3, r0, 0x0200
         c.mov   pc, r0, sv_no          # not in the jump block
-        ld      r3, r1                 # the slot's word
-        mov     r4, r0
-        movt    r4, r0, 0xFFF0
-        and     r4, r3                 # its top 12 bits: the always predicate, lld (31), pc
-        mov     r5, r0
-        movt    r5, r0, 0x1FF0
-        cmp     r4, r5
-        nz.mov  pc, r0, sv_no
-        mov     r4, r0, -1
-        movt    r4, r0, 0x000F
-        and     r3, r4                 # its 20 bits: JV + k
+        mov     r5, r3
+        and     r5, r0, 0x1F           # r5: its place in its pack
+        lsr     r3, r3
+        lsr     r3, r3
+        lsr     r3, r3
+        lsr     r3, r3
+        lsr     r3, r3                 # r3: the pack
+        ld      r4, r3, jb_packs - TBL
+        bperm   r3, r4, 0x4432         # the pack's calls
+        cmp     r5, r3
+        c.mov   pc, r0, sv_no          # not one of them
+        bperm   r4, r4, 0x4410         # the pack's first k
+        add     r4, r5
+        lmov    r3, JV
+        add     r3, r4                 # JV + k
         ld      r1, r3                 # the old routine
         sto     r2, r3
         SEC     ()
@@ -190,19 +196,25 @@ sys_init:
         putpsr  psr, r0, EI_MASK       # interrupts on (the flags cleared)
         mov     pc, r13
 
-        # jb_init (link r13), at reset and at the loader's g: every vector to its routine, CON WRCH to the
+        # jb_init (link r13), at reset and at the loader's g: the tables in RAM, every vector to its routine, CON WRCH to the
         # UART alone, no programs' interrupt handlers (only the tick and the keyboard enabled), the
         # keyboard's buffer empty, CLI_RUN clear (a program halts at its end), and whether there is a
         # display (SCR_FLAG): all of the system space a program relies on, so that it is right however
         # RAM was left (30/11/2026: a z of all RAM had cleared SCR_FLAG). Uses r1-r3.
 jb_init:
+        mov     r1, r0                 # the tables: the table ROM to RAM from 0 (opc7sys_defs.s), so that the
+ji_t:   in      r2, r1, IOROM          # boot ROM is never read as data (14/12/2026); at reset and each g, as
+        sto     r2, r1                 # the vectors (a copy in RAM can't then be left wrong)
+        add     r1, r0, 1
+        cmp     r1, r0, IOROM_WORDS
+        nz.mov  pc, r0, ji_t
         in      r1, r0, VID_CTL        # 0 without a display (0x0071 at reset with one, and the loader's
         and     r1, r0, 0x7FFF         # 0x0073 at g)
         nz.mov  r1, r0, 1
         lsto    r1, SCR_FLAG
         lmov    r2, JV
         mov     r1, r0
-ji_v:   ld      r3, r1, jb_defaults
+ji_v:   ld      r3, r1, jb_defaults - TBL   # (the copy in RAM)
         sto     r3, r2
         add     r2, r0, 1
         add     r1, r0, 1

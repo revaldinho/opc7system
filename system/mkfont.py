@@ -41,8 +41,10 @@ def main(a):
     if missing: print('mkfont: no 8x8 glyph for', ' '.join('%02x' % c for c in missing), file=sys.stderr)
     print('        # opc7sys_font.s - the display\'s 8 x 8 characters, made by mkfont.py from')
     print('        # %s' % src)
-    print('        # Two words a character: rows 0-3, rows 4-7, the first row in the top byte.')
-    print('        ORG     0x0600')
+    print('        # Two words a character: rows 0-3, rows 4-7, the first row in the top byte. The first of the')
+    print('        # tables (assembled at TBL into the table ROM, copied to RAM from 0 at reset), so at RAM 0.')
+    print('        ORG     TBL')
+    print('font:')
     for c in range(0, 256, 2):
         w = [int.from_bytes(data[8 * c + 4 * k:8 * c + 4 * k + 4], 'big') for k in range(4)]
         print('        WORD    %s       # %02x' % (', '.join('0x%08X' % x for x in w), c))

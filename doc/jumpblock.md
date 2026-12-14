@@ -14,7 +14,7 @@ each call in the CPC Firmware Guide's style with examples for BASIC's assembler,
   a slot never moves.
 - **The routines: 0x0A00 up** (`system/firmware/opc7sys_rom.s`, then `system/firmware/opc7sys_screen.s`).
 - **Each slot jumps through a vector in RAM:** `lld pc, JV+k`, one word. `jb_init` fills the
-  vectors from a table in the ROM (`jb_defaults`) at reset and at the loader's `g`, so a program
+  vectors from a table (`jb_defaults`, copied from the table ROM to RAM) at reset and at the loader's `g`, so a program
   never inherits another's redirection. A program redirects a call by storing a new address in
   its vector with `KL SET VECTOR`; the old one comes back, so the new routine can pass calls on. This
   is the CPC's RAM jump block, done with data rather than code, so it needs no cache invalidation.
@@ -230,11 +230,11 @@ That uses 9 packs. The next devices (CPC-CPLINK) would want packs of their own, 
 | 0x0800-0x09FF | the jump block (16 packs reserved, 9 used; JB_BCPL at 0x09E0) |
 | 0xFFF00-0xFFFFF | the system space, as above |
 
-Everything else may move: the loader at 0x0200, the font at 0x0600 and the routines from 0x0A00
-(to 0x0FE4 now, 05/12/2026; the ROM is 8K words since 05/12/2026, to 0x1FFF, so programs start at
-0x2000; 0x0400-0x05FF is free too). sysimg.py fails a ROM in which
-two parts were assembled over each other. The font's address can be had from a call (TXT GET FONT,
-if a program wants it).
+Everything else may move: the loader at 0x0200 and the routines from 0x0A00 (to 0x0F28 now,
+14/12/2026; the ROM is 8K words since 05/12/2026, to 0x1FFF, so programs start at 0x2000). The ROM
+holds code only since 14/12/2026: its tables (the font, the keyboard's, the strings,
+`jb_defaults` and `jb_packs`) are in the table ROM in I/O space, copied to RAM from 0 at reset and at `g`, the font
+at a fixed address, FONT (0). sysimg.py fails a ROM in which two parts were assembled over each other.
 
 ## Settled (26/11/2026)
 
@@ -245,7 +245,9 @@ if a program wants it).
 
 ## Built (28/11/2026)
 
-5. KL SET VECTOR takes the call's slot (its vector's number is in the slot's own word).
+5. KL SET VECTOR takes the call's slot. Its vector's number was read from the slot's own word; since
+   14/12/2026 (the ROM is never read as data) it comes from `jb_packs`, a word a pack in the tables (the
+   pack's calls << 16 | its first vector's number), which mkjump.py writes with the slots.
 6. The SIO and CON calls, KL TIME PLEASE and KL CYCLES keep r3-r7, for the syslib.
 7. JB_BCPL, the bridge for BCPL's calls with more than one argument.
 8. CON_OUT apart from the loader's CON_ON; the vectors, CON_OUT and the handlers reset at each g.

@@ -45,13 +45,13 @@ loader:
         out     r1, r0, VID_CTL
         ljsr    r13, txt_clear         # clear it (directly: see putc)
 no_screen:
-        mov     r3, r0, s_banner
+        mov     r3, r0, s_banner - TBL
         jsr     r11, r0, puts
         jsr     r13, r0, boot          # CLI.BIN from the SD card, unless the reset was a break (opc7sys_boot.s)
         cmp     r3, r0                 # here if not: why, or nothing after a break
         nz.jsr  r11, r0, puts
 prompt:
-        mov     r3, r0, s_prompt
+        mov     r3, r0, s_prompt - TBL
         jsr     r11, r0, puts
 command:
         jsr     r12, r0, getr          # the command, echoed after deciding about the screen
@@ -88,7 +88,7 @@ bad:
         mov     pc, r0, bad
 bad_end:
         jsr     r13, r0, con_on
-        mov     r3, r0, s_error
+        mov     r3, r0, s_error - TBL
         jsr     r11, r0, puts
         mov     pc, r0, prompt
 
@@ -168,7 +168,7 @@ rd_word:
         ld      r4, r6
         mov     r5, r0, 8
         jsr     r11, r0, puthex
-        mov     r3, r0, s_crlf
+        mov     r3, r0, s_crlf - TBL
         jsr     r11, r0, puts
         add     r6, r0, 1
         sub     r7, r0, 1
@@ -214,7 +214,7 @@ cs_print:
         mov     r4, r8
         mov     r5, r0, 8
         jsr     r11, r0, puthex
-        mov     r3, r0, s_crlf
+        mov     r3, r0, s_crlf - TBL
         jsr     r11, r0, puts
         mov     pc, r0, prompt
 
@@ -223,7 +223,7 @@ help:
         jsr     r11, r0, eol
         cmp     r9, r0
         nz.mov  pc, r0, bad
-        mov     r3, r0, s_help
+        mov     r3, r0, s_help - TBL
         jsr     r11, r0, puts
         mov     pc, r0, prompt
 
@@ -293,13 +293,24 @@ putc:
         POP     (r13)
         mov     pc, r13
 
-        # puts (link r11): send the string at r3, a character a word, ending with 0; uses r1, r2
+        # puts (link r11): send the string at r3 (in RAM: label - TBL, opc7sys_strings.s), packed four
+        # characters a word (the first in the low byte), ending with a zero word; zero bytes are skipped (a
+        # line's padding). Uses r1, r2; r3 is left after the string
 puts:
-        ld      r1, r3
-        z.mov   pc, r11
-        jsr     r13, r0, putc
+        PUSH    (r4)
+pu_w:   ld      r4, r3
         add     r3, r0, 1
-        mov     pc, r0, puts
+        cmp     r4, r0
+        z.mov   pc, r0, pu_end
+pu_c:   bperm   r1, r4, 0x4440         # the next character, in the low byte
+        cmp     r1, r0
+        nz.jsr  r13, r0, putc
+        bperm   r4, r4, 0x4321         # the rest, a byte down
+        cmp     r4, r0
+        nz.mov  pc, r0, pu_c
+        mov     pc, r0, pu_w
+pu_end: POP     (r4)
+        mov     pc, r11
 
         # eol (link r11): r9 := 0 if r1 ends the line (CR or LF), else 1
 eol:
@@ -406,21 +417,3 @@ ph_digit:
         sub     r5, r0, 1
         nz.mov  pc, r0, ph_digit
         mov     pc, r11
-
-s_banner:
-        STRING  "\r\nOPC7HP boot loader\r\n"
-        WORD    0
-s_prompt:
-        STRING  "> "
-        WORD    0
-s_error:
-        STRING  "?\r\n"
-        WORD    0
-s_crlf:
-        STRING  "\r\n"
-        WORD    0
-s_help:
-        STRING  ":AAAAANNW..WCCCCCCCC  store NN words at AAAAA (sum with C..C = 0)\r\n"
-        STRING  "g [addr]   run (from 02000)\r\nr addr [n] read\r\n"
-        STRING  "z addr n   zero\r\nc addr n   sum\r\n"
-        WORD    0

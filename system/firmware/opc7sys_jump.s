@@ -1,7 +1,7 @@
         # opc7sys_jump.s - made by ../mkjump.py from its table: do not edit (see ../../doc/jumpblock.md)
         # Each slot jumps through its vector (JV + k, in the system space); KL SET VECTOR changes one.
 
-        # the vectors at reset (jb_init copies them), where the ROM's routines end (no ORG)
+        # the vectors at reset (jb_init copies them), then the slots' map: the last of the tables (no ORG)
 jb_defaults:
         WORD    kl_version
         WORD    kl_time_please
@@ -60,6 +60,25 @@ jb_defaults:
         WORD    sd_read_block
         WORD    sd_status
         WORD    sd_write_block
+
+        # KL SET VECTOR's map of the slots: a word a pack, its calls << 16 | its first k
+jb_packs:
+        WORD    0x00090000           # KL
+        WORD    0x000B0009           # TXT
+        WORD    0x00070014           # GRA
+        WORD    0x0007001B           # SCR
+        WORD    0x00050022           # KM
+        WORD    0x00050027           # SIO
+        WORD    0x0004002C           # CON
+        WORD    0x00050030           # IO
+        WORD    0x00040035           # SD
+        WORD    0x00000000           # -
+        WORD    0x00000000           # -
+        WORD    0x00000000           # -
+        WORD    0x00000000           # -
+        WORD    0x00000000           # -
+        WORD    0x00000000           # -
+        WORD    0x00000000           # JB_BCPL
 
         ORG     0x0800                 # KL
         lld     pc, JV + 0              # KL VERSION

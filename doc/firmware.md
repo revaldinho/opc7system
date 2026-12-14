@@ -54,24 +54,31 @@ the address (section 3).
 
 ## 2. The memory map
 
+The boot ROM holds code only, and is reached only by instruction fetches. The same addresses read
+as data are RAM, reserved for the system: its tables, copied there from the table ROM (I/O
+0x2000-0x23FF) at reset and at the loader's `g` (since 14 December 2026).
+
 | Words | What |
 |---|---|
-| 0x00000 | reset: to the loader |
-| 0x00002, 0x00004 | the interrupt vectors |
+| 0x00000 | reset: to the loader (instructions) |
+| 0x00002, 0x00004 | the interrupt vectors (instructions) |
 | 0x00010-0x001FF | the boot from the SD card |
 | 0x00200 | the loader (the UART monitor: `g`, memory, hex loading) |
-| 0x00600 | the font |
 | **0x00800-0x009FF** | **the jump block** (16 packs reserved, 9 used; JB_BCPL at 0x009E0) |
 | 0x00A00-0x01FFF | the routines (the ROM is 8K words) |
+| **0x00000-0x001FF** (data) | **the font** in RAM (FONT): two words a character, rows 0-3 then 4-7, the first row in the top byte |
+| 0x00200-0x003FF (data) | the keyboard's tables, the loader's strings and the jump block's defaults, in RAM |
+| 0x00400-0x01FFF (data) | RAM, reserved for the system |
 | 0x02000 up | a program and its data (the CLI runs programs at 0x20000) |
 | 0xFFEFF down | a program's stack (r14 at the loader's `g`) |
 | 0xFFF00-0xFFF3F | the system variables (below) |
 | 0xFFF40-0xFFF7F | the jump block's vectors |
 | 0xFFF80-0xFFFFF | the loader's own stack |
 
-Only the jump block, the reset and interrupt vectors and the system space are fixed; the loader,
-the font and the routines may move between ROM versions, so call through the slots, never the
-routines' own addresses.
+Only the jump block, the reset and interrupt vectors, the font's RAM address and the system space
+are fixed; the loader, the other tables and the routines may move between ROM versions, so call
+through the slots, never the routines' own addresses. A program may change the font in RAM (a
+character's two words) to define its own characters; the next reset or `g` restores it.
 
 ### The system variables
 

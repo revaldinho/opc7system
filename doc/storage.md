@@ -152,7 +152,7 @@ for a higher address, so the CLI stays in memory while one runs and resumes when
 
 | Words | Use |
 |---|---|
-| 0x00000-0x01FFF | the boot ROM (8K words since 05/12/2026) |
+| 0x00000-0x01FFF | the boot ROM (8K words since 05/12/2026), instructions only; read as data, the system's tables (RAM, reserved) |
 | 0x02000-0x1FFFF | the CLI: its code and globals, its frames, its heap (getvec) and its stack |
 | 0x20000-0xFFEFF | an application: its code from 0x20000, its frames, its heap from 0xFEFFF down, its stack from 0xFFEFF down (as programs have now) |
 | 0xFFF00-0xFFFFF | the system space |

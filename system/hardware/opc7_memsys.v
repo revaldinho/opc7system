@@ -1,5 +1,5 @@
 // opc7_memsys.v - the memory side of the OPC7 system's caches (23/11/2026): the SDRAM controller
-// (sdram_ctrl.v), a write buffer, line fills from the boot ROM, and the arbiter between them.
+// (sdram_ctrl.v), a write buffer, instruction line fills from the boot ROM, and the arbiter between them.
 //
 // Line fills (one each for the instruction and data caches): hold i_req or d_req high with an
 // address in the line; the line's LINE words then come in address order from the line's start, each
@@ -12,10 +12,11 @@
 // wrote (the data cache doesn't allocate on a store, and the instruction cache never sees stores);
 // then the data cache's fill before the instruction cache's. The SDRAM's word addresses are the
 // system's, 20 bits (the low 1M words of the 2M word part).
-// The boot ROM: a fill of a line below 2**ROM_AW comes from the ROM, a block RAM outside (rom_addr, and
-// rom_data in the next cycle), a word a cycle. It needs neither the SDRAM (so the CPU runs from the ROM
-// while the SDRAM starts up) nor an empty write buffer (stores don't change the ROM), and goes first.
-// A store below 2**ROM_AW is written to the SDRAM's word there, which nothing can read.
+// The boot ROM: an instruction cache fill of a line below 2**ROM_AW comes from the ROM, a block RAM
+// outside (rom_addr, and rom_data in the next cycle), a word a cycle. It needs neither the SDRAM (so the
+// CPU runs from the ROM while the SDRAM starts up) nor an empty write buffer (stores don't change the
+// ROM), and goes first. Since 14/12/2026 the data cache's fills all come from the SDRAM: the ROM holds
+// code only, and the SDRAM's words below 2**ROM_AW are data (the firmware's tables, copied there at reset).
 // Nothing here is reset by a system reset (a break), only by rst_n: what has been started finishes,
 // and what is in the write buffer is still written.
 module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, INIT_US = 200,
@@ -65,21 +66,20 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
     .sdram_dqm(sdram_dqm), .sdram_dq(sdram_dq));
   assign wb_pop = g == G_W && ack;
   assign ready = c_ready;
-  // ROM fills: r reads the ROM, a word a cycle (r_k), for the data cache (r_d) or the instruction
-  // cache; r_v is r a cycle later, with the word in rom_data. g stays G_NONE.
+  // ROM fills, for the instruction cache: r reads the ROM, a word a cycle (r_k); r_v is r a cycle later,
+  // with the word in rom_data. g stays G_NONE.
   localparam   LW = $clog2(LINE);
-  reg          r = 1'b0, r_d = 1'b0, r_v = 1'b0, r_l = 1'b0;
+  reg          r = 1'b0, r_v = 1'b0, r_l = 1'b0;
   reg  [LW-1:0] r_k = 0;
-  wire         i_rom = i_addr[19:ROM_AW] == 0, d_rom = d_addr[19:ROM_AW] == 0;
-  wire [19:0]  r_a = r_d ? d_addr : i_addr;
-  assign rom_addr = {r_a[ROM_AW-1:LW], r_k};
+  wire         i_rom = i_addr[19:ROM_AW] == 0;
+  assign rom_addr = {i_addr[ROM_AW-1:LW], r_k};
   wire         r_busy = r || r_v;
-  wire         r_start = g == G_NONE && !r_busy && ((d_req && d_rom) || (i_req && i_rom));
+  wire         r_start = g == G_NONE && !r_busy && i_req && i_rom;
   always @(posedge clk) begin
     r_v <= r; r_l <= r && &r_k;
     if (r) r_k <= r_k + 1'b1;
     if (r && &r_k) r <= 1'b0;
-    if (r_start) begin r <= 1'b1; r_k <= 0; r_d <= d_req && d_rom; end
+    if (r_start) begin r <= 1'b1; r_k <= 0; end
     if (!rst_n) {r, r_v, r_l} <= 0;
   end
   always @(posedge clk)
@@ -88,6 +88,6 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
       if (c_ready && !r_start && !r_busy) g <= !w_empty ? G_W : d_req ? G_D : i_req ? G_I : G_NONE;
     end else if (ack) g <= g == G_W && wb_n > 1 ? G_W : G_NONE;   // (writes back to back: a word an SDRAM cycle)
   assign rdata = r_v ? rom_data : c_rdata;
-  assign i_valid = (g == G_I && rvalid) || (r_v && !r_d), i_done = (g == G_I && ack) || (r_l && !r_d);
-  assign d_valid = (g == G_D && rvalid) || (r_v && r_d),  d_done = (g == G_D && ack) || (r_l && r_d);
+  assign i_valid = (g == G_I && rvalid) || r_v, i_done = (g == G_I && ack) || r_l;
+  assign d_valid = g == G_D && rvalid,          d_done = g == G_D && ack;
 endmodule

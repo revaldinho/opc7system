@@ -171,7 +171,7 @@ kq_f7:  cmp     r1, r0, 0x83           # F7, beyond the table
         mov     pc, r0, kq_put
 kq_tab: cmp     r1, r0, 0x80
         c.mov   pc, r0, kq_next        # 0x80 up: not a key (0xAA, 0xFA... replies)
-        ld      r3, r1, km_table       # r3: the character | the shifted one << 8
+        ld      r3, r1, km_table - TBL # r3: the character | the shifted one << 8 (the table in RAM)
         mov     r4, r3
         and     r4, r0, 0xFF
         z.mov   pc, r0, kq_next        # no character
@@ -217,7 +217,7 @@ kq_buf: lld     r1, KM_HEAD
 
         # an E0 key: its character from km_ext
 kq_ext: mov     r2, r0
-ke_l:   ld      r3, r2, km_ext
+ke_l:   ld      r3, r2, km_ext - TBL
         z.mov   pc, r0, kq_next        # not there
         bperm   r4, r3, 0x4441
         cmp     r4, r1

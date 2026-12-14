@@ -5,9 +5,14 @@
         #                    0xFFF40-0xFFF7F, the loader's stack from 0xFFFFF down
         #   0xFFEFF down     a program's stack (r14 at the loader's g)
         #   0x02000 up       the program and its data (0x01000 until 05/12/2026)
-        #   0x00000-0x01FFF  the boot ROM (8K words; 4K until 05/12/2026): reset and the interrupt vectors at
-        #                    0-5, the loader at 0x0200, the font at 0x0600, the jump block at 0x0800
+        #   0x00000-0x01FFF  instructions: the boot ROM (8K words; 4K until 05/12/2026), code only: reset and
+        #                    the interrupt vectors at 0-5, the loader at 0x0200, the jump block at 0x0800
         #                    (../doc/jumpblock.md), the routines from 0x0A00 (opc7sys_rom.s, opc7sys_screen.s)
+        #   0x00000-0x01FFF  data (14/12/2026): RAM, reserved for the system. The loader copies the table ROM
+        #                    (I/O IOROM, IOROM_WORDS) there at reset: the font at FONT (0), then the keyboard's
+        #                    tables, the loader's strings and the jump block's defaults. The tables are
+        #                    assembled at TBL (sysimg.py takes them out into the table ROM's image), so their
+        #                    RAM addresses are label - TBL.
 
         # I/O
         EQU     UART_ST, 0x00          # read: bit 0 room in the TX FIFO, bit 1 data in the RX FIFO; write: empty both
@@ -30,6 +35,8 @@
         EQU     PS2_DATA, 0x71         # read: pop a byte
         EQU     SPI_DATA, 0x80         # the SD card's SPI master (opc7_spi.v): a byte out and in
         EQU     SPI_CTL, 0x81          # bit 0 busy, bit 1 chip select, bits 15-8 the clock divider
+        EQU     IOROM, 0x2000          # the table ROM (read only), IOROM_WORDS words, copied to RAM from 0 at reset
+        EQU     IOROM_WORDS, 0x400
 
         # the system space
         EQU     CON_ON, 0xFFF00        # 1 if the loader's own output goes to the screen too
@@ -55,6 +62,8 @@
         EQU     GRA_OP, 0xFFF2A        # what the pen does to a pixel here: 0 clear, 1 set, 2 invert, 5 nothing
         EQU     JV, 0xFFF40            # the jump block's vectors (64)
         EQU     PROG_START, 0x02000
+        EQU     TBL, 0xF0000           # where the tables are assembled (in no memory: see above)
+        EQU     FONT, 0x00000          # the font in RAM: two words a character (opc7sys_font.s)
         EQU     SYS_STACK, 0xFFFFF
         EQU     PROG_STACK, 0xFFEFF
         EQU     KL_VERSION_NO, 0x0100  # KL VERSION's r1: the jump block's version, 1.0
