@@ -31,7 +31,8 @@ cp $d/../software/basictests/PCW/bmark*.bas $out/PCW/
 extras=${EXTRAS:-$d/../../extras}
 for f in ClockSP5/ClockSP5.bas:CLOCKSP5.BAS StarDotBMs/RStextBM.bas:RSTEXTBM.BAS \
          StarDotBMs/RSelpBM-mono.bas:RSELPBM.BAS BBCLiteracy/3d.bas:3d.bas \
-         Examples/enigma.bas:enigma.bas Examples/pi-spigot.bas:pi-spigot.bas Examples/terrain.bas:terrain.bas; do   # (not the repository's)
+         Examples/enigma.bas:enigma.bas Examples/pi-spigot.bas:pi-spigot.bas \
+	 Examples/invaders.bas:invaders.bas Examples/terrain.bas:terrain.bas; do   # (not the repository's)
   if [ -e $extras/${f%%:*} ]; then cp $extras/${f%%:*} $out/${f#*:}; else echo "mkcard.sh: no $extras/${f%%:*}, left out"; fi
 done
 rm -rf "$out/BBC"; mkdir -p "$out/BBC"
