@@ -42,7 +42,8 @@ each call in the CPC Firmware Guide's style with examples for BASIC's assembler,
 | 0xFFF27 | SCR_MODE: the screen mode |
 | 0xFFF28-2A | GRA_COL, GRA_ACT, GRA_OP: the graphics pen's colour and action, and what it does to a pixel |
 | 0xFFF2B-2C | INT2_V, INT2_H: the second interrupt line's vector and a program's handler for it (14/12/2026) |
-| 0xFFF2D-3F | free, for more variables |
+| 0xFFF2D-34 | KM_KEYS: the keys held, a bit a key number (KM TEST KEY, 14/12/2026) |
+| 0xFFF35-3F | free, for more variables |
 | 0xFFF40-0xFFF7F | the vectors (64: 56 calls now) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
 
@@ -157,7 +158,8 @@ READ CHAR takes the keyboard's characters before the UART's.
 | 2 | KM TEST ESCAPE | | r1 1, C set if Escape was pressed since the last call, else 0 | clears it |
 | 3 | KM GET SHIFT | | r1 bits: 1 Shift, 2 Ctrl, 4 Alt, 8 Caps Lock | PS/2 only |
 | 4 | KM FLUSH | | | empties the buffer |
-| 5 | KM SET LEDS | r1 bits | | *later*: needs the PS/2 transmitter |
+| 5 | KM TEST KEY | r1 key number (0-255) | r1 1 if held, else 0; C | 14/12/2026: the PS/2 set 2 code, 0x80 + it for an extended key; PS/2 only |
+| 6 | KM SET LEDS | r1 bits | | *later*: needs the PS/2 transmitter |
 
 The characters: ASCII, shifted by Shift (letters by Shift or Caps Lock, not both); Ctrl makes
 0x40-0x7F into 0x00-0x1F (Ctrl+C is 3). Backspace 8, Tab 9, Enter 13, Esc 27, and for

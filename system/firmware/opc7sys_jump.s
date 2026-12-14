@@ -44,6 +44,7 @@ jb_defaults:
         WORD    km_test_escape
         WORD    km_get_shift
         WORD    km_flush
+        WORD    km_test_key
         WORD    sio_read_char
         WORD    sio_wait_char
         WORD    sio_write_char
@@ -69,11 +70,11 @@ jb_packs:
         WORD    0x000D0009           # TXT
         WORD    0x00070016           # GRA
         WORD    0x0007001D           # SCR
-        WORD    0x00050024           # KM
-        WORD    0x00050029           # SIO
-        WORD    0x0004002E           # CON
-        WORD    0x00050032           # IO
-        WORD    0x00040037           # SD
+        WORD    0x00060024           # KM
+        WORD    0x0005002A           # SIO
+        WORD    0x0004002F           # CON
+        WORD    0x00050033           # IO
+        WORD    0x00040038           # SD
         WORD    0x00000000           # -
         WORD    0x00000000           # -
         WORD    0x00000000           # -
@@ -132,32 +133,33 @@ jb_packs:
         lld     pc, JV + 38             # KM TEST ESCAPE
         lld     pc, JV + 39             # KM GET SHIFT
         lld     pc, JV + 40             # KM FLUSH
+        lld     pc, JV + 41             # KM TEST KEY
 
         ORG     0x08A0                 # SIO
-        lld     pc, JV + 41             # SIO READ CHAR
-        lld     pc, JV + 42             # SIO WAIT CHAR
-        lld     pc, JV + 43             # SIO WRITE CHAR
-        lld     pc, JV + 44             # SIO TEST
-        lld     pc, JV + 45             # SIO FLUSH
+        lld     pc, JV + 42             # SIO READ CHAR
+        lld     pc, JV + 43             # SIO WAIT CHAR
+        lld     pc, JV + 44             # SIO WRITE CHAR
+        lld     pc, JV + 45             # SIO TEST
+        lld     pc, JV + 46             # SIO FLUSH
 
         ORG     0x08C0                 # CON
-        lld     pc, JV + 46             # CON WRCH
-        lld     pc, JV + 47             # CON RDCH
-        lld     pc, JV + 48             # CON READ CHAR
-        lld     pc, JV + 49             # CON SET OUTPUT
+        lld     pc, JV + 47             # CON WRCH
+        lld     pc, JV + 48             # CON RDCH
+        lld     pc, JV + 49             # CON READ CHAR
+        lld     pc, JV + 50             # CON SET OUTPUT
 
         ORG     0x08E0                 # IO
-        lld     pc, JV + 50             # IO IN
-        lld     pc, JV + 51             # IO OUT
-        lld     pc, JV + 52             # IO IN BLOCK
-        lld     pc, JV + 53             # IO OUT BLOCK
-        lld     pc, JV + 54             # IO FILL
+        lld     pc, JV + 51             # IO IN
+        lld     pc, JV + 52             # IO OUT
+        lld     pc, JV + 53             # IO IN BLOCK
+        lld     pc, JV + 54             # IO OUT BLOCK
+        lld     pc, JV + 55             # IO FILL
 
         ORG     0x0900                 # SD
-        lld     pc, JV + 55             # SD INIT
-        lld     pc, JV + 56             # SD READ BLOCK
-        lld     pc, JV + 57             # SD STATUS
-        lld     pc, JV + 58             # SD WRITE BLOCK
+        lld     pc, JV + 56             # SD INIT
+        lld     pc, JV + 57             # SD READ BLOCK
+        lld     pc, JV + 58             # SD STATUS
+        lld     pc, JV + 59             # SD WRITE BLOCK
 
         ORG     0x09E0
         lmov    pc, jb_bcpl            # JB_BCPL

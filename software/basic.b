@@ -1515,7 +1515,7 @@ AND factor() = VALOF
     CASE tk_inkey:
     { LET n = intval(factor())
       etype := t_int
-      RESULTIS (n < 0 -> 0, inkey(n))
+      RESULTIS (n < 0 -> (n >= -128 & plat_keydown(-n - 1) -> TRUE, FALSE), inkey(n))   // -(k+1): BBC key k held
     }
     CASE tk_inkeys:
     { LET n = intval(factor())

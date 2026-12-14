@@ -41,6 +41,7 @@
         EQU     KM_TEST_ESCAPE,    0x0882
         EQU     KM_GET_SHIFT,      0x0883
         EQU     KM_FLUSH,          0x0884
+        EQU     KM_TEST_KEY,       0x0885
         EQU     SIO_READ_CHAR,     0x08A0
         EQU     SIO_WAIT_CHAR,     0x08A1
         EQU     SIO_WRITE_CHAR,    0x08A2
@@ -60,4 +61,4 @@
         EQU     SD_STATUS,         0x0902
         EQU     SD_WRITE_BLOCK,    0x0903
         EQU     JB_BCPL,           0x09E0    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)
-        EQU     JB_N,              59          # the number of vectors
+        EQU     JB_N,              60          # the number of vectors

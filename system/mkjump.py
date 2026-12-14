@@ -23,7 +23,7 @@ TABLE = [   # (pack number, pack, [calls])
                 'SET_COLOURS', 'GET_COLOURS', 'OUTPUT_RAW', 'SET_MATRIX', 'GET_MATRIX']),   # (OUTPUT_RAW: 09/12/2026; MATRIX: 14/12)
     (2, 'GRA', ['PLOT', 'TEST', 'LINE', 'FILL_RECT', 'FILL_TRIANGLE', 'SET_PEN', 'GET_PEN']),   # (fills, pen: 05/12/2026)
     (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK', 'SET_MODE', 'GET_MODE', 'MODE_INFO']),   # (modes: 05/12/2026)
-    (4, 'KM',  ['READ_CHAR', 'WAIT_CHAR', 'TEST_ESCAPE', 'GET_SHIFT', 'FLUSH']),   # the keyboard (30/11/2026)
+    (4, 'KM',  ['READ_CHAR', 'WAIT_CHAR', 'TEST_ESCAPE', 'GET_SHIFT', 'FLUSH', 'TEST_KEY']),   # the keyboard (30/11/2026; TEST_KEY 14/12)
     (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
     (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),
     (7, 'IO',  ['IN', 'OUT', 'IN_BLOCK', 'OUT_BLOCK', 'FILL']),

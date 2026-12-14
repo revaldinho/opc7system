@@ -124,6 +124,7 @@ Programs normally reach these through calls; those a program may read directly a
 | 0xFFF28-2A | GRA_COL, GRA_ACT, GRA_OP | the graphics pen: GRA GET PEN |
 | 0xFFF2B | INT2_V | the second interrupt line's vector (below) |
 | 0xFFF2C | INT2_H | a program's handler for it, source 8: KL SET INTERRUPT |
+| 0xFFF2D-34 | KM_KEYS | the keys held, a bit a key number: KM TEST KEY |
 
 At reset and at each `g` the ROM sets everything here a program relies on: the vectors to the
 ROM's routines, CON WRCH to the UART alone, no interrupt handlers, the keyboard buffer empty, mode
@@ -547,6 +548,19 @@ Ask which modifiers are held.
 Empty the buffer.
 - **Registers:** changes r1 and the flags; keeps the rest.
 
+#### KM TEST KEY (0x0885)
+Whether a key is held down now (14/12/2026), for games: BASIC's `INKEY` with a negative number.
+- **Entry:** r1 the key number, 0-255: the key's PS/2 scan code (set 2) for a plain key, 0x80 plus
+  it for an extended key (one whose code follows E0: the arrows, Insert, Home, the right Ctrl...).
+  So Z is 0x1A, Space 0x29, the left Shift 0x12, the right Shift 0x59, Right 0xF4, Left 0xEB,
+  Up 0xF5, Down 0xF2. The numbers are the keys' places, whatever the layout prints on them.
+- **Exit:** r1 1 if it is held, else 0; C set. Not a key number (above 255): r1 0, C clear.
+- **Registers:** changes r1-r3 and the flags; keeps the rest.
+- **Notes:** the keyboard's decoder keeps the keys held from their make and break codes (KM_KEYS);
+  every key counts, modifiers included. A key's characters still go to the buffer, so a program
+  that only scans keys should empty it now and then (KM FLUSH). The parallel keyboard, which sends
+  no break codes, can't support this.
+
 ### SIO: the UART (pack 5, 0x08A0)
 
 The serial port (115200 baud on the boards).
@@ -685,22 +699,23 @@ Write a block.
 | 0x0820 | TXT OUTPUT | | 0x0882 | KM TEST ESCAPE |
 | 0x0821 | TXT CLEAR | | 0x0883 | KM GET SHIFT |
 | 0x0822 | TXT DRAW CHAR | | 0x0884 | KM FLUSH |
-| 0x0823 | TXT SCROLL | | 0x08A0 | SIO READ CHAR |
-| 0x0824 | TXT SET CURSOR | | 0x08A1 | SIO WAIT CHAR |
-| 0x0825 | TXT GET CURSOR | | 0x08A2 | SIO WRITE CHAR |
-| 0x0826 | TXT CUR ON | | 0x08A3 | SIO TEST |
-| 0x0827 | TXT CUR OFF | | 0x08A4 | SIO FLUSH |
-| 0x0828 | TXT SET COLOURS | | 0x08C0 | CON WRCH |
-| 0x0829 | TXT GET COLOURS | | 0x08C1 | CON RDCH |
-| 0x082A | TXT OUTPUT RAW | | 0x08C2 | CON READ CHAR |
-| 0x0840 | GRA PLOT | | 0x08C3 | CON SET OUTPUT |
-| 0x0841 | GRA TEST | | 0x08E0 | IO IN |
-| 0x0842 | GRA LINE | | 0x08E1 | IO OUT |
-| 0x0843 | GRA FILL RECT | | 0x08E2 | IO IN BLOCK |
-| 0x0844 | GRA FILL TRIANGLE | | 0x08E3 | IO OUT BLOCK |
-| 0x0845 | GRA SET PEN | | 0x08E4 | IO FILL |
-| 0x0846 | GRA GET PEN | | 0x0900 | SD INIT |
-| | | | 0x0901 | SD READ BLOCK |
+| 0x0823 | TXT SCROLL | | 0x0885 | KM TEST KEY |
+| 0x0824 | TXT SET CURSOR | | 0x08A0 | SIO READ CHAR |
+| 0x0825 | TXT GET CURSOR | | 0x08A1 | SIO WAIT CHAR |
+| 0x0826 | TXT CUR ON | | 0x08A2 | SIO WRITE CHAR |
+| 0x0827 | TXT CUR OFF | | 0x08A3 | SIO TEST |
+| 0x0828 | TXT SET COLOURS | | 0x08A4 | SIO FLUSH |
+| 0x0829 | TXT GET COLOURS | | 0x08C0 | CON WRCH |
+| 0x082A | TXT OUTPUT RAW | | 0x08C1 | CON RDCH |
+| 0x082B | TXT SET MATRIX | | 0x08C2 | CON READ CHAR |
+| 0x082C | TXT GET MATRIX | | 0x08C3 | CON SET OUTPUT |
+| 0x0840 | GRA PLOT | | 0x08E0 | IO IN |
+| 0x0841 | GRA TEST | | 0x08E1 | IO OUT |
+| 0x0842 | GRA LINE | | 0x08E2 | IO IN BLOCK |
+| 0x0843 | GRA FILL RECT | | 0x08E3 | IO OUT BLOCK |
+| 0x0844 | GRA FILL TRIANGLE | | 0x08E4 | IO FILL |
+| 0x0845 | GRA SET PEN | | 0x0900 | SD INIT |
+| 0x0846 | GRA GET PEN | | 0x0901 | SD READ BLOCK |
 | | | | 0x0902 | SD STATUS |
 | | | | 0x0903 | SD WRITE BLOCK |
 | | | | 0x09E0 | JB_BCPL (for BCPL) |
@@ -712,12 +727,13 @@ kl_version=&800:kl_time_please=&801:kl_time_set=&802:kl_delay=&803:kl_cycles=&80
 kl_clock=&805:kl_flush_caches=&806:kl_set_vector=&807:kl_set_interrupt=&808
 txt_output=&820:txt_clear=&821:txt_draw_char=&822:txt_scroll=&823:txt_set_cursor=&824
 txt_get_cursor=&825:txt_cur_on=&826:txt_cur_off=&827:txt_set_colours=&828:txt_get_colours=&829
-txt_output_raw=&82A
+txt_output_raw=&82A:txt_set_matrix=&82B:txt_get_matrix=&82C
 gra_plot=&840:gra_test=&841:gra_line=&842:gra_fill_rect=&843:gra_fill_triangle=&844
 gra_set_pen=&845:gra_get_pen=&846
 scr_present=&860:scr_on=&861:scr_off=&862:scr_wait_flyback=&863:scr_set_mode=&864
 scr_get_mode=&865:scr_mode_info=&866
 km_read_char=&880:km_wait_char=&881:km_test_escape=&882:km_get_shift=&883:km_flush=&884
+km_test_key=&885
 sio_read_char=&8A0:sio_wait_char=&8A1:sio_write_char=&8A2:sio_test=&8A3:sio_flush=&8A4
 con_wrch=&8C0:con_rdch=&8C1:con_read_char=&8C2:con_set_output=&8C3
 io_in=&8E0:io_out=&8E1:io_in_block=&8E2:io_out_block=&8E3:io_fill=&8E4

@@ -246,7 +246,12 @@ joins strings, and strings compare as their characters do.
 | `GET`, `GET$` | wait for a key: its code, or as a string |
 | `INKEY(n)`, `INKEY$(n)` | wait up to `n` centiseconds for a key: its code or -1, or the key as a string or "" |
 
-`INKEY` with a negative number (scanning for a particular key) always gives 0 (`INKEY$`: "").
+`INKEY(-n)` scans for a particular key (14/12/2026): TRUE while BBC key `n-1` is held down, as on the
+BBC Micro: `INKEY(-98)` Z, `INKEY(-67)` X, `INKEY(-74)` Return, `INKEY(-99)` Space, `INKEY(-1)` either
+Shift, `INKEY(-2)` either Ctrl, `INKEY(-26)` and `INKEY(-122)` the left and right arrows, `INKEY(-58)` and
+`INKEY(-42)` up and down, `INKEY(-114)` f1. Each BBC key is the PS/2 key in its place on a UK keyboard
+(f0 is F10, COPY is End; SHIFT LOCK has none). Numbers below -128, and `INKEY$` with a negative number,
+give 0 and "". PS/2 keyboards only (the ROM's KM TEST KEY).
 
 **Files**
 
@@ -461,7 +466,7 @@ An error stops the program and prints its message and line, unless `ON ERROR` is
 ## 11. Not supported, or different
 
 - No sound: `SOUND` and `ENVELOPE` are checked, then ignored.
-- `TRACE` and `COLOUR c` are ignored. `VPOS` is always 0, and `INKEY` with a negative number always 0.
+- `TRACE` and `COLOUR c` are ignored. `VPOS` is always 0, and `INKEY` with a number below -128 always 0.
 - `CALL` takes no parameter list after the address.
 - No `$` or `|` indirection. `LEFT$` and `RIGHT$` need their second argument.
 - A BBC program's 6502 or Z80 assembler, its MOS calls, and its `?&FE..` hardware accesses won't work.

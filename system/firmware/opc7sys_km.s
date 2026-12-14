@@ -73,6 +73,46 @@ km_flush:                              # the buffer emptied
         lsto    r1, KM_TAIL
         mov     pc, r13
 
+        # KM TEST KEY (14/12/2026): r1 a key number (0-255): its PS/2 set 2 scan code, 0x80 + the code
+        # for an extended (E0) key; r1 := 1 if it is held down, else 0, C set (not a key number: r1 0, C
+        # clear). From KM_KEYS, which km_irq keeps from the keys' make and break codes. Uses r2, r3.
+km_test_key:
+        cmp     r1, r0, 256
+        c.mov   pc, r0, tk_no
+        PUSH    (r13)
+        jsr     r13, r0, km_bit        # r2 the word's address, r3 the key's bit
+        POP     (r13)
+        ld      r1, r2
+        and     r1, r3
+        nz.mov  r1, r0, 1
+        SEC     ()
+        mov     pc, r13
+tk_no:  mov     r1, r0
+        CLC     ()
+        mov     pc, r13
+
+        # km_bit (link r13): r1 a key number (0-255); r2 := its word in KM_KEYS, r3 := its bit. Keeps r1.
+km_bit: mov     r2, r1
+        and     r2, r0, 31
+        mov     r3, r0, 1
+kb_l:   cmp     r2, r0
+        z.mov   pc, r0, kb_d
+        add     r3, r3
+        sub     r2, r0, 1
+        mov     pc, r0, kb_l
+kb_d:   mov     r2, r1
+        lsr     r2, r2
+        lsr     r2, r2
+        lsr     r2, r2
+        lsr     r2, r2
+        lsr     r2, r2
+        and     r2, r0, 7
+        PUSH    (r1)
+        lmov    r1, KM_KEYS
+        add     r2, r1
+        POP     (r1)
+        mov     pc, r13
+
         # km_init (link r13), from jb_init: the buffer and decoder empty, no modifiers, the receiver's
         # FIFO and errors cleared. Uses r1.
 km_init:
@@ -81,6 +121,15 @@ km_init:
         lsto    r0, KM_STATE
         lsto    r0, KM_MODS
         lsto    r0, KM_ESC
+        lmov    r1, KM_KEYS            # no keys held
+        sto     r0, r1
+        sto     r0, r1, 1
+        sto     r0, r1, 2
+        sto     r0, r1, 3
+        sto     r0, r1, 4
+        sto     r0, r1, 5
+        sto     r0, r1, 6
+        sto     r0, r1, 7
         mov     r1, r0, 0x0E           # empty the FIFO, clear the errors
         out     r1, r0, PS2_ST
         mov     pc, r13
@@ -120,6 +169,26 @@ kq_e1:  cmp     r1, r0, 0xE1
         # a code, with its prefixes in r2 (now used up)
 kq_code:
         lsto    r0, KM_STATE
+        PUSH    (r1)                   # the keys held (KM_KEYS, 14/12/2026): the key number's bit set by a
+        PUSH    (r2)                   # make code, cleared by a break code
+        PUSH    (r13)
+        mov     r4, r2                 # r4: the prefixes
+        and     r1, r0, 0xFF
+        mov     r3, r4
+        and     r3, r0, 2
+        nz.or   r1, r0, 0x80           # an extended key: 0x80 + its code
+        jsr     r13, r0, km_bit
+        ld      r1, r2
+        and     r4, r0, 1
+        nz.mov  pc, r0, kq_kup
+        or      r1, r3                 # pressed
+        mov     pc, r0, kq_kst
+kq_kup: not     r3, r3                 # released
+        and     r1, r3
+kq_kst: sto     r1, r2
+        POP     (r13)
+        POP     (r2)
+        POP     (r1)
         mov     r3, r0                 # r3: the modifier bit, if it is one
         cmp     r1, r0, 0x14
         z.mov   r3, r0, KMOD_LCTRL

@@ -25,6 +25,7 @@ AND plat_point(x, y) = VALOF { writef("{point %n,%n}*n", x, y); RESULTIS 0 }
 AND plat_colours(fg, bg) BE writef("{colours %n,%n}*n", fg, bg)
 AND plat_cursor(on) BE RETURN                 // (no screen here)
 AND plat_charset(c, w0, w1) BE RETURN
+AND plat_keydown(k) = FALSE                   // (no keyboard to scan here)
 AND plat_rdbyte() = binrdch()                 // (cintsys's rdch drops CRs)
 AND plat_open(name, write) = VALOF            // (cintsys's findupdate would make a file that isn't there)
 { IF write = 2 DO

@@ -2,9 +2,19 @@
 // cintsys version of it lets the interpreter be built and tested natively.
 MANIFEST { plat_reserve = 8192 }              // words of heap left free beside BASIC's memory
 STATIC { plat_tramp = 0 }                     // plat_call's trampoline: r6 and r7, then the code
+STATIC { plat_bbckeys = 0 }                   // BBC key numbers to PS/2 ones (plat_keydown)
 
 LET plat_init() BE
 { initstreams(); setpen(1, 0)
+  plat_bbckeys := TABLE
+      #x5912, #x9414, #x0, #x0, #x0, #x0, #x0, #x0, #x0, #x0, #x0, #x0, #x0, #x0, #x0, #x0,
+      #x15, #x26, #x25, #x2E, #xC, #x3E, #x83, #x4E, #x55, #xEB, #x0, #x0, #x0, #x0, #x0, #x0,
+      #x9, #x1D, #x24, #x2C, #x3D, #x43, #x46, #x45, #xE, #xF2, #x0, #x0, #x0, #x0, #x0, #x0,
+      #x16, #x1E, #x23, #x2D, #x36, #x3C, #x44, #x4D, #x54, #xF5, #x0, #x0, #x0, #x0, #x0, #x0,
+      #x58, #x1C, #x22, #x2B, #x35, #x3B, #x42, #x5D, #x52, #x5A, #x0, #x0, #x0, #x0, #x0, #x0,
+      #x0, #x1B, #x21, #x34, #x33, #x31, #x4B, #x4C, #x5B, #x66, #x0, #x0, #x0, #x0, #x0, #x0,
+      #xD, #x1A, #x29, #x2A, #x32, #x3A, #x41, #x49, #x4A, #xE9, #x0, #x0, #x0, #x0, #x0, #x0,
+      #x76, #x5, #x6, #x4, #x3, #xB, #xA, #x1, #x61, #xF4, #x0, #x0, #x0, #x0, #x0, #x0
   plat_tramp := getvec(5)
   plat_tramp!0 := #x1B6F0002                  // ld r6, pc, 2     (pc: the next instruction's address)
   plat_tramp!1 := #x1B7F0002                  // ld r7, pc, 2
@@ -18,6 +28,16 @@ AND plat_cls() BE scrclear()
 AND plat_tab(x, y) BE scrgoto(x, y)
 AND plat_cursor(on) BE scrcursor(on)         // the text cursor shown or not (VDU 23,1,n)
 AND plat_charset(c, w0, w1) BE callrom(TXT_SET_MATRIX, c, w0, w1)   // a character's shape (VDU 23,c,...)
+// INKEY with a negative number (14/12/2026): whether BBC key k (INKEY(-(k+1)), its internal key number,
+// 0-127) is held, from the ROM's KM TEST KEY (PS/2 key numbers: the set 2 code, 0x80 + it for an extended
+// key). plat_bbckeys maps each BBC key to its PS/2 key at the same place on a UK keyboard (f0 is F10, COPY
+// End; 0: none), or two (Shift, Ctrl: either side), the second << 8.
+AND plat_keydown(k) = VALOF
+{ LET p = k >= 0 & k <= 127 -> plat_bbckeys!k, 0
+  IF p = 0 RESULTIS FALSE
+  IF callrom(KM_TEST_KEY, p & #xFF) = 1 RESULTIS TRUE
+  RESULTIS p >> 8 ~= 0 & callrom(KM_TEST_KEY, p >> 8) = 1
+}
 // graphics (05/12/2026): pixels, the ROM's calls (devices.b; ../doc/jumpblock.md)
 AND plat_getmode() = scrgetmode()
 AND plat_modeinfo(n, v) = scrmodeinfo(n, v)    // v!0, v!1: width, height
