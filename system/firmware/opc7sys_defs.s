@@ -66,6 +66,7 @@
         EQU     INT2_V, 0xFFF2B        # the second interrupt line's vector (0x0004 jumps through it): int2_handler
         EQU     INT2_H, 0xFFF2C        # and a program's handler for it, source 8 (0: none) (14/12/2026)
         EQU     KM_KEYS, 0xFFF2D       # 8 words: the keys held, a bit a key number (KM TEST KEY, 14/12/2026)
+        EQU     TXT_INV, 0xFFF35       # text's background: 0, or all ones: inverse (TXT SET INVERSE, 16/12/2026)
         EQU     JV, 0xFFF40            # the jump block's vectors (64)
         EQU     PROG_START, 0x02000
         EQU     TBL, 0xF0000           # where the tables are assembled (in no memory: see above)

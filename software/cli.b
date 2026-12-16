@@ -30,6 +30,8 @@ MANIFEST {
   env_mask = n_int_h + n_gra_state + n_jv               // savenv's vector: where the interrupt mask goes
   env_vid = env_mask + 1                                // and the display's control register
   env_int2 = env_vid + 1                                // and the second line's enable
+  env_inv = env_int2 + 1                                // and whether text is inverse
+  txt_inv = #xFFF35                                     // (TXT SET INVERSE's, 16/12/2026)
   io_int2 = #x33
   io_vidctl = #x40
   app_lo = #x20000; app_hi = #xFE000                    // a program's words; its heap and stack above
@@ -325,6 +327,7 @@ AND saveenv(v) BE
   v!env_mask := inw(io_intmask)
   v!env_vid := inw(io_vidctl) & #x7FFF                 // (bit 31 is the vertical blanking, read only)
   v!env_int2 := inw(io_int2) & 1
+  v!env_inv := !txt_inv
 }
 
 AND restoreenv(v) BE
@@ -336,13 +339,14 @@ AND restoreenv(v) BE
   copywords(gra_state, v + n_int_h, n_gra_state)
   copywords(jv, v + n_int_h + n_gra_state, n_jv)
   outw(io_vidctl, v!env_vid)                           // (0 without a display: written, ignored)
+  !txt_inv := v!env_inv
   outw(io_int2, v!env_int2)
 }
 
 AND runprog(name) = VALOF
 { LET p = VEC 64
   LET hdr = VEC 7
-  LET env = VEC env_int2
+  LET env = VEC env_inv
   LET h, load, n, entry, sum, out = 0, 0, 0, 0, 0, 0
   h := findprog(name, p)
   UNLESS h RESULTIS FALSE

@@ -20,7 +20,8 @@ TABLE = [   # (pack number, pack, [calls])
     (0, 'KL',  ['VERSION', 'TIME_PLEASE', 'TIME_SET', 'DELAY', 'CYCLES', 'CLOCK', 'FLUSH_CACHES',
                 'SET_VECTOR', 'SET_INTERRUPT']),
     (1, 'TXT', ['OUTPUT', 'CLEAR', 'DRAW_CHAR', 'SCROLL', 'SET_CURSOR', 'GET_CURSOR', 'CUR_ON', 'CUR_OFF',
-                'SET_COLOURS', 'GET_COLOURS', 'OUTPUT_RAW', 'SET_MATRIX', 'GET_MATRIX']),   # (OUTPUT_RAW: 09/12/2026; MATRIX: 14/12)
+                'SET_COLOURS', 'GET_COLOURS', 'OUTPUT_RAW', 'SET_MATRIX', 'GET_MATRIX',
+                'SET_INVERSE']),   # (OUTPUT_RAW: 09/12/2026; MATRIX: 14/12; INVERSE: 16/12)
     (2, 'GRA', ['PLOT', 'TEST', 'LINE', 'FILL_RECT', 'FILL_TRIANGLE', 'SET_PEN', 'GET_PEN']),   # (fills, pen: 05/12/2026)
     (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK', 'SET_MODE', 'GET_MODE', 'MODE_INFO']),   # (modes: 05/12/2026)
     (4, 'KM',  ['READ_CHAR', 'WAIT_CHAR', 'TEST_ESCAPE', 'GET_SHIFT', 'FLUSH', 'TEST_KEY']),   # the keyboard (30/11/2026; TEST_KEY 14/12)

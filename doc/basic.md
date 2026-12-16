@@ -160,7 +160,11 @@ directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xF
   program's 6502 or Z80 assembler, MOS calls and `?&FE..` hardware won't run here. Test:
   `ours-bbc.txt` (a round trip, the error, CR-ended text, a Z80-format file). All 26 example
   programs in `sial/extras` (`BBC-BASIC-examples`, from BBC BASIC for Z80 under CP/M, and `AgonLight`)
-  load and list correctly (11/12/2026). `fm` opens a `.BBC` with BASIC, as a `.BAS`.
+  load and list correctly (11/12/2026). Russell's later BASICs (16/12/2026): lines stored with number 0
+  (none) are numbered, and their single-byte tokens, 1-16 and &C6-&CE, become our keywords or, where
+  there is none, the word as text (`newtokens`; the program is moved up and made again at `PAGE`, as
+  lines may grow). `WAIT`, `ON` and `OFF` (the cursor) and `*REFRESH` (nothing) came with them. Test:
+  `ours-russell.txt`. `fm` opens a `.BBC` with BASIC, as a `.BAS`.
 - `OPENIN` and `OPENOUT` give a channel, 1 to 8 (`OPENIN` 0 if there is no such file). Each is a
   stream (`streams.b`) with BASIC's own count of its place, a byte read ahead for `EOF#`, and its
   name, so that `PTR#` can move back (by reading it again from the start) and, where the length isn't
@@ -233,7 +237,9 @@ MODE, MODE INFO), so BCPL programs have the same.
   as the Agon, takes the red, green and blue after it, each on from 128; 11/12/2026), 22 `MODE`, 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
   `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
   taken with their parameters and ignored.
-- `COLOUR c` is accepted and ignored: text has one pair of colours (`VDU 19`). `COLOUR l,p` is
+- `COLOUR c` and `VDU 17,c` (16/12/2026): text has one pair of colours (`VDU 19`), so a background other
+  than 128 makes it inverse (the ROM's TXT SET INVERSE), and foregrounds are ignored. `PRINT`'s control
+  codes with parameters go through `VDU` (`out`), but not while saving. `COLOUR l,p` is
   `VDU 19,l,p,0,0,0` and `COLOUR l,r,g,b` is `VDU 19,l,16,r,g,b`, as in BBC BASIC for Windows and on
   the Agon (11/12/2026; the Agon's `fireworks` uses it).
 - `software/basicdemos/shapes.bas` draws some of it.

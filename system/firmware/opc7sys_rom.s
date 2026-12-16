@@ -258,6 +258,7 @@ ji_h:   sto     r0, r2
         nz.mov  pc, r0, ji_h
         out     r0, r0, INT2_CTL       # the second line: off, no handler, its vector to the ROM's handler
         lsto    r0, INT2_H
+        lsto    r0, TXT_INV            # text not inverse
         lmov    r1, int2_handler
         lsto    r1, INT2_V
         mov     pc, r13

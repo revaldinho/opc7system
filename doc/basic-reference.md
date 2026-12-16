@@ -58,7 +58,7 @@ These are mostly typed at the prompt, but most can be used in a program too.
 | `DELETE a,b` | delete lines `a` to `b` | |
 | `EDIT n` | put line `n` into the next prompt's line, to edit and enter again; a new number makes a copy | V |
 | `LIST [a][,b]` | list the program, or line `a`, or lines `a` to `b` (`LIST ,b`, `LIST a,`) | |
-| `LOAD "name"` | load a program: text, or tokenised in the BBC Micro's or R. T. Russell's format (found from the contents) | O (tokenised: R) |
+| `LOAD "name"` | load a program: text, or tokenised in the BBC Micro's or R. T. Russell's format (found from the contents; lines without numbers, as his later BASICs save them, are numbered; keywords this BASIC hasn't are loaded as plain words) | O (tokenised: R) |
 | `NEW` | start a new program | |
 | `OLD` | bring back the program after `NEW` | |
 | `RENUMBER [start[,step]]` | number the lines from `start` (10) by `step` (10), and the `GOTO`s and the like with them | |
@@ -66,7 +66,13 @@ These are mostly typed at the prompt, but most can be used in a program too.
 | `SAVE "name"` | save the program as text; to a name ending `.BBC`, tokenised in the BBC Micro's format | O |
 
 `SAVE "x.BBC"` refuses a program that uses keywords BBC BASIC II hasn't (`WHILE`, `CASE`, `ENDIF`,
-`EDIT`, `QUIT`...): "Not BBC BASIC II at line n".
+`EDIT`, `WAIT`, `QUIT`...): "Not BBC BASIC II at line n".
+
+Programs from R. T. Russell's later BASICs (for Windows, SDL, the console) load too (16/12/2026). Their
+lines often have no numbers: each is given the number after the line before's, from 1 ("Bad line numbers" if
+a numbered line then leaves no room). Keywords of theirs that this BASIC hasn't (`SWAP`, `INSTALL`, `SYS`,
+`MOUSE`, `CIRCLE`, `EXIT`...) load as plain words: the program lists as it was, but stops with an error when it
+reaches one.
 
 **Star commands**, at the start of a statement (`*CAT`), or from a string with `OSCLI`:
 
@@ -76,7 +82,7 @@ These are mostly typed at the prompt, but most can be used in a program too.
 | `*CDIR name` | make a directory |
 | `*DELETE name` | delete a file or an empty directory |
 | `*RENAME from to` | rename a file or directory, or move it to another directory |
-| `*FX ...` | accepted, does nothing |
+| `*FX ...`, `*REFRESH` | accepted, do nothing |
 
 A name with spaces goes in double quotes. Other star commands give "Bad command": the CLI does the
 rest.
@@ -142,7 +148,7 @@ joins strings, and strings compare as their characters do.
 | `CLOSE#c` | close channel `c`; `CLOSE#0` closes all | |
 | `CLS` | clear the screen | |
 | `COLOUR l,p` / `COLOUR l,r,g,b` | set logical colour `l` to physical colour `p`, or to red, green and blue (0-255) | R |
-| `COLOUR c` | accepted and ignored (text has one pair of colours) | |
+| `COLOUR c` | text colours: the display has one pair, so a background (`c` from 128) other than 128 makes text inverse, with `CLS` and scrolling to match; `COLOUR 128` puts it back, as `MODE` does. Foregrounds (`c` below 128) are ignored | |
 | `DATA a, b, ...` | values for `READ` | |
 | `DEF FNname(params)` ... `=value` | define a function; it returns with `=` | |
 | `DEF PROCname(params)` ... `ENDPROC` | define a procedure | |
@@ -167,6 +173,8 @@ joins strings, and strings compare as their characters do.
 | `MOVE x,y` | move the graphics cursor (`PLOT 4`) | |
 | `ON n GOTO a, b, ... [ELSE ...]` | go to the `n`th line number; `GOSUB` too | |
 | `ON ERROR ...` / `ON ERROR OFF` | statements to run on an error / back to reporting errors | |
+| `ON` / `OFF` | show / hide the text cursor | R |
+| `WAIT n` / `WAIT` | wait `n` centiseconds / about a frame (2) | R |
 | `OSCLI s$` | a star command from a string | |
 | `PLOT k,x,y` | draw (section 7) | |
 | `PRINT ...` | print (below) | |
@@ -287,7 +295,7 @@ mode. They are scaled to the screen's pixels, so a circle is round.
 **Modes.** `MODE n` (or `VDU 22,n`) uses mode `n` if the system has it. The Tang Nano 20K has only
 mode 0: 512 x 256 pixels, 64 x 32 characters, two colours. Any other mode is mapped (O): a shadow
 mode (128-135) as its own number, else mode 0. So programs written for the BBC Micro's modes 1-7 or
-the Agon's modes run unchanged. `MODE` clears the screen, shows the cursor, and resets the colours,
+the Agon's modes run unchanged. `MODE` clears the screen, shows the cursor, makes text not inverse, and resets the colours,
 the graphics origin and the pen.
 
 **Colours.** With two colours, a colour's lowest bit decides the pixel. `GCOL a,c` sets the
@@ -328,15 +336,18 @@ The shape is `k` minus `k AND 7`:
 
 Other shapes only move. `MOVE x,y` is `PLOT 4,x,y`, and `DRAW x,y` is `PLOT 5,x,y`.
 
-**`VDU` codes** acted on (the others below 32 are taken with their parameters and ignored):
+**`VDU` codes** acted on (the others below 32 are taken with their parameters and ignored); a code with
+parameters works from `PRINT` too (`PRINT CHR$31+CHR$10+CHR$5`), as on the BBC Micro:
 
 | Code | |
 |---|---|
 | 12 | `CLS` |
 | 14, 15 | page mode on, off (section 1) |
 | 16 | `CLG` |
+| 17,c | `COLOUR c` (`PRINT CHR$17+CHR$129`: inverse) |
 | 18,a,c | `GCOL a,c` |
 | 19,l,p,r,g,b | the palette: logical colour `l` (0 or 1) shows as physical colour `p` (0-7; 8-15 as 0-7, steady), or with `p` 16 (V, R) or 255 (the Agon) as the red, green and blue that follow (each on from 128) |
+| 20 | text not inverse |
 | 22,n | `MODE n` |
 | 23,1,n | the text cursor: `n` 0 hides it, other values show it |
 | 23,c,r0,...,r7 | character `c` (32-255) defined: eight bytes, the top row first, the leftmost pixel in each byte's top bit, as on the BBC Micro (14/12/2026). Characters already on the screen keep their old shape; the next reset or `g` restores the font. The other VDU 23 commands are ignored |
@@ -405,7 +416,7 @@ An error stops the program and prints its message and line, unless `ON ERROR` is
 
 | Number | Message |
 |---|---|
-| 0 | errors without a number: "No room", "STOP", "Bad PAGE", "Bad HIMEM", "Bad LOMEM", "Silly", "Line too long", "Out of range", "Not BBC BASIC II", "Can't open the file", "Not open for reading", "Not open for writing", "Bad address", "CALL parameters not supported", "OS... not supported", and the assembler's: "Bad mnemonic", "Bad operand", "Bad predicate", "Register expected" |
+| 0 | errors without a number: "No room", "STOP", "Bad PAGE", "Bad HIMEM", "Bad LOMEM", "Silly", "Line too long", "Bad line numbers", "Out of range", "Not BBC BASIC II", "Can't open the file", "Not open for reading", "Not open for writing", "Bad address", "CALL parameters not supported", "OS... not supported", and the assembler's: "Bad mnemonic", "Bad operand", "Bad predicate", "Register expected" |
 | 4 | Mistake |
 | 5 | Missing , |
 | 6 | Type mismatch |
@@ -466,7 +477,7 @@ An error stops the program and prints its message and line, unless `ON ERROR` is
 ## 11. Not supported, or different
 
 - No sound: `SOUND` and `ENVELOPE` are checked, then ignored.
-- `TRACE` and `COLOUR c` are ignored. `VPOS` is always 0, and `INKEY` with a number below -128 always 0.
+- `TRACE`, and `COLOUR c` with `c` below 128, are ignored. `VPOS` is always 0, and `INKEY` with a number below -128 always 0.
 - `CALL` takes no parameter list after the address.
 - No `$` or `|` indirection. `LEFT$` and `RIGHT$` need their second argument.
 - A BBC program's 6502 or Z80 assembler, its MOS calls, and its `?&FE..` hardware accesses won't work.

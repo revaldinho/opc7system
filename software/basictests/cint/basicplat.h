@@ -24,6 +24,7 @@ AND plat_tri(v, m) BE writef("{tri %n,%n %n,%n %n,%n %n}*n", v!0, v!1, v!2, v!3,
 AND plat_point(x, y) = VALOF { writef("{point %n,%n}*n", x, y); RESULTIS 0 }
 AND plat_colours(fg, bg) BE writef("{colours %n,%n}*n", fg, bg)
 AND plat_cursor(on) BE RETURN                 // (no screen here)
+AND plat_inverse(on) BE writef("{inverse %n}*n", on -> 1, 0)
 AND plat_charset(c, w0, w1) BE RETURN
 AND plat_keydown(k) = FALSE                   // (no keyboard to scan here)
 AND plat_rdbyte() = binrdch()                 // (cintsys's rdch drops CRs)

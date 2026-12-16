@@ -116,6 +116,9 @@ glyph:
         add     r1, r1
         ld      r5, r1, FONT
         ld      r6, r1, FONT + 1
+        lld     r2, TXT_INV                     # inverse: all ones
+        xor     r5, r2
+        xor     r6, r2
         bperm   r1, r5, 0x4443
         out     r1, r3, 0x4000
         bperm   r1, r5, 0x4442
@@ -143,7 +146,7 @@ txt_draw_char:                                  # r1 any character (0-255), r2 c
 txt_clear:                                      # the screen cleared, the cursor to the top left
         out     r0, r0, VID_CUR
         mov     r1, r0, 0x1000
-        mov     r3, r0
+        lld     r3, TXT_INV                     # (to the background)
         mov     r4, r0, 4096
         mov     pc, r0, fill_go
 
@@ -162,7 +165,7 @@ ss_l:   in      r2, r1, 0x1080
         cmp     r1, r0, 3968
         nz.mov  pc, r0, ss_l
         mov     r1, r0, 0x1F80
-        mov     r3, r0
+        lld     r3, TXT_INV
         mov     r4, r0, 128
         mov     pc, r0, fill_go
 
@@ -226,6 +229,14 @@ txt_get_colours:                                # r1 foreground, r2 background, 
         lsr     r3, r3
         and     r2, r0, 7
         and     r3, r0, 7
+        mov     pc, r13
+
+        # TXT SET INVERSE (16/12/2026): r1 0: characters drawn as they are, the screen cleared and scrolled
+        # to clear pixels; not 0: inverse, all of it to set ones. What is on the screen stays. Uses r1.
+txt_set_inverse:
+        cmp     r1, r0
+        nz.mov  r1, r0, -1
+        lsto    r1, TXT_INV
         mov     pc, r13
 
         # TXT SET MATRIX (14/12/2026): r1 a character (0-255), r2 its rows 0-3, r3 rows 4-7 (the font's
@@ -603,6 +614,7 @@ scr_set_mode:                                   # r1 mode: r1 1, C set, the scre
         add     r0, r0                          # C clear
         mov     pc, r13
 sm_ok:  lsto    r1, SCR_MODE
+        lsto    r0, TXT_INV
         mov     r1, r0, 1
         lsto    r1, GRA_COL
         lsto    r0, GRA_ACT

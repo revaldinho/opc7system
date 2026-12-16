@@ -146,6 +146,19 @@ AND start() = VALOF
       check("matrix drawn", inw(io_frameb), #x18)
       check("matrix drawn 2", inw(io_frameb + 64 * 3), #xFF)
       check("matrix drawn 3", inw(io_frameb + 64 * 7), #x18)
+      callrom(TXT_SET_INVERSE, 1)                      // inverse: the glyph, scrolling, clearing
+      callrom(TXT_DRAW_CHAR, 224, 0, 0)
+      check("inverse drawn", inw(io_frameb), #xE7)
+      check("inverse drawn 2", inw(io_frameb + 64 * 3), 0)
+      scrscroll()
+      check("inverse scroll", inw(io_frameb + 64 * 255), #xFF)
+      check("inverse scroll 2", inw(io_frameb + 64 * 247), 0)
+      scrclear()
+      check("inverse clear", inw(io_frameb), #xFF)
+      callrom(TXT_SET_INVERSE, 0)
+      scrclear()
+      check("not inverse", inw(io_frameb), 0)
+      callrom(TXT_SET_CURSOR, 5, 7)
       callrom(TXT_SET_MATRIX, 224, w0, w1)
     }
     ctl := inw(io_vidctl) & 3

@@ -25,6 +25,7 @@ jb_defaults:
         WORD    txt_output_raw
         WORD    txt_set_matrix
         WORD    txt_get_matrix
+        WORD    txt_set_inverse
         WORD    gra_plot
         WORD    gra_test
         WORD    gra_line
@@ -67,14 +68,14 @@ jb_defaults:
         # KL SET VECTOR's map of the slots: a word a pack, its calls << 16 | its first k
 jb_packs:
         WORD    0x00090000           # KL
-        WORD    0x000D0009           # TXT
-        WORD    0x00070016           # GRA
-        WORD    0x0007001D           # SCR
-        WORD    0x00060024           # KM
-        WORD    0x0005002A           # SIO
-        WORD    0x0004002F           # CON
-        WORD    0x00050033           # IO
-        WORD    0x00040038           # SD
+        WORD    0x000E0009           # TXT
+        WORD    0x00070017           # GRA
+        WORD    0x0007001E           # SCR
+        WORD    0x00060025           # KM
+        WORD    0x0005002B           # SIO
+        WORD    0x00040030           # CON
+        WORD    0x00050034           # IO
+        WORD    0x00040039           # SD
         WORD    0x00000000           # -
         WORD    0x00000000           # -
         WORD    0x00000000           # -
@@ -108,58 +109,59 @@ jb_packs:
         lld     pc, JV + 19             # TXT OUTPUT RAW
         lld     pc, JV + 20             # TXT SET MATRIX
         lld     pc, JV + 21             # TXT GET MATRIX
+        lld     pc, JV + 22             # TXT SET INVERSE
 
         ORG     0x0840                 # GRA
-        lld     pc, JV + 22             # GRA PLOT
-        lld     pc, JV + 23             # GRA TEST
-        lld     pc, JV + 24             # GRA LINE
-        lld     pc, JV + 25             # GRA FILL RECT
-        lld     pc, JV + 26             # GRA FILL TRIANGLE
-        lld     pc, JV + 27             # GRA SET PEN
-        lld     pc, JV + 28             # GRA GET PEN
+        lld     pc, JV + 23             # GRA PLOT
+        lld     pc, JV + 24             # GRA TEST
+        lld     pc, JV + 25             # GRA LINE
+        lld     pc, JV + 26             # GRA FILL RECT
+        lld     pc, JV + 27             # GRA FILL TRIANGLE
+        lld     pc, JV + 28             # GRA SET PEN
+        lld     pc, JV + 29             # GRA GET PEN
 
         ORG     0x0860                 # SCR
-        lld     pc, JV + 29             # SCR PRESENT
-        lld     pc, JV + 30             # SCR ON
-        lld     pc, JV + 31             # SCR OFF
-        lld     pc, JV + 32             # SCR WAIT FLYBACK
-        lld     pc, JV + 33             # SCR SET MODE
-        lld     pc, JV + 34             # SCR GET MODE
-        lld     pc, JV + 35             # SCR MODE INFO
+        lld     pc, JV + 30             # SCR PRESENT
+        lld     pc, JV + 31             # SCR ON
+        lld     pc, JV + 32             # SCR OFF
+        lld     pc, JV + 33             # SCR WAIT FLYBACK
+        lld     pc, JV + 34             # SCR SET MODE
+        lld     pc, JV + 35             # SCR GET MODE
+        lld     pc, JV + 36             # SCR MODE INFO
 
         ORG     0x0880                 # KM
-        lld     pc, JV + 36             # KM READ CHAR
-        lld     pc, JV + 37             # KM WAIT CHAR
-        lld     pc, JV + 38             # KM TEST ESCAPE
-        lld     pc, JV + 39             # KM GET SHIFT
-        lld     pc, JV + 40             # KM FLUSH
-        lld     pc, JV + 41             # KM TEST KEY
+        lld     pc, JV + 37             # KM READ CHAR
+        lld     pc, JV + 38             # KM WAIT CHAR
+        lld     pc, JV + 39             # KM TEST ESCAPE
+        lld     pc, JV + 40             # KM GET SHIFT
+        lld     pc, JV + 41             # KM FLUSH
+        lld     pc, JV + 42             # KM TEST KEY
 
         ORG     0x08A0                 # SIO
-        lld     pc, JV + 42             # SIO READ CHAR
-        lld     pc, JV + 43             # SIO WAIT CHAR
-        lld     pc, JV + 44             # SIO WRITE CHAR
-        lld     pc, JV + 45             # SIO TEST
-        lld     pc, JV + 46             # SIO FLUSH
+        lld     pc, JV + 43             # SIO READ CHAR
+        lld     pc, JV + 44             # SIO WAIT CHAR
+        lld     pc, JV + 45             # SIO WRITE CHAR
+        lld     pc, JV + 46             # SIO TEST
+        lld     pc, JV + 47             # SIO FLUSH
 
         ORG     0x08C0                 # CON
-        lld     pc, JV + 47             # CON WRCH
-        lld     pc, JV + 48             # CON RDCH
-        lld     pc, JV + 49             # CON READ CHAR
-        lld     pc, JV + 50             # CON SET OUTPUT
+        lld     pc, JV + 48             # CON WRCH
+        lld     pc, JV + 49             # CON RDCH
+        lld     pc, JV + 50             # CON READ CHAR
+        lld     pc, JV + 51             # CON SET OUTPUT
 
         ORG     0x08E0                 # IO
-        lld     pc, JV + 51             # IO IN
-        lld     pc, JV + 52             # IO OUT
-        lld     pc, JV + 53             # IO IN BLOCK
-        lld     pc, JV + 54             # IO OUT BLOCK
-        lld     pc, JV + 55             # IO FILL
+        lld     pc, JV + 52             # IO IN
+        lld     pc, JV + 53             # IO OUT
+        lld     pc, JV + 54             # IO IN BLOCK
+        lld     pc, JV + 55             # IO OUT BLOCK
+        lld     pc, JV + 56             # IO FILL
 
         ORG     0x0900                 # SD
-        lld     pc, JV + 56             # SD INIT
-        lld     pc, JV + 57             # SD READ BLOCK
-        lld     pc, JV + 58             # SD STATUS
-        lld     pc, JV + 59             # SD WRITE BLOCK
+        lld     pc, JV + 57             # SD INIT
+        lld     pc, JV + 58             # SD READ BLOCK
+        lld     pc, JV + 59             # SD STATUS
+        lld     pc, JV + 60             # SD WRITE BLOCK
 
         ORG     0x09E0
         lmov    pc, jb_bcpl            # JB_BCPL

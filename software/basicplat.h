@@ -27,6 +27,7 @@ AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is 
 AND plat_cls() BE scrclear()
 AND plat_tab(x, y) BE scrgoto(x, y)
 AND plat_cursor(on) BE scrcursor(on)         // the text cursor shown or not (VDU 23,1,n)
+AND plat_inverse(on) BE callrom(TXT_SET_INVERSE, on -> 1, 0)  // text inverse (16/12/2026); MODE ends it
 AND plat_charset(c, w0, w1) BE callrom(TXT_SET_MATRIX, c, w0, w1)   // a character's shape (VDU 23,c,...)
 // INKEY with a negative number (14/12/2026): whether BBC key k (INKEY(-(k+1)), its internal key number,
 // 0-127) is held, from the ROM's KM TEST KEY (PS/2 key numbers: the set 2 code, 0x80 + it for an extended

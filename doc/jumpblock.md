@@ -43,7 +43,8 @@ each call in the CPC Firmware Guide's style with examples for BASIC's assembler,
 | 0xFFF28-2A | GRA_COL, GRA_ACT, GRA_OP: the graphics pen's colour and action, and what it does to a pixel |
 | 0xFFF2B-2C | INT2_V, INT2_H: the second interrupt line's vector and a program's handler for it (14/12/2026) |
 | 0xFFF2D-34 | KM_KEYS: the keys held, a bit a key number (KM TEST KEY, 14/12/2026) |
-| 0xFFF35-3F | free, for more variables |
+| 0xFFF35 | TXT_INV: text's background, 0 or all ones (TXT SET INVERSE, 16/12/2026) |
+| 0xFFF36-3F | free, for more variables |
 | 0xFFF40-0xFFF7F | the vectors (64: 56 calls now) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
 
@@ -110,6 +111,7 @@ without a handler is masked off.
 | 10 | TXT OUTPUT RAW | r1 char | | TXT OUTPUT without keeping the registers (09/12/2026): BCPL's |
 | 11 | TXT SET MATRIX | r1 char (0-255), r2 rows 0-3, r3 rows 4-7 | C: done | the font in RAM, past its write protection (14/12/2026) |
 | 12 | TXT GET MATRIX | r1 char (0-255) | r1 rows 0-3, r2 rows 4-7; C | |
+| 13 | TXT SET INVERSE | r1 0 normal, else inverse | | text, clearing and scrolling; SCR SET MODE ends it (16/12/2026) |
 
 ### 0x0840 GRA: graphics (pack 2)
 

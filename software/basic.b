@@ -54,7 +54,7 @@ MANIFEST {
   tk_quit = #xCE                                    // (this BASIC's own)
   tk_bv = #xCF                                     // BASIC V's keywords: tk_bv then x_..., a byte from 1 (as kw: 256 + x)
   x_while = 1; x_endwhile = 2; x_case = 3; x_of = 4; x_when = 5; x_otherwise = 6; x_endcase = 7; x_endif = 8
-  x_edit = 9
+  x_edit = 9; x_wait = 10
   b_wend = 0; b_ifelse = 1; b_endif = 2; b_endcase = 3; b_when = 4   // blockskip's searches
   tk_sound = #xD4; tk_bput = #xD5; tk_call = #xD6; tk_chain = #xD7; tk_clear = #xD8; tk_close = #xD9
   tk_clg = #xDA; tk_cls = #xDB; tk_data = #xDC; tk_def = #xDD; tk_dim = #xDE; tk_draw = #xDF
@@ -123,6 +123,7 @@ AND kwinit() BE
   kw("WHILE", 256 + x_while, 0); kw("ENDWHILE", 256 + x_endwhile, f_cond); kw("CASE", 256 + x_case, 0)
   kw("OF", 256 + x_of, f_cond); kw("WHEN", 256 + x_when, 0); kw("OTHERWISE", 256 + x_otherwise, f_cond)
   kw("ENDCASE", 256 + x_endcase, f_cond); kw("ENDIF", 256 + x_endif, f_cond); kw("EDIT", 256 + x_edit, 0)
+  kw("WAIT", 256 + x_wait, f_cond)
   kw("AND", tk_and, 0); kw("ABS", tk_abs, 0); kw("ACS", tk_acs, 0); kw("ADVAL", tk_adval, 0)
   kw("ASC", tk_asc, 0); kw("ASN", tk_asn, 0); kw("ATN", tk_atn, 0); kw("AUTO", tk_auto, 0)
   kw("BGET", tk_bget, f_cond); kw("BPUT", tk_bput, f_cond); kw("COLOUR", tk_colour, 0)
@@ -179,6 +180,11 @@ AND hexval(c) = '0' <= c <= '9' -> c - '0', 'A' <= c <= 'F' -> c - 'A' + 10, -1
 AND out(c) BE
 { IF capbuf DO                                           // EDIT's listing: into capbuf, not shown
   { IF c ~= '*n' & capbuf%0 < 255 DO { capbuf%0 := capbuf%0 + 1; capbuf%(capbuf%0) := c }
+    RETURN
+  }
+  IF savescb = 0 & (vduneed > 0 | (c < 32 & vdulen(c) > 0)) DO   // a control code with parameters, and
+  { count := count + 1                                 // those: VDU's (16/12/2026), as on the BBC Micro
+    vdu(c)
     RETURN
   }
   IF prwidth > 0 & c ~= '*n' & count >= prwidth DO { scrch('*n'); count := 0 }   // WIDTH, as on the BBC Micro
@@ -1696,7 +1702,7 @@ AND start() = VALOF                                  // (mid-file: the native bu
 
 lab_err:
   tmpbase, calldepth, lsp := tmpvec, 0, 0
-  asmsoft := FALSE
+  asmsoft, vduneed := FALSE, 0
   selectinput(conin); selectoutput(conout)
   IF loadscb DO { endstream(loadscb); loadscb := 0 }
   IF savescb DO { endstream(savescb); savescb := 0 }
@@ -1722,7 +1728,8 @@ lab_end:
     dorun()
     execute()
   }
-  { IF count DO newl()
+  { vduneed := 0                                       // (an unfinished VDU sequence is dropped)
+    IF count DO newl()
     out('>')
     UNLESS readline() BREAK
     { LET i = 1
@@ -2048,6 +2055,13 @@ AND donext() BE
   } REPEAT
 }
 
+// WAIT n (16/12/2026, R. T. Russell's): n centiseconds; alone, about a frame (2)
+AND dowait() BE
+{ LET n = endofstmt(nextc()) -> 2, intexpr()
+  LET t = plat_time()
+  UNTIL plat_time() - t >= n DO escchk()
+}
+
 AND doon() BE                                          // ON ERROR, ON n GOTO/GOSUB
 { LET n, c, i = 0, 0, 1
   IF nextc() = tk_error DO
@@ -2057,6 +2071,7 @@ AND doon() BE                                          // ON ERROR, ON n GOTO/GO
     toeol()
     RETURN
   }
+  IF endofstmt(nextc()) DO { plat_cursor(TRUE); RETURN }   // ON alone: the cursor shown (16/12/2026)
   n := intexpr()
   c := nextc()
   UNLESS c = tk_goto | c = tk_gosub DO error(39, "ON syntax")
@@ -2719,8 +2734,10 @@ AND execute() = VALOF
             CASE x_when: CASE x_otherwise: blockskip(b_endcase); LOOP   // the branch run has ended
             CASE x_endcase: CASE x_endif: LOOP
             CASE x_edit: doedit(); longjump(errlev, endlab)
+            CASE x_wait: dowait(); ENDCASE
             DEFAULT: error(16, "Syntax error")
           }
+          ENDCASE                                      // (WAIT's)
         }
         CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace:
           toeol(); LOOP
@@ -2806,6 +2823,7 @@ AND execute() = VALOF
           ptr, curline := substk!(2 * subsp), substk!(2 * subsp + 1)
           ENDCASE
         CASE tk_on: doon(); LOOP
+        CASE tk_off: plat_cursor(FALSE); ENDCASE         // the cursor hidden (16/12/2026)
         CASE tk_end: longjump(errlev, endlab)
         CASE tk_stop: error(0, "STOP")
         CASE tk_quit: longjump(errlev, quitlab)
@@ -3054,8 +3072,10 @@ AND vducmd() BE SWITCHON vducode INTO
   CASE 14: pagemode, prow := TRUE, 0; ENDCASE
   CASE 15: pagemode := FALSE; ENDCASE
   CASE 16: doclg(); ENDCASE
+  CASE 17: textcol(vduq!0); ENDCASE
   CASE 18: setgcol(vduq!0, vduq!1); ENDCASE
   CASE 19: setpal(vduq!0, vduq!1, vduq!2, vduq!3, vduq!4); ENDCASE
+  CASE 20: plat_inverse(FALSE); ENDCASE
   CASE 22: domode(vduq!0); ENDCASE
   CASE 23: TEST vduq!0 = 1 THEN plat_cursor(vduq!1 ~= 0)      // VDU 23,1,n: the cursor
            ELSE IF vduq!0 >= 32 DO                             // VDU 23,c,r0...r7: character c's shape,
@@ -3083,12 +3103,17 @@ AND setpal(l, p, r, g, b) BE
   plat_colours(pal1, pal0)
 }
 
-// COLOUR c: the text's colour, ignored (one pair of colours here: VDU 19); COLOUR l, p as VDU 19, l, p,
+// COLOUR c, VDU 17, c (16/12/2026): the text's colours. The display has one pair, so a background (c from
+// 128) other than 0 (128) makes the text inverse, CLS and scrolling with it, and 128 as it was; the
+// foreground (c below 128) is ignored. MODE and VDU 20 put the background back to 0
+AND textcol(c) BE IF (c & 128) ~= 0 DO plat_inverse((c & 127) ~= 0)
+
+// COLOUR c; COLOUR l, p as VDU 19, l, p,
 // 0, 0, 0 and COLOUR l, r, g, b as VDU 19, l, 16, r, g, b (BBC BASIC for Windows', the Agon's; 11/12/2026)
 AND docolour() BE
 { LET l = intexpr()
   LET p, r, g = 0, 0, 0
-  UNLESS nextc() = ',' RETURN
+  UNLESS nextc() = ',' DO { textcol(l); RETURN }
   ptr := ptr + 1
   p := intexpr()
   UNLESS nextc() = ',' DO { setpal(l, p, 0, 0, 0); RETURN }
@@ -3429,26 +3454,108 @@ AND acornprog(n) = VALOF
   RESULTIS tokprog(p - 1)
 }
 
-// the same, as Russell's
+// the same, as Russell's. His later BASICs (for Windows, SDL, the console) have lines without numbers,
+// stored as 0 (16/12/2026: the file was taken as text): such a line is given the one before's + 1
 AND z80prog(n) = VALOF
 { LET p, e, last = page, page + n, -1
   { IF p >= e RESULTIS FALSE
     IF 0%p = 0 BREAK
     IF p + 3 > e RESULTIS FALSE
-    { LET k, ln = 0%p, 0%(p + 2) << 8 | 0%(p + 1)
-      IF k < 4 | 0%(p + 2) > #x7F | ln <= last | p + k > e RESULTIS FALSE
+    { LET k = 0%p
+      IF k < 4 | 0%(p + 2) > #x7F | p + k > e RESULTIS FALSE
       UNLESS 0%(p + k - 1) = 13 RESULTIS FALSE
-      last, p := ln, p + k
+      p := p + k
     }
   } REPEAT
+  IF p = page RESULTIS FALSE
   { LET q = page                                       // each line's first three bytes in our order
     UNTIL q = p DO
-    { LET k, lo, hi = 0%q, 0%(q + 1), 0%(q + 2)
-      0%q, 0%(q + 1), 0%(q + 2) := hi, lo, k
-      q := q + k
+    { LET k, ln = 0%q, 0%(q + 2) << 8 | 0%(q + 1)
+      IF ln = 0 DO                                     // (a first line 0 stays 0 if numbered ones follow)
+        ln := last < 0 & 0%(q + k) ~= 0 & (0%(q + k + 1) | 0%(q + k + 2)) ~= 0 -> 0,
+              last < 0 -> 1, last + 1
+      IF ln <= last | ln > 32767 DO { donew(); error(0, "Bad line numbers") }
+      0%q, 0%(q + 1), 0%(q + 2) := ln >> 8, ln & 255, k
+      last, q := ln, q + k
     }
   }
-  RESULTIS tokprog(p)
+  RESULTIS newtokens(p)
+}
+
+// Russell's program at page, to p, its line numbers in our order: his later BASICs' keywords made ours
+// (16/12/2026), and the statement forms. They are single bytes, 1-16 and &C6-&CE (our commands', which
+// aren't in programs): each becomes our token, or the word itself if we haven't it. As lines may grow,
+// the program is moved to the top of the memory, and made again at page a line at a time
+AND newtokens(p) = VALOF
+{ LET d, s, e, b = page, 0, himem * 4 - 256, ibuf * 4
+  s := e - (p - page)
+  moveup(page, s, p - page)
+  UNTIL s = e DO
+  { LET k, i, o, q = linelen(s), 3, 3, FALSE
+    bbcscan(s, bbcunmark)
+    0%b, 0%(b + 1) := 0%s, 0%(s + 1)
+    WHILE i < k DO
+    { LET c = 0%(s + i)
+      LET w = q | c = 13 -> 0, newword(c)
+      IF o > 240 & o + k - i > 255 DO { donew(); error(0, "Line too long") }
+      TEST w THEN
+      { LET t = -1
+        FOR j = 0 TO nkw - 1 IF compstring(kwname!(kwlist!j), w) = 0 DO t := kwlist!j
+        TEST t < 0 THEN FOR j = 1 TO w%0 DO { 0%(b + o) := w%j; o := o + 1 }
+        ELSE { IF t > 255 DO { 0%(b + o) := tk_bv; o := o + 1 }
+               0%(b + o) := t & 255
+               o := o + 1
+             }
+        i := i + 1
+      }
+      ELSE
+      { LET m = ~q & c = tk_lineno -> 4, 1              // (a line number's bytes as they are)
+        IF ~q & (c = tk_rem | c = tk_data) DO m := k - i
+        IF c = '"' DO q := ~q
+        FOR j = 0 TO m - 1 DO 0%(b + o + j) := 0%(s + i + j)
+        i, o := i + m, o + m
+      }
+    }
+    IF o > 255 DO { donew(); error(0, "Line too long") }
+    s := s + k
+    IF d + o > s DO { donew(); error(0, "No room") }
+    0%(b + 2) := o
+    movedown(b, d, o)
+    d := d + o
+  }
+  0%d, 0%(d + 1) := #xFF, #xFF
+  top := d + 2
+  clearvars()
+  RESULTIS TRUE
+}
+
+// the word Russell's later BASICs' token c is, or 0
+AND newword(c) = VALOF SWITCHON c INTO
+{ DEFAULT: RESULTIS 0
+  CASE 1:  RESULTIS "CIRCLE"
+  CASE 2:  RESULTIS "ELLIPSE"
+  CASE 3:  RESULTIS "FILL"
+  CASE 4:  RESULTIS "MOUSE"
+  CASE 5:  RESULTIS "ORIGIN"
+  CASE 6:  RESULTIS "QUIT"
+  CASE 7:  RESULTIS "RECTANGLE"
+  CASE 8:  RESULTIS "SWAP"
+  CASE 9:  RESULTIS "SYS"
+  CASE 10: RESULTIS "TINT"
+  CASE 11: RESULTIS "WAIT"
+  CASE 12: RESULTIS "INSTALL"
+  CASE 14: RESULTIS "PRIVATE"
+  CASE 15: RESULTIS "BY"
+  CASE 16: RESULTIS "EXIT"
+  CASE #xC6: RESULTIS "SUM"
+  CASE #xC7: RESULTIS "WHILE"
+  CASE #xC8: RESULTIS "CASE"
+  CASE #xC9: RESULTIS "WHEN"
+  CASE #xCA: RESULTIS "OF"
+  CASE #xCB: RESULTIS "ENDCASE"
+  CASE #xCC: RESULTIS "OTHERWISE"
+  CASE #xCD: RESULTIS "ENDIF"
+  CASE #xCE: RESULTIS "ENDWHILE"
 }
 
 // a tokenised program's lines at page, to p: ended, and the statement forms made ours
@@ -3518,7 +3625,8 @@ AND star(s) BE
   { IF arg%0 = 0 DO error(220, "Syntax")
     UNLESS plat_mkdir(arg) DO fileerror()
   }
-  ELSE TEST compstring(w, "FX") = 0 THEN RETURN        // the BBC Micro's OS settings: none here
+  ELSE TEST compstring(w, "FX") = 0 | compstring(w, "REFRESH") = 0 THEN RETURN   // the BBC Micro's OS
+                                                       // settings, Russell's screen updates: none here
   ELSE error(254, "Bad command")
 }
 

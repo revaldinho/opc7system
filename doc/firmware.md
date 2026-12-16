@@ -125,6 +125,7 @@ Programs normally reach these through calls; those a program may read directly a
 | 0xFFF2B | INT2_V | the second interrupt line's vector (below) |
 | 0xFFF2C | INT2_H | a program's handler for it, source 8: KL SET INTERRUPT |
 | 0xFFF2D-34 | KM_KEYS | the keys held, a bit a key number: KM TEST KEY |
+| 0xFFF35 | TXT_INV | text's background, 0 or all ones: TXT SET INVERSE |
 
 At reset and at each `g` the ROM sets everything here a program relies on: the vectors to the
 ROM's routines, CON WRCH to the UART alone, no interrupt handlers, the keyboard buffer empty, mode
@@ -422,6 +423,15 @@ Define a character's shape (14/12/2026), as BASIC's `VDU 23`.
 - **Registers:** changes r1, r2 and the flags; keeps the rest.
 - **Related:** TXT SET MATRIX.
 
+#### TXT SET INVERSE (0x082D)
+Whether text is inverse (16/12/2026): BASIC's `COLOUR 129` and the other background colours.
+- **Entry:** r1 0 for normal text, anything else for inverse.
+- **Registers:** changes r1 and the flags; keeps the rest.
+- **Notes:** while it is on, every character is drawn inverse (TXT OUTPUT's, TXT DRAW CHAR's), and TXT
+  CLEAR and scrolling fill with set pixels. What is on the screen already stays as it is. SCR SET MODE,
+  a reset and `g` turn it off, and the CLI puts it back as it was when a program ends.
+- **Related:** TXT SET COLOURS (the whole screen's two colours).
+
 ### GRA: graphics (pack 2, 0x0840)
 
 Coordinates are pixels, (0, 0) at the top left, x to the right (0-511), y down (0-255). Points
@@ -709,14 +719,14 @@ Write a block.
 | 0x082A | TXT OUTPUT RAW | | 0x08C1 | CON RDCH |
 | 0x082B | TXT SET MATRIX | | 0x08C2 | CON READ CHAR |
 | 0x082C | TXT GET MATRIX | | 0x08C3 | CON SET OUTPUT |
-| 0x0840 | GRA PLOT | | 0x08E0 | IO IN |
-| 0x0841 | GRA TEST | | 0x08E1 | IO OUT |
-| 0x0842 | GRA LINE | | 0x08E2 | IO IN BLOCK |
-| 0x0843 | GRA FILL RECT | | 0x08E3 | IO OUT BLOCK |
-| 0x0844 | GRA FILL TRIANGLE | | 0x08E4 | IO FILL |
-| 0x0845 | GRA SET PEN | | 0x0900 | SD INIT |
-| 0x0846 | GRA GET PEN | | 0x0901 | SD READ BLOCK |
-| | | | 0x0902 | SD STATUS |
+| 0x082D | TXT SET INVERSE | | 0x08E0 | IO IN |
+| 0x0840 | GRA PLOT | | 0x08E1 | IO OUT |
+| 0x0841 | GRA TEST | | 0x08E2 | IO IN BLOCK |
+| 0x0842 | GRA LINE | | 0x08E3 | IO OUT BLOCK |
+| 0x0843 | GRA FILL RECT | | 0x08E4 | IO FILL |
+| 0x0844 | GRA FILL TRIANGLE | | 0x0900 | SD INIT |
+| 0x0845 | GRA SET PEN | | 0x0901 | SD READ BLOCK |
+| 0x0846 | GRA GET PEN | | 0x0902 | SD STATUS |
 | | | | 0x0903 | SD WRITE BLOCK |
 | | | | 0x09E0 | JB_BCPL (for BCPL) |
 
@@ -727,7 +737,7 @@ kl_version=&800:kl_time_please=&801:kl_time_set=&802:kl_delay=&803:kl_cycles=&80
 kl_clock=&805:kl_flush_caches=&806:kl_set_vector=&807:kl_set_interrupt=&808
 txt_output=&820:txt_clear=&821:txt_draw_char=&822:txt_scroll=&823:txt_set_cursor=&824
 txt_get_cursor=&825:txt_cur_on=&826:txt_cur_off=&827:txt_set_colours=&828:txt_get_colours=&829
-txt_output_raw=&82A:txt_set_matrix=&82B:txt_get_matrix=&82C
+txt_output_raw=&82A:txt_set_matrix=&82B:txt_get_matrix=&82C:txt_set_inverse=&82D
 gra_plot=&840:gra_test=&841:gra_line=&842:gra_fill_rect=&843:gra_fill_triangle=&844
 gra_set_pen=&845:gra_get_pen=&846
 scr_present=&860:scr_on=&861:scr_off=&862:scr_wait_flyback=&863:scr_set_mode=&864
