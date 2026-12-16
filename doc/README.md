@@ -12,6 +12,7 @@ Documents:
 - [basic.md](basic.md): OPC7 BASIC's design, how it works, and its tests
 - [storage.md](storage.md): the SD card, FAT, boot and CLI
 - [wiring.md](wiring.md): wiring the VGA and PS/2
+- [opc-next.md](opc-next.md): design notes for a successor to OPC7 (ideas only)
 - [jumpblock.md](jumpblock.md): the jump block's design
 - [benchmarks.md](benchmarks.md)
 
