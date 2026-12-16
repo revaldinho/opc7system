@@ -38,7 +38,46 @@ instructions) and the CLI (18,700), both from our own compiler, and the ROM (2,1
 - The system's clock limit is elsewhere: cache hit, freeze, instruction cache address. None of this
   fixes that path.
 
-## 3. Agreed
+### Where the time goes now: the baseline
+
+`8queens` in BASIC, simulated as on the Tang (81 MHz, SDRAM, both caches), 100M cycles of steady running,
+the board drawing included (16/12/2026):
+
+| | BASIC from our compiler | BASIC by the SIAL route |
+|---|---|---|
+| Cycles an instruction | 1.96 | 2.69 |
+| of which the pipeline itself | 1.41 | 1.62 |
+| waiting for the instruction cache | 0.46 (24% of the time) | 1.02 (38%) |
+| waiting for data | 0.08 (4%) | 0.05 (2%) |
+| On the board | 10 s | 21 s |
+
+The instruction cache is the largest single cost: BASIC is 38,500 words, the cache 4K. The small test
+programs hide this (0.2% of their time).
+
+## 3. Target
+
+**Twice the speed of today's OPC7 system (the Tang at 81 MHz), for the system as a whole**, as something
+to aim for (agreed 16/12/2026). On real programs: `8queens` and Raytrace in
+BASIC, and a BCPL program such as dragoncurves. It should come from the memory system, the code and
+the clock together. An estimate for `8queens`, from the baseline; the assumptions are guesses to be tested:
+
+| Step | Assumed | Gain | Running total |
+|---|---|---|---|
+| ECP5 memory work, OPC7 unchanged | a bigger instruction cache removes 3/4 of its waits | 1.22 | 1.22 |
+| New CPU, code | 20% fewer instructions | 1.25 | 1.52 |
+| New CPU, pipeline | 1.41 to 1.25 cycles an instruction | 1.11 | 1.69 |
+| Clock | 81 to 97 MHz | 1.2 | 2.03 |
+
+- The new CPU is to be judged against OPC7 **on the same board with the same caches**: about 1.4 times
+  before the clock, 1.7 with it, by these figures. Twice from the CPU alone would be a stretch.
+- The steps overlap. Smaller code misses the cache less (a gain not counted), and a faster clock makes
+  each SDRAM wait more cycles (a loss not counted).
+- 20% fewer instructions is the least certain. The measurements above account for perhaps half of it
+  (shifts, merged pairs, copies); the rest must come from keeping locals in registers.
+- The clock depends on the cache hit to fetch path, not on the instruction set, so that is first, on
+  the ECP5 with OPC7.
+
+## 4. Agreed
 
 **Three operands.** `rd = rs2 OP (rs1 + imm)`. Still two register reads; rs2 is only needed in EX, so
 it can be forwarded late, as rd is now. The merged pairs are few, but a compiler written for it should
@@ -90,7 +129,7 @@ their wide multiplexers help):
 | Left only, 0-31 | about 180 | 188-194 | 221 | 170-182 |
 | `ASL LSR ASR ROL ROR`, 0-31 | about 330 | 129-144 | 338 | 119-130 |
 
-## 4. Open questions
+## 5. Open questions
 
 **Is predication worth keeping at all?** With jumps of their own, it would be almost idle. Against
 dropping it: it is part of OPC7's character, and a compiler might use it for short `IF`s, which ours
@@ -129,7 +168,7 @@ word for a byte store. With way 1, check what those would cost without it.
 **Address width.** Keep the 20-bit address port, as a parameter. A wider one changes the cache tags
 and the memory map.
 
-## 5. Translating OPC7 code
+## 6. Translating OPC7 code
 
 | OPC7 | Becomes |
 |---|---|
@@ -145,7 +184,7 @@ and the memory map.
 
 Flags need care: code that relies on those `mov` sets, or on `add pc` and the like leaving them alone.
 
-## 6. Where to start
+## 7. Where to start
 
 1. An emulator and assembler for it, and a version of our compiler (`compiler/bcplcgopc7.b`).
 2. Count instructions **executed**, and memory traffic, for one change at a time: three operands,
