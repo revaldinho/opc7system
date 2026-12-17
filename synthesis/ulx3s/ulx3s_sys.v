@@ -10,7 +10,7 @@
 // not yet its pins, nor PS/2 (they wait for the headers). Built by build_sys.sh with the program's rom.hex, iorom.hex
 // and ram.hex in the working directory. Both caches' tags are in distributed RAM (TAG_LUTRAM, 17/12/2026): read from
 // block RAM they were the critical path (5.8 ns clock to output), 55 MHz against 63 (median of 16 seeds).
-module ulx3s_sys #(parameter IC_TAGL = 1, DC_TAGL = 1, CLK_KHZ = 50000, RAM_AW = 16, PLL_CLKI = 1, PLL_FB = 2, PLL_OP = 12) (
+module ulx3s_sys #(parameter IC_TAGL = 1, DC_TAGL = 1, CLK_KHZ = 60000, RAM_AW = 16, PLL_CLKI = 5, PLL_FB = 12, PLL_OP = 10) (
   input clk25, input [6:0] btn, input uart_rx, output uart_tx, output [7:0] led, output wifi_en,
   output sd_sck, output sd_mosi, input sd_miso, output sd_cs_n,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,

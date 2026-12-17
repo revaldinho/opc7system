@@ -21,14 +21,14 @@ Loading into SRAM leaves the flash (the factory design) alone, and the board goe
 ## The system
 
     ./build_sys.sh loader                   # the boot loader in ROM, main memory in the SDRAM
-    MHZ=60 SD=1 ./build_sys.sh loader       # at 60 MHz, the SD card connected
-    ./load.sh build/loader.60m.sd/ulx3s_sys.bit
+    SD=1 ./build_sys.sh loader              # the SD card connected
+    ./load.sh build/loader.sd/ulx3s_sys.bit
 
 Then, from `../../system`, with `PORT=$(ls /dev/serial/by-id/*ULX3S*)` (the ttyUSB numbers move):
 `sysload.py prog.hex --port $PORT`, or `sysboard.sh` for the test programs. The port disappears for a
 second or two after each load.
 
-- **Clock:** 50 MHz by default; 60 MHz (`MHZ=60`) passes everything. The CPU, caches and SDRAM share one clock.
+- **Clock:** 60 MHz by default (`MHZ=50` for 50; both pass everything). The CPU, caches and SDRAM share one clock.
 - **Main memory:** the low 1M words of the SDRAM, behind the same caches as the Tang Nano's (a 2-way 4K word
   instruction cache, a 4K word data cache, a 4 word write buffer). The SDRAM runs at the CPU's clock; a word
   is two 16-bit transfers (`sdram_ctrl.v`, `DQW` 16), and read data is captured 2.5 cycles after a READ, on
