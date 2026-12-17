@@ -46,8 +46,8 @@ second or two after each load.
 - At 50 and at 60 MHz: 77 of the test programs through the loader pass, none fail; 15 are skipped (the
   card, the keyboard, no expected output) and `int2test` needs the simulation's GPIO loop. BASIC's test
   session passes with the card connected.
-- The CLI boots from the card and runs BASIC: ClockSP5 (our compiler's BASIC) 94.2 at 50 MHz, against
-  158.2 on the Tang Nano at 81 MHz.
+- The CLI boots from the card and runs BASIC: ClockSP5 (our compiler's BASIC) 94.2 at 50 MHz and 112.1
+  at 60 MHz (19% for 20% more clock), against 158.2 on the Tang Nano at 81 MHz.
 - In simulation: `SDRAM=1 SDW=16 CAP_NEG=1 MHZ=50 ./sysall.sh` passes 59 of 59.
 - The slowest path now is the choice of the next fetch address (a cache's wait, a redirect, an early jump's
   target) into the instruction cache. An extra fetch stage between the instruction port and decode was
