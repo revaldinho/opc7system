@@ -16,18 +16,19 @@
 // so a capture too late gets the next word (single reads leave the last word on the bus).
 // leds (active high here): 0 pass parity, 1 an error at 2 cycles, 2 writing, 3 reading, 5 ready.
 module sdram_test_core #(parameter N_WORDS = 1 << 21, DIV = 469, CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO,
-                         SCLK_PH = RATIO, INIT_US = 200, BURST = 0) (
+                         SCLK_PH = RATIO, INIT_US = 200, BURST = 0,
+                         DQW = 32, AW = 11, REF_NS = 13000, CAP_NEG = 0) (   // (these: the part's, sdram_ctrl.v)
   input clk, input rst_n, output tx, output [5:0] leds,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
-  output sdram_we_n, output [10:0] sdram_addr, output [1:0] sdram_ba, output [3:0] sdram_dqm,
-  inout [31:0] sdram_dq);
+  output sdram_we_n, output [AW-1:0] sdram_addr, output [1:0] sdram_ba, output [DQW/8-1:0] sdram_dqm,
+  inout [DQW-1:0] sdram_dq);
 
   reg         req = 1'b0, we = 1'b0;
   reg  [20:0] a = 0;
   wire [31:0] rdata, rdata_e, rdata_l, rdata_h, rdata_i;
   wire        ack, ready, rvalid;
   reg  [2:0]  bk = 0;                           // the word of the burst
-  sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .SCLK_PH(SCLK_PH), .INIT_US(INIT_US)) ctrl(
+  sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .SCLK_PH(SCLK_PH), .INIT_US(INIT_US), .DQW(DQW), .AW(AW), .REF_NS(REF_NS), .CAP_NEG(CAP_NEG)) ctrl(
     .clk(clk), .rst_n(rst_n), .req(req), .we(we), .burst(BURST && !we), .addr(a), .rvalid(rvalid), .wdata(pat(a, pass)), .wmask(1'b0), .ack(ack),
     .rdata(rdata), .rdata_e(rdata_e), .rdata_l(rdata_l), .rdata_h(rdata_h), .rdata_i(rdata_i), .ready(ready),
     .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),

@@ -9,11 +9,14 @@
 // board's clock and pin delays: 4 ns puts the read data's window where the Tang Nano 20K's is, as
 // measured with single reads and 8 word bursts at 54, 40.5 and 36 MHz (23/11/2026): valid from about
 // 1.5 cycles + 10 ns after the READ (1.5 cycles + tAC + T_CLK) to 2.5 cycles + 6.5 ns.
+// DQW 16 (17/12/2026): a 16 bit part, the ULX3S's W9825G6KH, a 32-bit word of mem in two columns, the low half
+// first (mem stays in the system's word order; only the low 2048 rows are modelled).
 `timescale 1ns / 1ps
 module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, T_RP = 18, T_RC = 60, T_RAS = 42,
-                     T_RFC = 60, T_WR = 12, T_REFI = 15600, T_INIT = 100000) (
+                     T_RFC = 60, T_WR = 12, T_REFI = 15600, T_INIT = 100000,
+                     DQW = 32, AW = 11) (
   input clk, input cke, input cs_n, input ras_n, input cas_n, input we_n,
-  input [10:0] addr, input [1:0] ba, input [3:0] dqm, inout [31:0] dq);
+  input [AW-1:0] addr, input [1:0] ba, input [DQW/8-1:0] dqm, inout [DQW-1:0] dq);
 
   reg  [31:0] mem [0:(1 << 21) - 1];
   wire        clk_d;
@@ -30,7 +33,7 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
   reg  [3:0]  rd_v = 0;
   reg  [31:0] dq_drv = 0;
   reg         dq_en = 1'b0;
-  assign dq = dq_en ? dq_drv : 32'bz;
+  assign dq = dq_en ? dq_drv[DQW-1:0] : {DQW{1'bz}};
 
   initial begin
     for (i = 0; i < 4; i = i + 1) begin open[i] = 1'b0; t_act[i] = -1e9; t_pre[i] = -1e9; t_wr[i] = -1e9; end
@@ -44,7 +47,9 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
   end endtask
 
   wire [3:0] cmd = {cs_n, ras_n, cas_n, we_n};
-  wire [20:0] waddr = {row[ba], ba, addr[7:0]};   // (the order sdram_ctrl maps word addresses to, so mem is in word order)
+  localparam  W16 = DQW == 16;
+  wire        hi = W16 && addr[0];             // (a 16 bit part: the word's high half)
+  wire [20:0] waddr = {row[ba], ba, W16 ? addr[8:1] : addr[7:0]};   // (the order sdram_ctrl maps word addresses to, so mem is in word order)
   always @(posedge clk_d) begin
     if (t_first < 0) t_first = $realtime;
     // read data: stage cl-1 is driven after this edge
@@ -71,13 +76,13 @@ module sdram_model #(parameter T_CLK = 0.0, T_AC = 6.0, T_OH = 2.5, T_RCD = 18, 
           if (!open[ba]) err("READ or WRITE to a closed bank");
           if ($realtime - t_act[ba] < T_RCD) err("READ or WRITE within tRCD of ACTIVATE");
           if (cmd == 4'b0100) begin
-            mem[waddr] = {dqm[3] ? mem[waddr][31:24] : dq[31:24], dqm[2] ? mem[waddr][23:16] : dq[23:16],
-                          dqm[1] ? mem[waddr][15:8] : dq[15:8], dqm[0] ? mem[waddr][7:0] : dq[7:0]};
-            if (dq === 32'bz) err("WRITE data not driven");   // (x bits are the CPU's: its registers start unknown)
+            for (i = 0; i < DQW / 8; i = i + 1)
+              if (!dqm[i]) mem[waddr][8 * (i + 2 * hi) +: 8] = dq[8 * i +: 8];
+            if (dq === {DQW{1'bz}}) err("WRITE data not driven");   // (x bits are the CPU's: its registers start unknown)
             if (dq_en) err("WRITE while read data is on the bus");
             t_wr[ba] = $realtime;
           end else begin
-            rd_pipe[0] <= mem[waddr];
+            rd_pipe[0] <= hi ? mem[waddr] >> 16 : mem[waddr];
             rd_v[0] <= 1'b1;
           end
           if (addr[10]) begin                          // auto precharge: after tRAS, and tWR for a write

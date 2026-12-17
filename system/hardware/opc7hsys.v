@@ -64,8 +64,9 @@
 // SDRAM_CAP_T is the read capture in cycles of clk (sdram_ctrl.v's CAP_T): it depends on the SDRAM's
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", IOROM_AW = 10, IOROM_FILE = "iorom.hex", UART_DIV = 469,
-                  BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, IC_WAYS = 2, DC_AW = 12, DC_WAYS = 1, IC_HASH = 0, DC_HASH = 0, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
+                  BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, IC_WAYS = 2, DC_AW = 12, DC_WAYS = 1, IC_HASH = 0, DC_HASH = 0, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, IC_TAG_LUTRAM = 0, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
                   SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1,
+                  SDRAM_DQW = 32, SDRAM_AW = 11, SDRAM_REF_NS = 13000, SDRAM_CAP_NEG = 0,   // the part: 32 bits wide, or 16 (sdram_ctrl.v)
                   TIMER_KHZ = CLK_KHZ) (
   input clk, input rst_n,
   input uart_rx, output uart_tx,
@@ -76,8 +77,8 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   input ps2_clk, input ps2_dat, output ps2_clk_oe, output ps2_dat_oe,
   output sd_sck, output sd_mosi, input sd_miso, output sd_cs_n,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
-  output sdram_we_n, output [10:0] sdram_addr, output [1:0] sdram_ba, output [3:0] sdram_dqm,
-  inout [31:0] sdram_dq);
+  output sdram_we_n, output [SDRAM_AW-1:0] sdram_addr, output [1:0] sdram_ba, output [SDRAM_DQW/8-1:0] sdram_dqm,
+  inout [SDRAM_DQW-1:0] sdram_dq);
   wire [31:0] din, dout, idin;
   wire [19:0] address, iaddr;
   wire        rnw, vda, vio, ird, hlt, iwait, dwait;
@@ -189,7 +190,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
     wire        i_freq, d_freq, i_fv, i_fd, d_fv, d_fd, w_push, w_full, w_empty;
     wire [19:0] i_fa, d_fa, w_a;
     wire [31:0] f_data, w_d;
-    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .HASH(IC_HASH), .WRITE(0), .HIT2(IC_HIT2), .RO_AW(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
+    opc7_cache #(.SIZE_AW(IC_AW), .WAYS(IC_WAYS), .HASH(IC_HASH), .WRITE(0), .HIT2(IC_HIT2), .TAG_LUTRAM(IC_TAG_LUTRAM), .RO_AW(0)) icache(.clk(clk), .rst_n(rst_n), .cpu_rst(!rst_i_n),
       .inv(cc_wr && io_wd[0]), .xwait(1'b0), .take(i_take), .addr(iaddr), .we(1'b0), .wdata(32'h0), .prot(1'b0),
       .wait_o(iwait), .rdata(ram_ri), .f_req(i_freq), .f_addr(i_fa), .f_valid(i_fv), .f_done(i_fd),
       .f_data(f_data), .w_push(), .w_addr(), .w_data(), .w_full(1'b0));
@@ -197,7 +198,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
       .inv(cc_wr && io_wd[1]), .xwait(io_w), .take(d_take && vda), .addr(address), .we(!rnw), .wdata(dout), .prot(wp_t),
       .wait_o(dwait), .rdata(ram_rd), .f_req(d_freq), .f_addr(d_fa), .f_valid(d_fv), .f_done(d_fd),
       .f_data(f_data), .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_full(w_full));
-    opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US), .ROM_AW(ROM_AW), .WP_AW(ROM_AW)) mem(
+    opc7_memsys #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US), .ROM_AW(ROM_AW), .WP_AW(ROM_AW), .DQW(SDRAM_DQW), .AW(SDRAM_AW), .REF_NS(SDRAM_REF_NS), .CAP_NEG(SDRAM_CAP_NEG)) mem(
       .clk(clk), .rst_n(rst_n), .i_req(i_freq), .i_addr(i_fa), .i_valid(i_fv), .i_done(i_fd),
       .d_req(d_freq), .d_addr(d_fa), .d_valid(d_fv), .d_done(d_fd), .rdata(f_data),
       .w_push(w_push), .w_addr(w_a), .w_data(w_d), .w_prot(wp_t), .w_drop(wp_dropped), .w_full(w_full), .w_empty(w_empty), .rom_addr(rom_fa), .rom_data(rom_q), .ready(),
@@ -213,7 +214,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
     reg  [1:0]  g = 0;                          // the port with the SDRAM: 0 none, 1 instruction, 2 data
     wire        ack, ready;
     wire [31:0] rdata;
-    sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US)) ctrl(.clk(clk), .rst_n(rst_n), .req(g != 0), .we(g == 2 && d_we),
+    sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(SDRAM_RATIO), .CAP_T(SDRAM_CAP_T), .INIT_US(SDRAM_INIT_US), .DQW(SDRAM_DQW), .AW(SDRAM_AW), .REF_NS(SDRAM_REF_NS), .CAP_NEG(SDRAM_CAP_NEG)) ctrl(.clk(clk), .rst_n(rst_n), .req(g != 0), .we(g == 2 && d_we),
       .burst(1'b0), .addr({1'b0, g == 2 ? d_a : i_a}), .wdata(d_wd), .wmask(d_mask), .ack(ack), .rvalid(), .rdata(rdata), .rdata_e(), .rdata_l(),
       .rdata_h(), .rdata_i(), .ready(ready),
       .sdram_clk(sdram_clk), .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
@@ -257,8 +258,9 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
     assign {iwait, dwait} = {1'b0, io_w};
     assign {ram_ri, ram_rd} = {ram_i, ram_d};
     assign {sdram_clk, sdram_cke, sdram_cs_n, sdram_ras_n, sdram_cas_n, sdram_we_n} = 6'b011111;
-    assign {sdram_addr, sdram_ba, sdram_dqm} = {11'h0, 2'b0, 4'hF};
-    assign sdram_dq = 32'bz;
+    assign {sdram_addr, sdram_ba} = 0;
+    assign sdram_dqm = ~0;
+    assign sdram_dq = {SDRAM_DQW{1'bz}};
   end endgenerate
 
   // I/O

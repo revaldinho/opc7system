@@ -30,6 +30,8 @@ module sys_tb;
   parameter IC_HASH = 0, DC_HASH = 0;           // hashed cache sets (opc7_cache.v's HASH: an experiment)
   parameter IC_WAYS = 2;                         // the instruction cache's ways (1: direct mapped, as before 05/12/2026)
   parameter SD_TYPE = 0;                         // the card: 0 SDHC, 1 SDSC, 2 SDSC version 1 (sdcard_model.v)
+  parameter SDW = 32, CAP_NEG = 0;                // the SDRAM's width: 16 for the ULX3S's part (17/12/2026), and sdram_ctrl.v's CAP_NEG
+  localparam SAW = SDW == 16 ? 13 : 11;
   reg clk = 0, rst_n = 0;
   wire tx, halted;
   reg  rx = 1'b1;
@@ -43,16 +45,16 @@ module sys_tb;
   sdcard_model #(.IMAGE("sd.hex"), .SIZE(SD_MB * 1048576), .TYPE(SD_TYPE)) sdcard(.sck(sd_sck), .mosi(sd_mosi), .cs_n(sd_cs_n), .miso(sd_miso));
   wire k_clk_oe, k_dat_oe;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
-  wire [10:0] saddr; wire [1:0] sba; wire [3:0] sdqm; wire [31:0] sdq;
+  wire [SAW-1:0] saddr; wire [1:0] sba; wire [SDW/8-1:0] sdqm; wire [SDW-1:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
-             .SDRAM_CAP_T(CAP_T), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS), .IC_HASH(IC_HASH), .DC_HASH(DC_HASH)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
+             .SDRAM_CAP_T(CAP_T), .SDRAM_DQW(SDW), .SDRAM_AW(SAW), .SDRAM_REF_NS(SDW == 16 ? 7000 : 13000), .SDRAM_CAP_NEG(CAP_NEG), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS), .IC_HASH(IC_HASH), .DC_HASH(DC_HASH)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .int2_n(!gpio_out[30]), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
     .sd_sck(sd_sck), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs_n(sd_cs_n),
     .sdram_clk(sclk), .sdram_cke(scke), .sdram_cs_n(scs_n), .sdram_ras_n(sras_n), .sdram_cas_n(scas_n),
     .sdram_we_n(swe_n), .sdram_addr(saddr), .sdram_ba(sba), .sdram_dqm(sdqm), .sdram_dq(sdq));
-  sdram_model #(.T_CLK(4.0)) sdram(.clk(sclk), .cke(scke), .cs_n(scs_n), .ras_n(sras_n), .cas_n(scas_n), .we_n(swe_n),
+  sdram_model #(.T_CLK(4.0), .DQW(SDW), .AW(SAW), .T_REFI(SDW == 16 ? 7810 : 15600)) sdram(.clk(sclk), .cke(scke), .cs_n(scs_n), .ras_n(sras_n), .cas_n(scas_n), .we_n(swe_n),
     .addr(saddr), .ba(sba), .dqm(sdqm), .dq(sdq));
   initial if (SDRAM) begin #1 $readmemh("ram.hex", sdram.mem); end
   always #(500000.0 / CLK_KHZ) clk = !clk;      // 54 MHz by default, as on the Tang Nano

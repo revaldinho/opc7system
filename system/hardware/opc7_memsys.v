@@ -21,7 +21,7 @@
 // Nothing here is reset by a system reset (a break), only by rst_n: what has been started finishes,
 // and what is in the write buffer is still written.
 module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, INIT_US = 200,
-                     LINE = 8, WB_DEPTH = 4, ROM_AW = 12, WP_AW = 13) (
+                     LINE = 8, WB_DEPTH = 4, ROM_AW = 12, WP_AW = 13, DQW = 32, AW = 11, REF_NS = 13000, CAP_NEG = 0) (   // (these: the SDRAM part's, sdram_ctrl.v)
   input clk, input rst_n,
   input i_req, input [19:0] i_addr, output i_valid, output i_done,
   input d_req, input [19:0] d_addr, output d_valid, output d_done,
@@ -30,8 +30,8 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
   output [ROM_AW-1:0] rom_addr, input [31:0] rom_data,
   output ready,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
-  output sdram_we_n, output [10:0] sdram_addr, output [1:0] sdram_ba, output [3:0] sdram_dqm,
-  inout [31:0] sdram_dq);
+  output sdram_we_n, output [AW-1:0] sdram_addr, output [1:0] sdram_ba, output [DQW/8-1:0] sdram_dqm,
+  inout [DQW-1:0] sdram_dq);
 
   // the write buffer: a FIFO in distributed RAM
   localparam WBW = $clog2(WB_DEPTH);
@@ -62,7 +62,7 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
   reg  [1:0]   g = G_NONE;
   wire         ack, rvalid, c_ready;
   wire [31:0]  c_rdata;
-  sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .INIT_US(INIT_US), .BURST(LINE)) ctrl(
+  sdram_ctrl #(.CLK_KHZ(CLK_KHZ), .RATIO(RATIO), .CAP_T(CAP_T), .INIT_US(INIT_US), .BURST(LINE), .DQW(DQW), .AW(AW), .REF_NS(REF_NS), .CAP_NEG(CAP_NEG)) ctrl(
     .clk(clk), .rst_n(rst_n), .req(g != G_NONE), .we(g == G_W), .burst(g != G_W),
     .addr({1'b0, g == G_W ? wb_head[51:32] : g == G_D ? d_addr : i_addr}), .wdata(wb_head[31:0]), .wmask(wb_mask),
     .ack(ack), .rvalid(rvalid), .rdata(c_rdata), .rdata_e(), .rdata_l(), .rdata_h(), .rdata_i(), .ready(c_ready),
