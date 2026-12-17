@@ -1,0 +1,4 @@
+REM the editing keys (the ROM's codes, &80-&89) as GET gives them: the BBC's and Russell's
+FOR I%=1 TO 11:PRINT GET;:NEXT:PRINT
+€‚ƒ„…†‡ˆ‰a
+PRINT "next"

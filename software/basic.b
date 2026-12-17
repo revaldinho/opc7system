@@ -54,7 +54,7 @@ MANIFEST {
   tk_quit = #xCE                                    // (this BASIC's own)
   tk_bv = #xCF                                     // BASIC V's keywords: tk_bv then x_..., a byte from 1 (as kw: 256 + x)
   x_while = 1; x_endwhile = 2; x_case = 3; x_of = 4; x_when = 5; x_otherwise = 6; x_endcase = 7; x_endif = 8
-  x_edit = 9; x_wait = 10
+  x_edit = 9; x_wait = 10; x_swap = 11
   b_wend = 0; b_ifelse = 1; b_endif = 2; b_endcase = 3; b_when = 4   // blockskip's searches
   tk_sound = #xD4; tk_bput = #xD5; tk_call = #xD6; tk_chain = #xD7; tk_clear = #xD8; tk_close = #xD9
   tk_clg = #xDA; tk_cls = #xDB; tk_data = #xDC; tk_def = #xDD; tk_dim = #xDE; tk_draw = #xDF
@@ -123,7 +123,7 @@ AND kwinit() BE
   kw("WHILE", 256 + x_while, 0); kw("ENDWHILE", 256 + x_endwhile, f_cond); kw("CASE", 256 + x_case, 0)
   kw("OF", 256 + x_of, f_cond); kw("WHEN", 256 + x_when, 0); kw("OTHERWISE", 256 + x_otherwise, f_cond)
   kw("ENDCASE", 256 + x_endcase, f_cond); kw("ENDIF", 256 + x_endif, f_cond); kw("EDIT", 256 + x_edit, 0)
-  kw("WAIT", 256 + x_wait, f_cond)
+  kw("WAIT", 256 + x_wait, f_cond); kw("SWAP", 256 + x_swap, f_cond)
   kw("AND", tk_and, 0); kw("ABS", tk_abs, 0); kw("ACS", tk_acs, 0); kw("ADVAL", tk_adval, 0)
   kw("ASC", tk_asc, 0); kw("ASN", tk_asn, 0); kw("ATN", tk_atn, 0); kw("AUTO", tk_auto, 0)
   kw("BGET", tk_bget, f_cond); kw("BPUT", tk_bput, f_cond); kw("COLOUR", tk_colour, 0)
@@ -1308,6 +1308,9 @@ AND rnd() = VALOF                                      // xorshift32
 AND key(k) = VALOF
 { prow := 0                                            // (page mode: the keyboard read)
   IF k = 27 DO { plat_escape(); error(17, "Escape") }
+  // the editing keys (17/12/2026): from the ROM's codes, #x80 on: up, down, left, right, Home, End, Page Up,
+  // Page Down, Insert, Delete, to the BBC's (136 left, 137 right, 138 down, 139 up) and Russell's (130-135)
+  IF #x80 <= k <= #x89 RESULTIS (TABLE 139, 138, 136, 137, 130, 131, 132, 133, 134, 135)!(k - #x80)
   RESULTIS k
 }
 
@@ -1977,10 +1980,9 @@ AND docase() BE                                       // CASE v OF: the first WH
     IF 0%(ptr + 1) = x_endcase | 0%(ptr + 1) = x_otherwise DO { ptr := ptr + 2; RETURN }
     ptr := ptr + 2
     { LET w = expr()                                  // WHEN a, b...: does one match?
-      IF compare(v, t, w) = 0 DO                                         // run from the colon (or the next line)
-      { UNTIL endofstmt(nextc()) DO { ptr := tokend(ptr) }
-        IF 0%ptr = ':' DO ptr := ptr + 1
-        RETURN
+      IF compare(v, t, w) = 0 DO                        // run from after the values: at a colon, the next
+      { WHILE nextc() = ',' DO { ptr := ptr + 1; expr() }   // line, or a statement straight after them, as
+        RETURN                                          // R. T. Russell's allows (17/12/2026: it was skipped)
       }
       UNLESS nextc() = ',' BREAK
       ptr := ptr + 1
@@ -2053,6 +2055,52 @@ AND donext() BE
     UNLESS nextc() = ',' RETURN
     ptr := ptr + 1
   } REPEAT
+}
+
+// SWAP a, b (17/12/2026, R. T. Russell's): two variables or array elements, or whole arrays (a(), b()), of
+// one type change over; an integer and a real too, converted as if assigned. A string's or array's cells
+// only point to it, so its length doesn't matter
+AND doswap() BE
+{ LET a = swapref()
+  LET k, arr = vkind, isarr
+  LET b = 0
+  comma()
+  b := swapref()
+  UNLESS arr = isarr & (k = vkind | ~arr & k ~= k_str & vkind ~= k_str) DO error(6, "Type mismatch")
+  TEST k = vkind THEN
+    FOR i = 0 TO (arr | k = k_int -> 0, k = k_str -> 1, 2) DO
+    { LET t = a!i
+      a!i := b!i
+      b!i := t
+    }
+  ELSE
+  { LET n, x, kb = 0, 0, vkind                         // A% and B: the integer first, then the real
+    UNLESS k = k_int DO { LET t = a; a, b, k, kb := b, t, k_int, k_num }
+    n := !a
+    x := varvalue(b, kb)
+    store(a, k, x)
+    etype := t_int
+    store(b, kb, n)
+  }
+}
+
+// a variable of SWAP's at ptr: its cells, its kind in vkind; or for a whole array a(), isarr TRUE, the cell
+// with its elements' address
+AND swapref() = VALOF
+{ LET p, e = 0, 0
+  nextc()
+  p := ptr
+  vkind := getname()
+  IF vkind & isarr & nextc() = ')' DO
+  { ptr := ptr + 1
+    e := findentry(nbuf, vkind, FALSE)
+    UNLESS e & e!2 DO error(14, "Array")
+    RESULTIS e + 2
+  }
+  ptr := p
+  e := varref(TRUE)
+  isarr := FALSE
+  RESULTIS e
 }
 
 // WAIT n (16/12/2026, R. T. Russell's): n centiseconds; alone, about a frame (2)
@@ -2735,9 +2783,10 @@ AND execute() = VALOF
             CASE x_endcase: CASE x_endif: LOOP
             CASE x_edit: doedit(); longjump(errlev, endlab)
             CASE x_wait: dowait(); ENDCASE
+            CASE x_swap: doswap(); ENDCASE
             DEFAULT: error(16, "Syntax error")
           }
-          ENDCASE                                      // (WAIT's)
+          ENDCASE                                      // (WAIT's, SWAP's)
         }
         CASE tk_rem: CASE tk_data: CASE tk_def: CASE tk_trace:
           toeol(); LOOP

@@ -459,6 +459,12 @@ hello             42one       two       a whole line        AAA
 x
 err 17 Escape
 >
+>REM the editing keys (the ROM's codes, &80-&89) as GET gives them: the BBC's and Russell's
+>FOR I%=1 TO 11:PRINT GET;:NEXT:PRINT
+       139       138       136       137       130       131       132       133       134       135        97
+>
+>PRINT "next"
+next
 >NEW
 >10 PRINT "kept"
 >NEW
@@ -965,6 +971,52 @@ red5
 x         3
 >PRINT "ok"
 ok
+>NEW
+>A=1:A$="s":SWAP A,A$
+
+Type mismatch
+>A%=1:SWAP A$,A%
+
+Type mismatch
+>DIM P(2),Q%(2):SWAP P(),Q%()
+
+Type mismatch
+>SWAP P(),A
+
+Type mismatch
+>SWAP P(),NONE()
+
+Array
+>SWAP P(3),A
+
+Subscript
+>SWAP A
+
+Missing ,
+>SWAP 3,A
+
+Syntax error
+>SWAPPED=4:PRINT SWAPPED
+         4
+>NEW
+>10 FOR D%=1 TO 5
+>20 CASE D% OF
+>30 WHEN 1 IF D%>0   K%=10 : J%+=1 : REM no colon after the value
+>40 WHEN 2, 3 IF D%>2 K%=20 : J%+=1
+>50 WHEN 4,FNf(9): K%=40
+>60 WHEN 5
+>70 K%=50
+>80 ENDCASE
+>90 PRINT D%,K%,J%
+>100 NEXT
+>110 END
+>120 DEF FNf(x%)=x%
+>RUN
+         1        10         1
+         2        10         1
+         3        20         2
+         4        40         2
+         5        50         2
 >NEW
 >VDU 23,224,24,60,126,255,129,66,36,24:PRINT ~!1792;" ";~!1796
   183C7EFF 81422418
@@ -1749,4 +1801,38 @@ say "hi"           8
 Hello!
         12
 abc               -1        -1
+>NEW
+>10 A%=1:B%=2:SWAP A%,B%:PRINT A%,B%
+>20 A=1.5:B=-3:SWAP A,B:PRINT A,B
+>30 A$="x":B$="a much longer string":SWAP A$,B$:PRINT A$;"/";B$
+>40 A$=A$+"!":B$=B$+"yz":PRINT A$;"/";B$
+>50 DIM P(3),Q(5),N%(2),S$(2)
+>60 P(1)=5:P(2)=0.25:I%=1:SWAP P(I%),P(I%+1):PRINT P(1),P(2)
+>70 SWAP P(),Q():PRINT P(1),Q(1),P(5)
+>80 S$(0)="zero":S$(1)="one":SWAP S$(0),S$(1):PRINT S$(0),S$(1)
+>90 N%(2)=9:A%=4:SWAP N%(2),A%:PRINT N%(2),A%
+>100 A=1.5:B%=7:SWAP A,B%:PRINT A,B%
+>110 A=2.75:SWAP B%,A:PRINT A,B%
+>120 SWAP A%,A%:SWAP A$,A$:PRINT A%,A$
+>130 PROCa(3):PRINT G$,G%
+>140 IF A%=9 SWAP A,B:PRINT A,B ELSE PRINT "no"
+>150 END
+>160 DEF PROCa(X%):LOCAL L$:L$="local":G$="global":G%=8
+>170 SWAP L$,G$:SWAP X%,G%:PRINT L$,X%
+>180 ENDPROC
+>RUN
+         2         1
+        -3       1.5
+a much longer string/x
+a much longer string!/xyz
+      0.25         5
+         0      0.25         0
+one       zero
+         4         9
+         7         1
+         1         2
+         9a much longer string!
+global             8
+local              3
+       1.5         1
 >QUIT

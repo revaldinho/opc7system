@@ -90,7 +90,7 @@ addresses, as `PAGE`, `TOP` and `DIM X% n` do; `!` is 4 bytes, low first, at any
 
 **BASIC V's structures** (06/12/2026), as in Brandy and RISC OS: `WHILE cond ... ENDWHILE` (tested at the top;
 a false start skips to the matching `ENDWHILE`, nesting counted); `CASE v OF` ending its line, then lines
-starting `WHEN a, b...` (the first match runs, from its `:` or the next line, up to the next `WHEN`), an
+starting `WHEN a, b...` (the first match runs, from after its values, with or without a `:`, or the next line, up to the next `WHEN`), an
 optional `OTHERWISE`, and `ENDCASE` (numbers or strings; a mixed pair is "Type mismatch"); a multi-line
 `IF cond THEN` ending its line, an optional line starting `ELSE`, and a line starting `ENDIF`. Single-line
 `IF ... THEN ... ELSE` is unchanged. The new keywords are two bytes in a program, `&CF` (`tk_bv`) and 1-8 (BASIC II
@@ -164,7 +164,8 @@ directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xF
   (none) are numbered, and their single-byte tokens, 1-16 and &C6-&CE, become our keywords or, where
   there is none, the word as text (`newtokens`; the program is moved up and made again at `PAGE`, as
   lines may grow). `WAIT`, `ON` and `OFF` (the cursor) and `*REFRESH` (nothing) came with them. Test:
-  `ours-russell.txt`. `fm` opens a `.BBC` with BASIC, as a `.BAS`.
+  `ours-russell.txt`. `SWAP` followed (17/12/2026): strings and whole arrays change over by their
+  pointers. Tests: `swap.bas` (against Brandy), `ours-swap.txt` (its errors). `fm` opens a `.BBC` with BASIC, as a `.BAS`.
 - `OPENIN` and `OPENOUT` give a channel, 1 to 8 (`OPENIN` 0 if there is no such file). Each is a
   stream (`streams.b`) with BASIC's own count of its place, a byte read ahead for `EOF#`, and its
   name, so that `PTR#` can move back (by reading it again from the start) and, where the length isn't

@@ -66,11 +66,11 @@ These are mostly typed at the prompt, but most can be used in a program too.
 | `SAVE "name"` | save the program as text; to a name ending `.BBC`, tokenised in the BBC Micro's format | O |
 
 `SAVE "x.BBC"` refuses a program that uses keywords BBC BASIC II hasn't (`WHILE`, `CASE`, `ENDIF`,
-`EDIT`, `WAIT`, `QUIT`...): "Not BBC BASIC II at line n".
+`EDIT`, `WAIT`, `SWAP`, `QUIT`...): "Not BBC BASIC II at line n".
 
 Programs from R. T. Russell's later BASICs (for Windows, SDL, the console) load too (16/12/2026). Their
 lines often have no numbers: each is given the number after the line before's, from 1 ("Bad line numbers" if
-a numbered line then leaves no room). Keywords of theirs that this BASIC hasn't (`SWAP`, `INSTALL`, `SYS`,
+a numbered line then leaves no room). Keywords of theirs that this BASIC hasn't (`INSTALL`, `SYS`,
 `MOUSE`, `CIRCLE`, `EXIT`...) load as plain words: the program lists as it was, but stops with an error when it
 reaches one.
 
@@ -143,7 +143,7 @@ joins strings, and strings compare as their characters do.
 | `BPUT#c, n` | write byte `n` to channel `c` | |
 | `BPUT#c, s$[;]` | write the string, then a newline unless `;` follows | V |
 | `CALL a` | run machine code at word address `a` (see section 9) | O |
-| `CASE v OF` ... `WHEN a,b:` ... `OTHERWISE` ... `ENDCASE` | choose by value; `CASE ... OF` ends its line, each `WHEN` and `OTHERWISE` starts one | V |
+| `CASE v OF` ... `WHEN a,b:` ... `OTHERWISE` ... `ENDCASE` | choose by value; `CASE ... OF` ends its line, each `WHEN` and `OTHERWISE` starts one; the colon may be left out (R) | V |
 | `CLG` | clear the graphics screen to the background colour | |
 | `CLOSE#c` | close channel `c`; `CLOSE#0` closes all | |
 | `CLS` | clear the screen | |
@@ -186,6 +186,7 @@ joins strings, and strings compare as their characters do.
 | `REPORT` | print the last error's message | |
 | `RESTORE [n]` | `READ` from the start, or from line `n` | |
 | `STOP` | stop with the error "STOP" | |
+| `SWAP a, b` | exchange two variables or array elements of the same type, or whole arrays (`SWAP a(), b()`); an integer and a real are converted | R |
 | `TRACE ...` | accepted and ignored | |
 | `VDU a, b; ...` | send bytes to the screen, a word (two bytes) for each followed by `;` (section 7) | |
 | `WHILE c` ... `ENDWHILE` | loop while `c` is true, tested at the top | V |
@@ -253,6 +254,10 @@ joins strings, and strings compare as their characters do.
 |---|---|
 | `GET`, `GET$` | wait for a key: its code, or as a string |
 | `INKEY(n)`, `INKEY$(n)` | wait up to `n` centiseconds for a key: its code or -1, or the key as a string or "" |
+
+`GET` and `INKEY` give the arrow keys the BBC Micro's codes, 136 left, 137 right, 138 down and 139 up, and the
+other editing keys R. T. Russell's: 130 Home, 131 End, 132 Page Up, 133 Page Down, 134 Insert, 135 Delete
+(17/12/2026; the ROM's own codes for them are 128-137, in another order).
 
 `INKEY(-n)` scans for a particular key (14/12/2026): TRUE while BBC key `n-1` is held down, as on the
 BBC Micro: `INKEY(-98)` Z, `INKEY(-67)` X, `INKEY(-74)` Return, `INKEY(-99)` Space, `INKEY(-1)` either

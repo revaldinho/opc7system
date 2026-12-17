@@ -1,0 +1,24 @@
+NEW
+A=1:A$="s":SWAP A,A$
+A%=1:SWAP A$,A%
+DIM P(2),Q%(2):SWAP P(),Q%()
+SWAP P(),A
+SWAP P(),NONE()
+SWAP P(3),A
+SWAP A
+SWAP 3,A
+SWAPPED=4:PRINT SWAPPED
+NEW
+10 FOR D%=1 TO 5
+20 CASE D% OF
+30 WHEN 1 IF D%>0   K%=10 : J%+=1 : REM no colon after the value
+40 WHEN 2, 3 IF D%>2 K%=20 : J%+=1
+50 WHEN 4,FNf(9): K%=40
+60 WHEN 5
+70 K%=50
+80 ENDCASE
+90 PRINT D%,K%,J%
+100 NEXT
+110 END
+120 DEF FNf(x%)=x%
+RUN
