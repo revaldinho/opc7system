@@ -7,7 +7,10 @@
 // the request after it (or hold it for the next fill).
 // Writes: w_push puts a word (w_addr, w_data) into the write buffer, WB_DEPTH entries; w_full is
 // high when it has no room, and w_push must then be low. The buffer is written to the SDRAM in order,
-// in the background, one word an access. A word pushed with w_prot below 2**WP_AW is protected
+// in the background, one word an access. A word pushed waits a cycle in a register (p_v) before it enters
+// the buffer (18/12/2026), and w_full counts it, from registers only: w_push comes late in the cycle (it
+// is the data port's take, after dwait), so neither the buffer nor w_full is on its path. w_full is then
+// high when the buffer and the register hold WB_DEPTH-1 words, so that a push in that cycle still fits. A word pushed with w_prot below 2**WP_AW is protected
 // (14/12/2026): it is written with every byte masked, so the SDRAM ignores it, and w_drop pulses.
 // Order: a fill starts only when the write buffer is empty, so it reads what every earlier store
 // wrote (the data cache doesn't allocate on a store, and the instruction cache never sees stores);
@@ -39,16 +42,22 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
   reg  [WBW-1:0] wb_rd = 0, wb_wr = 0;
   reg  [WBW:0] wb_n = 0;
   wire         wb_pop;
-  reg          wb_full = 1'b0;                 // wb_n == WB_DEPTH, in a register (w_full is in dwait)
+  reg          wb_full = 1'b0;                 // no room for a push after this cycle's, in a register (w_full is in dwait)
+  reg          p_v = 1'b0;                     // a word pushed, on its way into the buffer
+  reg  [52:0]  p_e = 0;
   assign w_full = wb_full;
-  assign w_empty = wb_n == 0;
+  assign w_empty = wb_n == 0 && !p_v;
   always @(posedge clk) begin
-    if (w_push) begin wb[wb_wr] <= {w_prot, w_addr, w_data}; wb_wr <= wb_wr + 1'b1; end
+    if (w_push) p_e <= {w_prot, w_addr, w_data};
+    if (p_v) begin wb[wb_wr] <= p_e; wb_wr <= wb_wr + 1'b1; end
     if (wb_pop) wb_rd <= wb_rd + 1'b1;
-    if (!rst_n) {wb_rd, wb_wr, wb_n, wb_full} <= 0;
+    if (!rst_n) {wb_rd, wb_wr, wb_n, wb_full, p_v} <= 0;
     else begin
-      wb_n <= wb_n + w_push - wb_pop;
-      wb_full <= wb_n + w_push - wb_pop == WB_DEPTH;
+      p_v <= w_push;
+      wb_n <= wb_n + p_v - wb_pop;
+      // words held after this edge, but for this cycle's push: wb_n + p_v - wb_pop. With this cycle's push
+      // that is at most one more, so w_full goes high at WB_DEPTH-1, and a push it allows always fits
+      wb_full <= wb_n + p_v - wb_pop >= WB_DEPTH - 1;
     end
   end
   wire [52:0]  wb_head = wb[wb_rd];
@@ -90,7 +99,7 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
   always @(posedge clk)
     if (!rst_n) g <= G_NONE;
     else if (g == G_NONE) begin
-      if (c_ready && !r_start && !r_busy) g <= !w_empty ? G_W : d_req ? G_D : i_req ? G_I : G_NONE;
+      if (c_ready && !r_start && !r_busy) g <= wb_n != 0 ? G_W : p_v ? G_NONE : d_req ? G_D : i_req ? G_I : G_NONE;
     end else if (ack) g <= g == G_W && wb_n > 1 ? G_W : G_NONE;   // (writes back to back: a word an SDRAM cycle)
   assign rdata = r_v ? rom_data : c_rdata;
   assign i_valid = (g == G_I && rvalid) || r_v, i_done = (g == G_I && ack) || r_l;

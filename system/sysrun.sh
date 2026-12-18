@@ -18,7 +18,7 @@
 # <prog>.emu.stdout; with expected/<prog>.vary, the numbers in the lines it matches aren't compared. TIMEOUT seconds (default 3600; basic and cli: 7000, and +maxcycles=600M) stops the simulation. SIMARGS are passed to the
 # simulation (e.g. SIMARGS=+resets=2, +break_at=N, or +pcsample=N for a profile with pcprof.py: see sys_tb.v). With SDRAM=1 the system's RAM is the
 # SDRAM (sdram_ctrl.v, with the model sdram_model.v), in build/<prog>.sdram/; with RATIO=2 too, the CPU
-# (SDW=16 CAP_NEG=1 MHZ=50: the ULX3S's 16 bit part, 17/12/2026)
+# (SDW=16 CAP_NEG=1 MHZ=50: the ULX3S's 16 bit part, 17/12/2026; WB=8: an 8 word write buffer, as the ULX3S's)
 # runs at twice the SDRAM's clock (with UNCACHED=1 too, no caches: build/<prog>.sdram.nc...); (build/<prog>.sdram.r2/); MHZ (the system clock) and CAP_T (the read
 # capture, in system cycles) as in the board build: MHZ=81 RATIO=2 CAP_T=5 is the Tang Nano's default.
 # ICWAYS=1 makes the instruction cache direct mapped, as before 05/12/2026 (default 2-way): build/<prog>...iw1/.
@@ -55,7 +55,7 @@ if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .si
 fi
 lib=$src/bcpllib.sial; [ -e $lib ] || lib=$opc/opc7/claude-tests/bcpllib.sial
 [ -z "$HEAPSTART" ] && [ -e $src/$p.heapstart ] && HEAPSTART=$(cat $src/$p.heapstart)   # (cli.b's: below 0x20000)
-w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${SDW:+.w$SDW}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${ICWAYS:+.iw$ICWAYS}${DCWAYS:+.dw$DCWAYS}${ICHASH:+.ih}${DCHASH:+.dh}${SDIMG:+.$SDIMG}${SDTYPE:+.sdt$SDTYPE}${CODESTART:+.at$CODESTART}${BOOT:+.boot}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
+w=$d/build/$p${CG:+.cg}${LOAD:+.load}${SDRAM:+.sdram}${SDW:+.w$SDW}${WB:+.wb$WB}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${ICWAYS:+.iw$ICWAYS}${DCWAYS:+.dw$DCWAYS}${ICHASH:+.ih}${DCHASH:+.dh}${SDIMG:+.$SDIMG}${SDTYPE:+.sdt$SDTYPE}${CODESTART:+.at$CODESTART}${BOOT:+.boot}${SIM:+.$SIM}; mkdir -p $w; cd $w   # LOAD and SDRAM runs apart: all can run at once
 if [ -e $src/$p.s ] && [ $src = $sw ]; then cp $src/$p.s $p.tmp.s
 elif [ -n "$CG" ]; then                                 # the compiler (../compiler): each module from its
   cg=$(cd $d/../compiler && pwd)                        # .b, then scheduled; linked with its bcpllib
@@ -84,7 +84,7 @@ python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst;
 if [ -e $src/$p.s ] && [ $src = $sw ]; then
   sed -n 's/^ *# *sysrun-with: *//p' $src/$p.s | while read wp wa; do
     ( cd $d && CODESTART=$wa IMAGE=1 LOAD= ./sysrun.sh $wp ) || exit 1
-    cat $d/build/$wp${CG:+.cg}${SDRAM:+.sdram}${SDW:+.w$SDW}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$wa${SIM:+.$SIM}/$wp.hex >> $p.hex
+    cat $d/build/$wp${CG:+.cg}${SDRAM:+.sdram}${SDW:+.w$SDW}${WB:+.wb$WB}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$wa${SIM:+.$SIM}/$wp.hex >> $p.hex
   done || exit 1
 fi
 cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_boot.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_sd.s $d/firmware/opc7sys_font.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_strings.s $d/firmware/opc7sys_jump.s > loader.s
@@ -117,7 +117,7 @@ if [ -n "$BOOT" ]; then                    # BOOT=1: a card of its own, with the
   if [ -e $src/$p.sdfiles ]; then
     while read fn fp fa; do
       ( cd $d && CODESTART=$fa IMAGE=1 BOOT= LOAD= HEAPSTART= ./sysrun.sh $fp > /dev/null ) || { echo "sdfiles: $fp failed"; exit 1; }
-      adds="$adds --add $fn=$d/build/$fp${CG:+.cg}${SDRAM:+.sdram}${SDW:+.w$SDW}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$fa/$fp.bin"
+      adds="$adds --add $fn=$d/build/$fp${CG:+.cg}${SDRAM:+.sdram}${SDW:+.w$SDW}${WB:+.wb$WB}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$fa/$fp.bin"
     done < <(grep -v '^ *#' $src/$p.sdfiles)
   fi
   python3 $d/mksdimg.py sdboot.img --fat ${img#sd} --cli card.bin $adds > /dev/null || exit 1
@@ -128,7 +128,7 @@ fi
 # build/vl/<hash>/ (under a lock, so that sysall.sh's parallel runs share it); or with SIM=icarus,
 # Icarus (iverilog, vvp), whose runs have work files of their own (build/<prog>...icarus/). The two
 # run a program to the same cycle (sys_tb.v works on the falling edge for that).
-par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${SDW:+SDW=$SDW} ${CAP_NEG:+CAP_NEG=$CAP_NEG} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ} ${ICWAYS:+IC_WAYS=$ICWAYS} ${DCWAYS:+DC_WAYS=$DCWAYS} ${ICHASH:+IC_HASH=1} ${DCHASH:+DC_HASH=1}"
+par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${SDW:+SDW=$SDW} ${CAP_NEG:+CAP_NEG=$CAP_NEG} ${WB:+WB=$WB} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ} ${ICWAYS:+IC_WAYS=$ICWAYS} ${DCWAYS:+DC_WAYS=$DCWAYS} ${ICHASH:+IC_HASH=1} ${DCHASH:+DC_HASH=1}"
 hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/sdcard_model.v $d/../cpu/opc7hpcpu.v"
 rm -f sdwrites.hex sdafter.img
 if [ $p = basic -o $p = cli ]; then tmo=7000; SIMARGS="$SIMARGS +maxcycles=600000000"; else tmo=3600; fi   # BASIC's suite, the CLI's (BASIC loaded 3 times): over 200M cycles

@@ -78,7 +78,7 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
   reg         ex_ppsr_q,ex_arith_q,ex_scmp_q,ex_dstf_q,ex_rti_q,ex_ror_q,ex_asr_q;
   reg [3:0]   ea_esrc_q,ea_edst_q,ea_lrs_q,ea_lrd_q;
   reg [2:0]   mem_p_q,ex_p_q;
-  reg         fd_q,ea_q,mem_q,ex_q,int_q,fd_d,ea_d,mem_d,ex_d,int_d,issue,refetch_q,refetch_d;
+  reg         fd_q,ea_q,mem_q,ex_q,int_q,fd_d,ea_d,mem_d,ex_d,int_d,issue,refetch_q,refetch_d,ea_done_q,seq,pc_hold;
   reg         overflow,zero,carry,sign,enable_int,reset_s0_b,reset_s1_b,ex_subnotadd_q;
   // instruction classes
   function is_store(input [4:0] ir); is_store = ir==STO || ir==LSTO || ir==OUT; endfunction
@@ -131,8 +131,14 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
   wire        flush      = ex_redir || ex_int;                                 // cancel MEM, EA and FD
   wire        mem_ld     = mem_ir_q==LD || mem_ir_q==LLD || mem_ir_q==IN;
   wire        mem_hold   = mem_q && mem_ld && dwait;                           // a load's reply hasn't come: MEM holds
-  wire        ea_go      = ea_q && !raw && !side_wait && !flush && !mem_hold && !(ea_mem_q && dwait);  // EA -> MEM this cycle
-  wire        ea_early   = ea_q && ea_jmp_q && !raw && !mem_hold;  // redirect from EA, cancel FD (not ea_go: a flush has priority wherever this is used, and the shorter path matters)
+  // The waits don't steer the fetch address (18/12/2026): it is chosen from ea_go_f and fd_take_s, the moves
+  // the stages would make if both waits were low, and the waits only decide which registers change.
+  wire        ea_go_s    = ea_q && !raw && !side_wait && !flush;               // EA -> MEM, unless the data port holds it
+  wire        dblk       = mem_hold || (ea_mem_q && dwait);                    // the data port holds EA
+  wire        ea_go      = ea_go_s && !dblk;                                   // EA -> MEM this cycle
+  // redirect from EA, cancel FD (not ea_go: a flush has priority wherever this is used, and the shorter path
+  // matters). A jump held in EA by a load in MEM redirects anyway, once (ea_done_q), and leaves EA later.
+  wire        ea_early   = ea_q && ea_jmp_q && !raw && !ea_done_q;
   wire        ea_act     = ea_go && ea_mem_q && (!ea_side_q || ea_side_ok);  // memory/IO access now
   // MEM: decode for EX
   wire        mem_addg   = mem_ir_q==ADD || mem_ir_q==SUB || mem_ir_q==CMP || mem_ir_q==SCMP;
@@ -179,24 +185,34 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
     ex_next   = ex_jump ? ex_target : ex_pc_q;
     ex_redir_pc = ex_rti_q ? PCI_q : (ex_dstf_q && !ex_st_q && !ex_early_q) ? result[19:0] : ex_early_q ? ex_pc_q : ex_or_q[19:0];
   end
-  // stage control
+  // stage control: fd_take, FD -> EA this cycle; fd_take_s, the same as if both waits were low, for the fetch
+  // address (and without flush: a flush redirects the fetch ahead of fd_take_s, so it needn't be on this path)
+  wire        fd_take    = fd_v && (!ea_q || ea_go);
+  wire        ea_go_f    = ea_q && !raw && !side_wait;
+  wire        fd_take_s  = fd_q && (!ea_q || ea_go_f);
   always @( * ) begin
-    ea_d  = !flush && !ea_early && ((fd_v && (!ea_q || ea_go)) || (ea_q && !ea_go));
+    ea_d  = !flush && ((ea_q && !ea_go) || (fd_take && !ea_early));
     mem_d = ea_go || (mem_hold && !flush);
     ex_d  = mem_q && !flush && !mem_hold;
     int_d = ex_int;
     {PC_d, issue, fd_d} = {PC_q, 1'b0, fd_q && !flush};                       // FD held
+    seq = 1'b0;
     if (ex_int)                    {issue, fd_d} = 2'b00;                     // INT next, then the vector
     else if (ex_redir)             {PC_d, issue, fd_d} = {ex_redir_pc, 2'b11};
     else if (int_q)                {PC_d, issue, fd_d} = {(!int_b[1])?INT_VECTOR1:INT_VECTOR0, 2'b11};
     else if (ea_early)             {PC_d, issue, fd_d} = {addr_d[19:0], 2'b11};
     else if (refetch_q)            {PC_d, issue, fd_d} = {PC_q, 2'b11};       // a redirect the memory didn't take
-    else if (fd_v && (!ea_q || ea_go)) {PC_d, issue, fd_d} = {PC_q + 20'd1, 2'b11};
-    if (!reset_s1_b) {PC_d, issue, fd_d, ea_d, mem_d, ex_d, int_d} = {20'b0, 2'b11, 4'b0};
+    else if (fd_take_s)            {PC_d, issue, fd_d, seq} = {PC_q + 20'd1, 3'b111};
+    if (!reset_s1_b) {PC_d, issue, fd_d, ea_d, mem_d, ex_d, int_d, seq} = {20'b0, 2'b11, 5'b0};
     // a fetch the memory doesn't take (iwait) is made again from PC_q once it is free; one already
     // made goes on, and its reply is thrown away if FD has been cancelled meanwhile (fd_d low)
     refetch_d = refetch_q && !issue && !ex_int;
     if (iwait && issue) {fd_d, refetch_d} = 2'b01;
+    // the next sequential fetch was made assuming the waits low: if FD didn't move after all, PC_q keeps FD's
+    // address. With iwait, FD's reply hasn't come and the fetch wasn't taken: FD waits on. Otherwise the data
+    // port held EA and the fetch was taken, replacing FD's word on idin: FD fetches it again.
+    pc_hold = seq && !fd_take;
+    if (pc_hold) {fd_d, refetch_d} = iwait ? 2'b10 : 2'b01;
   end
   // EA operand and address, PSR
   always @( * ) begin
@@ -218,10 +234,13 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
   end
   always @(posedge clk)
     if (clken) begin
-      {PC_q, PCI_q, PSRI_q, PSR_q} <= {PC_d, PCI_d, PSRI_d, PSR_d};
+      {PCI_q, PSRI_q, PSR_q} <= {PCI_d, PSRI_d, PSR_d};
+      if (!pc_hold) PC_q <= PC_d;
+      if (!reset_s1_b || flush || ea_go || fd_take) ea_done_q <= 1'b0;
+      if (reset_s1_b && ea_early && !ea_go && !flush) ea_done_q <= 1'b1;
       {reset_s0_b, reset_s1_b} <= {reset_b, reset_s0_b};
       {fd_q, ea_q, mem_q, ex_q, int_q, refetch_q} <= {fd_d, ea_d, mem_d, ex_d, int_d, refetch_d};
-      if (fd_v && (!ea_q || ea_go))  // FD -> EA: the instruction word and its r15 value
+      if (fd_take)                   // FD -> EA: the instruction word and its r15 value
       begin
         {ea_ir_q, ea_dst_q, ea_src_q, ea_or_q, ea_pc_q} <= {idin[28:16], idin, PC_q + 20'd1};
         {ea_long_q, ea_jmp_q, ea_pred_q, ea_st_q, ea_side_q, ea_mem_q, ea_neg_q, ea_isj_q, ea_red_q} <=
@@ -251,7 +270,7 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
   reg  [31:0] ea_word_q, mem_word_q, ex_word_q;
   always @(posedge clk)
     if (clken) begin
-      if (fd_v && (!ea_q || ea_go)) {ea_addr_q, ea_word_q} <= {PC_q, idin};
+      if (fd_take) {ea_addr_q, ea_word_q} <= {PC_q, idin};
       if (ea_go) {mem_addr_q, mem_word_q} <= {ea_addr_q, ea_word_q};
       if (mem_q && !mem_hold) {ex_addr_q, ex_word_q} <= {mem_addr_q, mem_word_q};
     end

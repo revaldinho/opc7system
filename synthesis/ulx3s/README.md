@@ -30,12 +30,15 @@ second or two after each load.
 
 - **Clock:** 60 MHz by default (`MHZ=50` for 50; both pass everything). The CPU, caches and SDRAM share one clock.
 - **Main memory:** the low 1M words of the SDRAM, behind the same caches as the Tang Nano's (a 2-way 4K word
-  instruction cache, a 4K word data cache, a 4 word write buffer). The SDRAM runs at the CPU's clock; a word
-  is two 16-bit transfers (`sdram_ctrl.v`, `DQW` 16), and read data is captured 2.5 cycles after a READ, on
-  the clock's falling edge (`CAP_NEG`). `sdram_test` measured the window at 60 MHz: valid from about 34 to
-  49 ns after the READ, the capture at 41.7. The refresh is 8192 rows in 64 ms.
-- **The caches' tags** are in distributed RAM (`IC_TAGL`, `DC_TAGL`): from block RAM (5.8 ns clock to
-  output) they were the critical path, a median of 55 MHz over 16 seeds against 63.
+  instruction cache, a 4K word data cache), with an 8 word write buffer (`WB_DEPTH`; 4 on the Tang Nano).
+  The SDRAM runs at the CPU's clock; a word is two 16-bit transfers (`sdram_ctrl.v`, `DQW` 16), and read
+  data is captured 2.5 cycles after a READ, on the clock's falling edge (`CAP_NEG`). `sdram_test`
+  measured the window at 60 MHz: valid from about 34 to 49 ns after the READ, the capture at 41.7.
+  The refresh is 8192 rows in 64 ms.
+- **The caches' tags** are in block RAM (`IC_TAGL`, `DC_TAGL` 0, since 18/12/2026). In distributed RAM (1)
+  they were faster while a cache's wait chose the next fetch address (63 MHz against 55, medians of 16
+  seeds). Now the waits only hold registers, and block RAM tags give 61.0 (60.4 with the SD card)
+  against 62.4, but distributed RAM tags miss 60 MHz with the card (the best of 32 seeds 57.4).
 - **The SD card** is connected only with `SD=1`: at power-on the ROM then boots `CLI.BIN` from it.
 - **BRAM=1:** main memory in 64K words of block RAM instead (`sysload.py --ram-aw 16`).
 - **Not yet:** the display's pins (it is in the build, with its 65 MHz pixel clock, so programs that read
@@ -53,3 +56,20 @@ second or two after each load.
   target) into the instruction cache. An extra fetch stage between the instruction port and decode was
   tried and made it slower (a median of 57.6 MHz): that loop needs a redesign of the fetch, kept for a
   successor to OPC7.
+
+## Results (18/12/2026)
+
+The caches' waits no longer steer the fetch address: it is chosen as if both waits were low, and the
+waits only decide which registers change (`opc7hpcpu.v`). The write buffer's push is registered, and
+it holds 8 words here. The tags moved to block RAM.
+
+- Fmax at 60 MHz, 16 seeds, median and best: 62.4 and 64.5 MHz with distributed RAM tags, 61.0 and 64.7
+  with block RAM tags; with the SD card, block RAM tags 59.4 and 61.1 (5 seeds meet 60), and distributed
+  RAM tags fail on all 32 seeds tried (57.4 the best).
+- Cycles: the geometric mean over the 59 programs in simulation is 0.6% above the 17/12 design (writef
+  the most, 1.4%); the 4-word buffer alone would be 1.5%.
+- On the board, block RAM tags with the SD card: 77 programs pass, none fail, 15 skipped; BASIC's test
+  session passes; ClockSP5 114.2. In simulation 59 of 59 with `WB=8` and with the defaults.
+- The slowest paths now start at a tag block RAM (5.8 ns clock to output) and end at EA's registers
+  (their enables), through the hit and the wait; routing is about half the delay, and the seeds differ
+  only in it.
