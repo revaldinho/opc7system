@@ -11,6 +11,7 @@ port, a microSD slot), first brought up on 17/12/2026.
 | `ulx3s_pll.v` | a clock from the 25 MHz oscillator |
 | `ulx3s_sys.lpf`, `ulx3s_sdram.lpf` | the pins (from emard's `ulx3s_v20.lpf`) |
 | `build_sys.sh` | builds the system's bitstream (below) |
+| `region.py` | build_sys.sh's placement constraints for nextpnr (below) |
 | `load.sh` | loads a bitstream into the FPGA's SRAM and waits for the serial port to come back |
 | `boardtest/` | the first test: clock, PLL, the serial port, LEDs and buttons |
 | `sdram_test/` | the SDRAM bring-up test (`../tangnano20k/sdram_test/sdram_test_core.v`) on this board |
@@ -41,6 +42,11 @@ second or two after each load.
   against 62.4, but distributed RAM tags miss 60 MHz with the card (the best of 32 seeds 57.4).
 - **The SD card** is connected only with `SD=1`: at power-on the ROM then boots `CLI.BIN` from it.
 - **BRAM=1:** main memory in 64K words of block RAM instead (`sysload.py --ram-aw 16`).
+- **Placement** (`region.py`, since 19/12/2026; `REGION=0` turns it off, and it is off with `BRAM=1`):
+  nextpnr keeps the CPU, both caches and the memory system in one box between block RAM rows 22 and 46,
+  beside the caches' block RAMs, and the boot ROM, the I/O ROM and the frame buffers to its left. Only
+  flip-flops and RAMs are constrained (their names are reliable in the flat netlist; LUTs are named after
+  arbitrary nets), and the LUTs follow them.
 - **Not yet:** the display's pins (it is in the build, with its 65 MHz pixel clock, so programs that read
   the frame pass) and PS/2. They wait for headers.
 
@@ -73,3 +79,23 @@ it holds 8 words here. The tags moved to block RAM.
 - The slowest paths now start at a tag block RAM (5.8 ns clock to output) and end at EA's registers
   (their enables), through the hit and the wait; routing is about half the delay, and the seeds differ
   only in it.
+
+## Placement (19/12/2026)
+
+Across the 16 seeds the logic on the slowest path was the same (8.2-8.7 ns) and only the routing differed
+(7.8-10.0 ns): the slow seeds put a tag block RAM in row 70, or spread the CPU's register enables over
+30 columns. With `region.py`, at 60 MHz with the SD card, 16 seeds:
+
+| placement | median | best | seeds meeting 60 MHz |
+|---|---|---|---|
+| unconstrained | 59.4 | 61.1 | 5 |
+| ROMs and frame buffers to the left only | 60.5 | 63.9 | 10 |
+| both (`region.py`) | 61.3 | 63.2 | 14 |
+| `keep_hierarchy` on the CPU, caches and memory system, unconstrained | 56.0 | 59.2 | 0 |
+| the same, with the box | 58.5 | 61.8 | 2 |
+
+`keep_hierarchy` gives every cell its module's name, but costs 19% more LUTs (5427 against 4577) by
+stopping yosys optimising across the modules. Pinning all the block RAMs where the best seed put them, and
+leaving the logic free, was worse (a median of 56.9). A narrower box (columns 92 to 122) did as well as
+the default (84 to 122).
+

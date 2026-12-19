@@ -8,6 +8,8 @@
 # fastest being kept. SD=1 connects the SD card: the ROM then boots its CLI.BIN, too big for BRAM=1.
 # TOPPARAMS: ulx3s_sys parameters as -set NAME VALUE (IC_TAGL, DC_TAGL: the caches' tags in distributed RAM, 1, or block RAM, 0).
 # SYSPARAMS: opc7hsys parameters, as -set NAME VALUE ...; TAG: a build directory of its own.
+# REGION=0 places without region.py's constraints (the CPU, caches and memory system in a box beside the caches'
+# block RAMs; on by default for the SDRAM builds since 19/12/2026, off with BRAM=1).
 p=$1; shift; mhz=${MHZ:-60}; aw=16
 case $mhz in             # CLKI_DIV, CLKFB_DIV, CLKOP_DIV (the VCO at 400-800 MHz) and the clock in kHz
   40) pll="5 8 15 40000" ;; 50) pll="1 2 12 50000" ;; 60) pll="5 12 10 60000" ;; 62.5) pll="2 5 10 62500" ;;
@@ -30,9 +32,10 @@ fi
 h=$sys/hardware
 yosys -q -l synth.log -p "read_verilog -DECP5 ${BRAM:+-DBRAM_ONLY} ${SD:+-DSD_CARD} $d/ulx3s_sys.v $d/ulx3s_pll.v $h/opc7hsys.v $h/opc7_uart.v $h/sdram_ctrl.v $h/opc7_cache.v $h/opc7_memsys.v $h/opc7_video.v $h/opc7_int.v $h/opc7_ps2.v $h/opc7_spi.v $r/cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RAM_AW $aw -set PLL_CLKI $ci -set PLL_FB $fb -set PLL_OP $op ${TOPPARAMS} ulx3s_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} synth_ecp5 -top ulx3s_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
 rm -f pnr_s*; cat $d/ulx3s_sys.lpf $d/ulx3s_sdram.lpf > sys.lpf
+pre=; [ "${REGION:-${BRAM:+0}}" = 0 ] || pre=$d/region.py
 for s in $(seq 1 ${SEEDS:-16}); do
   nextpnr-ecp5 --json sys.json --85k --package CABGA381 --speed 6 --lpf sys.lpf --freq $mhz --seed $s \
-    --timing-allow-fail --textcfg pnr_s$s.cfg > pnr_s$s.log 2>&1 &
+    --timing-allow-fail ${pre:+--pre-place $pre} --textcfg pnr_s$s.cfg > pnr_s$s.log 2>&1 &
 done; wait
 fm() { grep 'Max frequency' $1 | grep -v pclk | tail -1 | grep -o '[0-9.]* MHz' | head -1 | sed 's/ MHz//'; }
 best=$(for s in $(seq 1 ${SEEDS:-16}); do [ -s pnr_s$s.cfg ] && echo "$(fm pnr_s$s.log) $s"; done | sort -rn | head -1)
