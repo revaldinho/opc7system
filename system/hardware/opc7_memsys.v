@@ -9,7 +9,8 @@
 // high when it has no room, and w_push must then be low. The buffer is written to the SDRAM in order,
 // in the background, one word an access. A word pushed waits a cycle in a register (p_v) before it enters
 // the buffer (18/12/2026), and w_full counts it, from registers only: w_push comes late in the cycle (it
-// is the data port's take, after dwait), so neither the buffer nor w_full is on its path. w_full is then
+// is the data port's take, after dwait), so neither the buffer nor w_full is on its path; the register
+// itself loads at every edge (19/12/2026), w_push setting only p_v. w_full is then
 // high when the buffer and the register hold WB_DEPTH-1 words, so that a push in that cycle still fits. A word pushed with w_prot below 2**WP_AW is protected
 // (14/12/2026): it is written with every byte masked, so the SDRAM ignores it, and w_drop pulses.
 // Order: a fill starts only when the write buffer is empty, so it reads what every earlier store
@@ -48,7 +49,7 @@ module opc7_memsys #(parameter CLK_KHZ = 54000, RATIO = 1, CAP_T = 3 * RATIO, IN
   assign w_full = wb_full;
   assign w_empty = wb_n == 0 && !p_v;
   always @(posedge clk) begin
-    if (w_push) p_e <= {w_prot, w_addr, w_data};
+    p_e <= {w_prot, w_addr, w_data};          // at every edge: it is read only while p_v, the cycle after a push
     if (p_v) begin wb[wb_wr] <= p_e; wb_wr <= wb_wr + 1'b1; end
     if (wb_pop) wb_rd <= wb_rd + 1'b1;
     if (!rst_n) {wb_rd, wb_wr, wb_n, wb_full, p_v} <= 0;

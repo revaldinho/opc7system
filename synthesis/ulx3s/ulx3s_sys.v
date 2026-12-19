@@ -10,8 +10,10 @@
 // not yet its pins, nor PS/2 (they wait for the headers). Built by build_sys.sh with the program's rom.hex, iorom.hex
 // and ram.hex in the working directory. Both caches' tags are in block RAM (IC_TAGL, DC_TAGL 0;
 // 18/12/2026): since the caches' waits only gate register enables, they reach 60 MHz with the SD card (a median of
-// 60.4 over 16 seeds, the best 62.3) where tags in distributed RAM (1) don't (57.4 the best of 32).
-module ulx3s_sys #(parameter IC_TAGL = 0, DC_TAGL = 0, CLK_KHZ = 60000, RAM_AW = 16, PLL_CLKI = 5, PLL_FB = 12, PLL_OP = 10) (
+// 60.4 over 16 seeds, the best 62.3) where tags in distributed RAM (1) don't (57.4 the best of 32). The caches
+// are 8K words each (IC_AW, DC_AW 13, 19/12/2026): 3.5% fewer cycles than 4K (the data cache's conflicts),
+// ClockSP5 122.1 against 114.2, and no slower.
+module ulx3s_sys #(parameter IC_AW = 13, DC_AW = 13, IC_TAGL = 0, DC_TAGL = 0, CLK_KHZ = 60000, RAM_AW = 16, PLL_CLKI = 5, PLL_FB = 12, PLL_OP = 10) (
   input clk25, input [6:0] btn, input uart_rx, output uart_tx, output [7:0] led, output wifi_en,
   output sd_sck, output sd_mosi, input sd_miso, output sd_cs_n,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
@@ -46,7 +48,7 @@ module ulx3s_sys #(parameter IC_TAGL = 0, DC_TAGL = 0, CLK_KHZ = 60000, RAM_AW =
   localparam SDRAM = 1;
 `endif
   opc7hsys #(.RAM_AW(RAM_AW), .ROM_FILE("rom.hex"), .RAM_FILE("ram.hex"), .IOROM_FILE("iorom.hex"),
-             .UART_DIV(UART_DIV), .SDRAM(SDRAM), .IC_TAG_LUTRAM(IC_TAGL), .DC_TAG_LUTRAM(DC_TAGL), .SDRAM_RATIO(1), .SDRAM_CAP_T(3), .SDRAM_CAP_NEG(1),
+             .UART_DIV(UART_DIV), .SDRAM(SDRAM), .IC_AW(IC_AW), .DC_AW(DC_AW), .IC_TAG_LUTRAM(IC_TAGL), .DC_TAG_LUTRAM(DC_TAGL), .SDRAM_RATIO(1), .SDRAM_CAP_T(3), .SDRAM_CAP_NEG(1),
              .SDRAM_DQW(16), .SDRAM_AW(13), .SDRAM_REF_NS(7000), .WB_DEPTH(8), .CLK_KHZ(CLK_KHZ), .VIDEO(1), .VMODE(1)) sys(
     .clk(clk), .rst_n(rst_n), .uart_rx(uart_rx), .uart_tx(uart_tx),
     .gpio_in({26'h0, btn[6:1]}), .gpio_out(gpio_out), .gpio_oe(), .int2_n(1'b1), .halted(halted),

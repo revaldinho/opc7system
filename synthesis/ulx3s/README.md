@@ -30,8 +30,9 @@ Then, from `../../system`, with `PORT=$(ls /dev/serial/by-id/*ULX3S*)` (the ttyU
 second or two after each load.
 
 - **Clock:** 60 MHz by default (`MHZ=50` for 50; both pass everything). The CPU, caches and SDRAM share one clock.
-- **Main memory:** the low 1M words of the SDRAM, behind the same caches as the Tang Nano's (a 2-way 4K word
-  instruction cache, a 4K word data cache), with an 8 word write buffer (`WB_DEPTH`; 4 on the Tang Nano).
+- **Main memory:** the low 1M words of the SDRAM, behind caches twice the Tang Nano's size (a 2-way 8K word
+  instruction cache, an 8K word data cache: `IC_AW`, `DC_AW` 13), with an 8 word write buffer (`WB_DEPTH`; 4 on
+  the Tang Nano).
   The SDRAM runs at the CPU's clock; a word is two 16-bit transfers (`sdram_ctrl.v`, `DQW` 16), and read
   data is captured 2.5 cycles after a READ, on the clock's falling edge (`CAP_NEG`). `sdram_test`
   measured the window at 60 MHz: valid from about 34 to 49 ns after the READ, the capture at 41.7.
@@ -56,7 +57,8 @@ second or two after each load.
   card, the keyboard, no expected output) and `int2test` needs the simulation's GPIO loop. BASIC's test
   session passes with the card connected.
 - The CLI boots from the card and runs BASIC: ClockSP5 (our compiler's BASIC) 94.2 at 50 MHz and 112.1
-  at 60 MHz (19% for 20% more clock), against 158.2 on the Tang Nano at 81 MHz.
+  at 60 MHz (19% for 20% more clock), against 158.2 on the Tang Nano at 81 MHz (measured 6-7/12/2026, with
+  an older BASIC: 138.2 on 19/12/2026, below).
 - In simulation: `SDRAM=1 SDW=16 CAP_NEG=1 MHZ=50 ./sysall.sh` passes 59 of 59.
 - The slowest path now is the choice of the next fetch address (a cache's wait, a redirect, an early jump's
   target) into the instruction cache. An extra fetch stage between the instruction port and decode was
@@ -97,5 +99,35 @@ Across the 16 seeds the logic on the slowest path was the same (8.2-8.7 ns) and 
 `keep_hierarchy` gives every cell its module's name, but costs 19% more LUTs (5427 against 4577) by
 stopping yosys optimising across the modules. Pinning all the block RAMs where the best seed put them, and
 leaving the logic free, was worse (a median of 56.9). A narrower box (columns 92 to 122) did as well as
-the default (84 to 122).
+the first default (84 to 122); with the 8K caches the box starts at column 76, for their block RAMs.
+
+## Caches (19/12/2026)
+
+The caches are 8K words each (`IC_AW`, `DC_AW` 13 in `ulx3s_sys.v`; 4K on the Tang Nano, whose block RAMs
+are nearly all used). In simulation (`ICAW`, `DCAW` for `sysrun.sh`), against 4K and 4K, cycles over the 59
+programs (geometric mean):
+
+| caches | cycles |
+|---|---|
+| 8K instructions, 4K data | 0.0% |
+| 4K instructions, 8K data | -3.5% (kperms -19%) |
+| 4K instructions, 4K data in 2 ways | -3.6% |
+| 8K and 8K | -3.5% |
+| 16K and 16K | -3.4% |
+
+The data cache's gain is from conflicts (two ways of 4K do as well as 8K), not its size; these programs
+are small. BASIC gains from both. ClockSP5 at 60 MHz:
+
+| caches | CG BASIC | SIAL BASIC |
+|---|---|---|
+| 4K and 4K | 114.2 | |
+| 4K instructions, 8K data | 119.0 | |
+| 8K and 8K | 122.1 | 70.6 |
+| the Tang Nano at 81 MHz, 4K and 4K (19/12/2026) | 138.2 | 83.8 |
+
+The Tang Nano is 13% faster with CG BASIC for 35% more clock. The 8K caches need 60 block RAMs (of 208) and,
+with `region.py`'s box from column 76, place as well as 4K: 16 seeds with the SD card, a median of 62.5 MHz,
+the best 65.4, 15 meeting 60. That took one change: the write buffer's staging register (`opc7_memsys.v`'s
+`p_e`) loads at every edge, as it is read only in the cycle after a push; while `w_push` enabled it, the
+8K build's slowest paths ended at its 53 enables (a median of 60.1). On the board: 77 programs pass, none fail.
 
