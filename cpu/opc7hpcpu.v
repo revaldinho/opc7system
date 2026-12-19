@@ -56,9 +56,21 @@
 // bext and bdep (added 05/12/2026, opcodes 0x14 and 0x15) take a byte number from rd's bottom two bits:
 // bext rd := byte rd[1:0] of op, the rest 0; bdep rd := op[7:0] in byte rd[1:0], the rest 0. rd and op
 // are late operands, as for and/or, and the byte multiplexers are in EX beside the adder.
+// FETCH2 (17/12/2026, for the ECP5 builds; 0 is the CPU as it was): a fetch stage, FX, between the instruction port
+// and FD's decode. The word arriving on idin is only registered (with its address) as it moves to FX, and FD's
+// decode works from FX, so the instruction cache's block RAM and way select are no longer in the same cycle as
+// the decode and EA's registers. FX moves to EA as FD did (fx_take); idin moves to FX when FX is empty or moving
+// (fd_take), and the next fetch is issued then. A redirect cancels FX too, so a taken jump (early, predicted or
+// from EX) or a wrong prediction costs one more cycle. The pipeline is otherwise unchanged.
 // clken stops the whole CPU, as before. hlt is high in the cycle a halt instruction completes, so
 // that a system can stop the CPU (by clken); it doesn't stop by itself.
-module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input[1:0] int_b,input clken,input iwait,input dwait,output vda,output vio,output[31:0] dout,output[19:0] address,output rnw, output[19:0] iaddr, output ird, output hlt);
+module opc7hpcpu #(parameter FETCH2 =
+`ifdef FETCH2
+  1
+`else
+  0
+`endif
+  ) (input[31:0] idin, input[31:0] din,input clk,input reset_b,input[1:0] int_b,input clken,input iwait,input dwait,output vda,output vio,output[31:0] dout,output[19:0] address,output rnw, output[19:0] iaddr, output ird, output hlt);
   parameter MOV=5'h0,MOVT=5'h1,XOR=5'h2,AND=5'h3,OR=5'h4,NOT=5'h5,CMP=5'h6,SUB=5'h7,ADD=5'h8,BPERM=5'h9,ROR=5'hA,LSR=5'hB,JSR=5'hC,ASR=5'hD,ROL=5'hE,MULSTEP=5'hF;
   parameter HLT=5'h10,RTI=5'h11,PPSR=5'h12,GPSR=5'h13,BEXT=5'h14,BDEP=5'h15,SCMP=5'h16,DIVSTEP=5'h17,OUT=5'h18,IN=5'h19,STO=5'h1A,LD=5'h1B,LJSR=5'h1C,LMOV=5'h1D,LSTO=5'h1E,LLD=5'h1F;
   parameter S_MOV=0,S_AND=1,S_OR=2,S_XOR=3,S_MOVT=4,S_ROL=5,S_ADD=6,S_GPSR=7,S_NOT=8,S_SHR=9,S_JSR=10,S_MULSTEP=11,S_DIVSTEP=12,S_BEXT=13,S_BDEP=14;
@@ -88,25 +100,36 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
     redirects = (dst==4'hF && !is_store(ir)) || ir==JSR || ir==LJSR || ir==RTI || ir==PPSR; endfunction
   function pass(input [2:0] p, input [31:0] psr);                // p = word[31:29]
     pass = p[0] ^ (p[1]?(p[2]?psr[S]:psr[Z]):(p[2]?psr[C]:1)); endfunction
+  // FX (FETCH2): the fetched word and its address, registered; dec_* is what FD decodes from: FX, or idin
+  reg  [31:0] fx_word_q;
+  reg  [19:0] fx_pc_q;
+  reg         fx_q, fx_d;
+  wire        fd_v       = fd_q && !iwait;                                     // the fetch's reply is here this cycle
+  wire [31:0] dec_word   = FETCH2 ? fx_word_q : idin;
+  wire [19:0] dec_pc     = FETCH2 ? fx_pc_q : PC_q;                           // the decoded instruction's address
+  wire        dec_v      = FETCH2 ? fx_q : fd_v;                              // and it is there
   // FD: decode, on the word arriving on idin, so that EA starts from registered control bits. EA's stall
   // decision steers the fetch address, which makes it the critical path; none of this needs to be on it.
-  wire [4:0]  fd_ir      = idin[28:24];
-  wire [3:0]  fd_dst     = idin[23:20], fd_src = idin[19:16];
+  wire [4:0]  fd_ir      = dec_word[28:24];
+  wire [3:0]  fd_dst     = dec_word[23:20], fd_src = dec_word[19:16];
   wire        fd_long    = fd_ir[4:2]==3'b111;
   wire        fd_cmp     = fd_ir==CMP || fd_ir==SCMP;
   wire        fd_st      = is_store(fd_ir);
   wire        fd_usedst  = fd_ir==AND || fd_ir==OR || fd_ir==XOR || fd_ir==ADD || fd_ir==SUB || fd_ir==MULSTEP || fd_ir==DIVSTEP || fd_ir==BEXT || fd_ir==BDEP || fd_cmp || fd_ir==MOVT || fd_st;
   wire [3:0]  fd_rsrc    = ((|fd_src) && !fd_long && fd_src!=4'hF) ? fd_src : 4'h0;  // registers EA reads (0: none)
   wire [3:0]  fd_rdst    = (fd_usedst && fd_dst!=4'hF) ? fd_dst : 4'h0;
-  wire        fd_pred    = idin[31:29]==3'b000;                                // unpredicated
+  wire        fd_pred    = dec_word[31:29]==3'b000;                                // unpredicated
   wire        fd_adder   = ((fd_ir==MOV || fd_ir==LMOV) && fd_dst==4'hF) || ((fd_ir==JSR || fd_ir==LJSR) && fd_dst!=4'hF);  // target from the EA adder
-  wire [11:0] fd_dist    = PC_q[11:0] - idin[11:0];                           // to the target if src is r0, modulo 4K words
-  wire        fd_back    = (!fd_long && fd_src==4'hF) ? idin[15] : !fd_dist[11];
+  wire [11:0] fd_dist    = dec_pc[11:0] - dec_word[11:0];                           // to the target if src is r0, modulo 4K words
+  wire        fd_back    = (!fd_long && fd_src==4'hF) ? dec_word[15] : !fd_dist[11];
+`ifdef NO_EARLY   // an experiment (18/12/2026): no early jumps, every jump redirects from EX
+  wire        fd_jmp     = 1'b0;
+`else
   wire        fd_jmp     = fd_adder && (fd_pred || (fd_back && (fd_long || fd_src==4'h0 || fd_src==4'hF)));  // an early jump, certain or predicted
-  wire        fd_lsrc    = |fd_rsrc && idin[15:0]==16'b0 && !is_mem(fd_ir) && fd_ir!=BPERM && !(fd_adder && fd_pred);  // late: forwarded
+`endif
+  wire        fd_lsrc    = |fd_rsrc && dec_word[15:0]==16'b0 && !is_mem(fd_ir) && fd_ir!=BPERM && !(fd_adder && fd_pred);  // late: forwarded
   wire        fd_ldst    = |fd_rdst && !fd_st;
   wire        fd_isj     = (fd_dst==4'hF && !fd_st && !fd_cmp) || fd_ir==JSR || fd_ir==LJSR || fd_ir==RTI;  // jumps if it passes
-  wire        fd_v       = fd_q && !iwait;                                     // FD has its instruction this cycle
   // EA: hazards and register reads
   wire        mem_wr     = mem_q && !mem_st_q;                                 // will write mem_dst_q
   wire        ex_wr      = ex_q  && !ex_st_q;
@@ -185,13 +208,17 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
     ex_next   = ex_jump ? ex_target : ex_pc_q;
     ex_redir_pc = ex_rti_q ? PCI_q : (ex_dstf_q && !ex_st_q && !ex_early_q) ? result[19:0] : ex_early_q ? ex_pc_q : ex_or_q[19:0];
   end
-  // stage control: fd_take, FD -> EA this cycle; fd_take_s, the same as if both waits were low, for the fetch
-  // address (and without flush: a flush redirects the fetch ahead of fd_take_s, so it needn't be on this path)
-  wire        fd_take    = fd_v && (!ea_q || ea_go);
+  // stage control: fx_take, the decoded instruction moves to EA; fd_take, the fetched word is used (to FX, or to EA)
+  // (_s: as if both waits were low, for the fetch address)
+  wire        fx_take    = dec_v && (!ea_q || ea_go);
+  wire        fd_take    = FETCH2 ? fd_v && (!fx_q || fx_take) : fx_take;
+  // (and without flush: a flush redirects the fetch, ahead of fd_take_s, so it needn't be on this path)
   wire        ea_go_f    = ea_q && !raw && !side_wait;
-  wire        fd_take_s  = fd_q && (!ea_q || ea_go_f);
+  wire        fx_take_s  = (FETCH2 ? fx_q : fd_q) && (!ea_q || ea_go_f);
+  wire        fd_take_s  = FETCH2 ? fd_q && (!fx_q || fx_take_s) : fx_take_s;
   always @( * ) begin
-    ea_d  = !flush && ((ea_q && !ea_go) || (fd_take && !ea_early));
+    ea_d  = !flush && ((ea_q && !ea_go) || (fx_take && !ea_early));
+    fx_d  = FETCH2 && !flush && !ea_early && ((fd_v && (!fx_q || fx_take)) || (fx_q && !fx_take));
     mem_d = ea_go || (mem_hold && !flush);
     ex_d  = mem_q && !flush && !mem_hold;
     int_d = ex_int;
@@ -203,14 +230,14 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
     else if (ea_early)             {PC_d, issue, fd_d} = {addr_d[19:0], 2'b11};
     else if (refetch_q)            {PC_d, issue, fd_d} = {PC_q, 2'b11};       // a redirect the memory didn't take
     else if (fd_take_s)            {PC_d, issue, fd_d, seq} = {PC_q + 20'd1, 3'b111};
-    if (!reset_s1_b) {PC_d, issue, fd_d, ea_d, mem_d, ex_d, int_d, seq} = {20'b0, 2'b11, 5'b0};
+    if (!reset_s1_b) {PC_d, issue, fd_d, ea_d, mem_d, ex_d, int_d, fx_d, seq} = {20'b0, 2'b11, 6'b0};
     // a fetch the memory doesn't take (iwait) is made again from PC_q once it is free; one already
     // made goes on, and its reply is thrown away if FD has been cancelled meanwhile (fd_d low)
     refetch_d = refetch_q && !issue && !ex_int;
     if (iwait && issue) {fd_d, refetch_d} = 2'b01;
     // the next sequential fetch was made assuming the waits low: if FD didn't move after all, PC_q keeps FD's
     // address. With iwait, FD's reply hasn't come and the fetch wasn't taken: FD waits on. Otherwise the data
-    // port held EA and the fetch was taken, replacing FD's word on idin: FD fetches it again.
+    // port held EA (or FX) and the fetch was taken, replacing FD's word on idin: FD fetches it again.
     pc_hold = seq && !fd_take;
     if (pc_hold) {fd_d, refetch_d} = iwait ? 2'b10 : 2'b01;
   end
@@ -236,13 +263,14 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
     if (clken) begin
       {PCI_q, PSRI_q, PSR_q} <= {PCI_d, PSRI_d, PSR_d};
       if (!pc_hold) PC_q <= PC_d;
-      if (!reset_s1_b || flush || ea_go || fd_take) ea_done_q <= 1'b0;
+      if (!reset_s1_b || flush || ea_go || fx_take) ea_done_q <= 1'b0;
       if (reset_s1_b && ea_early && !ea_go && !flush) ea_done_q <= 1'b1;
       {reset_s0_b, reset_s1_b} <= {reset_b, reset_s0_b};
-      {fd_q, ea_q, mem_q, ex_q, int_q, refetch_q} <= {fd_d, ea_d, mem_d, ex_d, int_d, refetch_d};
-      if (fd_take)                   // FD -> EA: the instruction word and its r15 value
+      {fd_q, ea_q, mem_q, ex_q, int_q, refetch_q, fx_q} <= {fd_d, ea_d, mem_d, ex_d, int_d, refetch_d, fx_d};
+      if (FETCH2 && fd_v && (!fx_q || fx_take)) {fx_word_q, fx_pc_q} <= {idin, PC_q};   // idin -> FX
+      if (fx_take)                   // FD -> EA: the instruction word and its r15 value
       begin
-        {ea_ir_q, ea_dst_q, ea_src_q, ea_or_q, ea_pc_q} <= {idin[28:16], idin, PC_q + 20'd1};
+        {ea_ir_q, ea_dst_q, ea_src_q, ea_or_q, ea_pc_q} <= {dec_word[28:16], dec_word, dec_pc + 20'd1};
         {ea_long_q, ea_jmp_q, ea_pred_q, ea_st_q, ea_side_q, ea_mem_q, ea_neg_q, ea_isj_q, ea_red_q} <=
           {fd_long, fd_jmp, fd_pred, fd_st, is_side(fd_ir), is_mem(fd_ir), fd_ir==SUB||fd_cmp, fd_isj, (fd_isj||fd_ir==PPSR) && !fd_jmp};
         {ea_esrc_q, ea_edst_q, ea_lrs_q, ea_lrd_q} <= {fd_lsrc ? 4'h0 : fd_rsrc, fd_ldst ? 4'h0 : fd_rdst, fd_lsrc ? fd_rsrc : 4'h0, fd_ldst ? fd_rdst : 4'h0};
@@ -270,7 +298,7 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
   reg  [31:0] ea_word_q, mem_word_q, ex_word_q;
   always @(posedge clk)
     if (clken) begin
-      if (fd_take) {ea_addr_q, ea_word_q} <= {PC_q, idin};
+      if (fx_take) {ea_addr_q, ea_word_q} <= {dec_pc, dec_word};
       if (ea_go) {mem_addr_q, mem_word_q} <= {ea_addr_q, ea_word_q};
       if (mem_q && !mem_hold) {ex_addr_q, ex_word_q} <= {mem_addr_q, mem_word_q};
     end

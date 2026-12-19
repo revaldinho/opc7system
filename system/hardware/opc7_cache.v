@@ -77,10 +77,17 @@ module opc7_cache #(parameter SIZE_AW = 13, LINE_AW = 3, WAYS = 1, WRITE = 0, HI
     end
     if (TAG_LUTRAM) begin : tag_lut
       (* ram_style = "distributed" *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
+`ifdef TAG_LATE
+      // TAG_LATE (an experiment, 18/12/2026; HIT2 only, whose wait doesn't depend on the compare): the tag
+      // is read in the compare cycle, from the registered request's set, so not on the take's address path
+      always @(posedge clk) if (tw_en && tw_way[g]) tram[tw_a] <= tw_d;
+      always @(*) t_q = tram[q_set];
+`else
       always @(posedge clk) begin
         t_q <= tram[a_set];
         if (tw_en && tw_way[g]) tram[tw_a] <= tw_d;
       end
+`endif
     end else begin : tag_bram
       (* no_rw_check *) reg [TAG_W:0] tram [0:(1 << LINES_AW) - 1];   // {valid, tag}
       always @(posedge clk) begin
