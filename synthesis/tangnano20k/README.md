@@ -8,6 +8,7 @@ The OPC7 system (`../../system`) on the Sipeed Tang Nano 20K (Gowin GW2AR-LV18QN
 | `tn20k_pll.v` | the 27 to 54 MHz PLL |
 | `build_sys.sh loader` | the bitstream to keep on the board: the boot loader in ROM, the RAM in SDRAM, the display (`build/loader/tn20k_sys.fs`; `VIDEO=0` without the display) |
 | `BRAM=1 build_sys.sh loader\|prog` | the block RAM system (16K words) as before, empty or with a program already in RAM: `build/<prog>.bram/tn20k_sys.fs` (run `../../system/sysrun.sh prog` first) |
+| `region.py` | build_sys.sh's placement box for the CPU and caches (`REGION`; see Placement, 19/12/2026, below) |
 | `sdram_test/` | the SDRAM bring-up test (see SDRAM below) |
 | `tangnano20k.cst` | pins for the CPU-only test tops in `../tops` (the `../Makefile` figures) |
 | `results.txt` | resource and Fmax figures from `../Makefile` |
@@ -446,3 +447,25 @@ cycle-identical to before.
 
 Ratio 1 is worth about 7% on BASIC and 1.5% on BCPL: small against the board work it needs (capture of
 the SDRAM's data mid-cycle, a burst test at 81/81). More cache or more ways, on the ECP5, would do more.
+
+### Placement, and the 2-way data cache again, 19/12/2026
+
+With the CPU's waits only holding registers and the write buffer's push registered (c176451, 61b6db8),
+the system builds at a median of 83.9 MHz (16 seeds; 81.7 on 17/12), the best 88.6, 14 meeting 81; on the
+board 77 programs pass, none fail, and BASIC's test session passes. In every seed the slowest path is the
+instruction cache's tag (block RAM, 2.26 ns) through the hit and the wait to EA's registers (most at their
+synchronous resets, which yosys uses to clear fields and which take priority over the enable); the logic
+is 6.7-7.2 ns, the routing 4.4-5.6 ns, and the seeds differ in the routing.
+
+`region.py` (`build_sys.sh`'s `REGION`) keeps the CPU's, the caches' and the memory system's flip-flops and
+RAMs in the box of columns 1-36 and rows 1-31, with block RAM rows 9 and 27 (24 sites, for the caches' 19;
+a box to column 30, 20 sites, could not be placed). With it: a median of 86.4 MHz, the best 88.9, the
+worst 82.7, all 16 meeting 81. The best seeds are no faster, but the slow ones are gone. By default
+`build_sys.sh` now runs each seed with and without the box (32 runs at once, about 4 GB) and keeps the
+fastest; `REGION=1` or `0` runs one kind.
+
+The 2-way data cache (`DC_WAYS` 2) was tried again, as on the ULX3S two ways of 4K did as well as 8K. In
+simulation it saves 4.2% of the cycles (the 59 programs' geometric mean; kperms 21%), but it builds at a
+median of 77.3 MHz with no seed meeting 81, and 75.5 with the box: its second tag compare lengthens the
+hit and the wait, a path of logic that placement doesn't shorten. The data cache stays direct mapped.
+

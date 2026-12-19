@@ -42,6 +42,7 @@ mhz=${MHZ:-81}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $m
 VIDEO=${VIDEO-1}; [ "$VIDEO" = 0 ] && VIDEO=          # the display unless VIDEO=0 (below, VIDEO set means in)
 [ -z "$VIDEO" ] && w=$w.novid; [ -n "$VMODE" ] && [ "$VMODE" != 1 ] && [ -n "$VIDEO" ] && w=$w.vid$VMODE   # (VMODE=3: 720 x 400, a trial)
 w=$w${TAG:+.$TAG}      # TAG: a build directory of its own; SYSPARAMS: opc7hsys parameters, as -set NAME VALUE ...
+# REGION: both (the default), 1 or 0: place with region.py's box for the CPU and caches, without, or both (below)
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}
 [ $p = loader ] || [ -n "$BRAM" ] || { echo "the SDRAM can't be loaded from a bitstream: build the loader, or use BRAM=1"; exit 2; }
 [ $p = loader ] || [ -e $sys/build/$p/$p.hex ] || { echo "run ../../system/sysrun.sh $p first"; exit 2; }
@@ -64,26 +65,32 @@ fmax() {
   grep 'Max frequency' $1 | tail -$nclk | awk -v n=$nclk '{for (i = 1; i < NF; i++) if ($(i + 1) == "MHz") f = $i + 0; if (NR == 1 || f < m) m = f; if (!/\(PASS/) bad = 1; c++} END {if (c == n) printf "%.2f %s\n", m, bad ? "FAIL" : "PASS"}'
 }
 # place and route with SEEDS seeds at once (default 16), keeping the fastest that meets MHZ: the
-# cached system's paths are near the clock, and nextpnr's result varies with the seed
-best=; bestf=0; rm -f pnr_s*.json pnr_s*.log     # a seed that fails to route writes no json, and is ignored
-for s in $(seq 1 ${SEEDS:-16}); do
+# cached system's paths are near the clock, and nextpnr's result varies with the seed. REGION (19/12/2026):
+# both (the default) runs each seed twice, without and with region.py's box for the CPU and caches (pnr_s<seed>
+# and pnr_r<seed>), 2 x SEEDS runs at once; 1 only with the box; 0 only without (the default with BRAM=1).
+region=${REGION:-both}; [ -n "$BRAM" ] && [ -z "$REGION" ] && region=0
+runs=; [ "$region" = 1 ] || runs="$(seq -f s%g 1 ${SEEDS:-16})"; [ "$region" = 0 ] || runs="$runs $(seq -f r%g 1 ${SEEDS:-16})"
+best=; bestf=0; rm -f pnr_[sr]*.json pnr_[sr]*.log     # a seed that fails to route writes no json, and is ignored
+for s in $runs; do
   nextpnr-himbaechel --json sys.json --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --vopt cst=$cst \
-    --freq $mhz --seed $s --timing-allow-fail --write pnr_s$s.json > pnr_s$s.log 2>&1 &
+    --freq $mhz --seed ${s#?} --timing-allow-fail $( [ ${s%%[0-9]*} = r ] && echo --pre-place $d/region.py) --write pnr_$s.json > pnr_$s.log 2>&1 &
 done; wait
-for s in $(seq 1 ${SEEDS:-16}); do
-  read f r <<< "$(fmax pnr_s$s.log)"; [ "$r" = PASS ] && [ -e pnr_s$s.json ] || f=
+for s in $runs; do
+  read f r <<< "$(fmax pnr_$s.log)"; [ "$r" = PASS ] && [ -e pnr_$s.json ] || f=
   [ -n "$f" ] && awk "BEGIN{exit !($f > $bestf)}" && { best=$s; bestf=$f; }
 done
 if [ -z "$best" ] && [ -n "$ALLOW_FAIL" ]; then     # ALLOW_FAIL: the fastest seed even so (for experiments)
-  for s in $(seq 1 ${SEEDS:-16}); do
-    read f r <<< "$(fmax pnr_s$s.log)"; [ -e pnr_s$s.json ] || f=
+  for s in $runs; do
+    read f r <<< "$(fmax pnr_$s.log)"; [ -e pnr_$s.json ] || f=
     [ -n "$f" ] && awk "BEGIN{exit !($f > $bestf)}" && { best=$s; bestf=$f; }
   done
   echo "ALLOW_FAIL: seed $best, $bestf MHz, below $mhz MHz"
 fi
-[ -n "$best" ] || { echo "no seed of ${SEEDS:-16} meets $mhz MHz:"; grep -h 'Max frequency' pnr_s*.log | grep ERROR; exit 1; }
-cp pnr_s$best.json pnr.json; cp pnr_s$best.log pnr.log
-echo "seed $best of ${SEEDS:-16}: $(grep -h 'Max frequency' pnr_s*.log | grep -o '[0-9.]* MHz' | sort -n | tr '\n' ' ')"
+spread() { for s in $(seq 1 ${SEEDS:-16}); do [ -e pnr_$1$s.log ] && fmax pnr_$1$s.log | cut -d' ' -f1; done | sort -n | tr '\n' ' '; }
+[ -n "$best" ] || { echo "no run meets $mhz MHz: without the box $(spread s); with it $(spread r)"; exit 1; }
+cp pnr_$best.json pnr.json; cp pnr_$best.log pnr.log
+echo "best: seed ${best#?} ($( [ ${best%%[0-9]*} = r ] && echo with || echo without) the box), $bestf MHz"
+[ "$region" = 1 ] || echo "  without the box: $(spread s)"; [ "$region" = 0 ] || echo "  with the box: $(spread r)"
 grep -E 'Info:\s+(LUT4|ALU|DFF|RAM16SDP4|BSRAM|rPLL|PLL)\b' pnr.log | sed 's/Info://'
 grep 'Max frequency' pnr.log | tail -2
 /home/parallels/Documents/claude/sial/apycula-venv/bin/gowin_pack -d GW2A-18C -o tn20k_sys.fs pnr.json || exit 1
