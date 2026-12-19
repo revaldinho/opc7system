@@ -12,6 +12,7 @@ port, a microSD slot), first brought up on 17/12/2026.
 | `ulx3s_sys.lpf`, `ulx3s_sdram.lpf` | the pins (from emard's `ulx3s_v20.lpf`) |
 | `build_sys.sh` | builds the system's bitstream (below) |
 | `region.py` | build_sys.sh's placement constraints for nextpnr (below) |
+| `../seeds.py build/<prog>`, `../place.py build/<prog>/<run>.json` | the critical path of each nextpnr run (Fmax, logic and routing delays, length, ends), and where nextpnr placed each block RAM and hierarchy |
 | `load.sh` | loads a bitstream into the FPGA's SRAM and waits for the serial port to come back |
 | `boardtest/` | the first test: clock, PLL, the serial port, LEDs and buttons |
 | `sdram_test/` | the SDRAM bring-up test (`../tangnano20k/sdram_test/sdram_test_core.v`) on this board |

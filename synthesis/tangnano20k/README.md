@@ -9,6 +9,7 @@ The OPC7 system (`../../system`) on the Sipeed Tang Nano 20K (Gowin GW2AR-LV18QN
 | `build_sys.sh loader` | the bitstream to keep on the board: the boot loader in ROM, the RAM in SDRAM, the display (`build/loader/tn20k_sys.fs`; `VIDEO=0` without the display) |
 | `BRAM=1 build_sys.sh loader\|prog` | the block RAM system (16K words) as before, empty or with a program already in RAM: `build/<prog>.bram/tn20k_sys.fs` (run `../../system/sysrun.sh prog` first) |
 | `region.py` | build_sys.sh's placement box for the CPU and caches (`REGION`; see Placement, 19/12/2026, below) |
+| `../seeds.py build/<prog>`, `../place.py build/<prog>/<run>.json` | the critical path of each nextpnr run (Fmax, logic and routing delays, length, ends), and where nextpnr placed each block RAM and hierarchy |
 | `sdram_test/` | the SDRAM bring-up test (see SDRAM below) |
 | `tangnano20k.cst` | pins for the CPU-only test tops in `../tops` (the `../Makefile` figures) |
 | `results.txt` | resource and Fmax figures from `../Makefile` |
