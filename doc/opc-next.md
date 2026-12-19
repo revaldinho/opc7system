@@ -168,6 +168,83 @@ word for a byte store. With way 1, check what those would cost without it.
 **Address width.** Keep the 20-bit address port, as a parameter. A wider one changes the cache tags
 and the memory map.
 
+**Multiply and divide: in the core, or in a co-processor?** (Added 17/12/2026.) The successor targets
+FPGAs, so it should use their DSP blocks: an FPGA's DSP blocks are wasted if left unused, so even a
+small gain from them is worth having. The two options:
+
+1. *In the core.* A full 32-bit `MUL` (low word only) taking two cycles, MEM and EX, keeping
+   `DIVSTEP`; the DSP blocks don't help with division.
+   - In the trial of 13/11/2026 on OPC7, a `MUL` in EX cost 22% of Fmax, one registered from MEM
+     28%, and one holding EX for a second cycle 3%. The 28% probably came from forwarding: MEM gets
+     its operands late. If a `MUL` instead waits in EA for its operands, as an address does, the DSP's
+     inputs come from registers, its own pipeline registers end MEM, and EX only adds the partial
+     products. On the ECP5, the low 32 bits need three 18 x 18 multipliers (of 156).
+   - `DIVSTEP` costs little: a small subtractor beside the ALU, exact quotient and remainder, no
+     extra state. It is slow, about 40 cycles for a 32-bit divide. With a fast `MUL`, software could
+     use Newton-Raphson: a reciprocal from a small table, two multiply steps and a correction, about
+     20-25 cycles. It helps BASIC's real division most, the clearest hotspot in its profiles.
+   - Hardware alternatives seem not worth it: a radix-4 `DIVSTEP` lengthens EX's adder path, and a
+     divider beside the pipeline adds hazards and state.
+2. *Neither in the core* (the user's suggestion): no `MUL`, `MULSTEP` or `DIVSTEP`, and a
+   co-processor in the I/O space using the DSP blocks.
+   - The core is simpler and its ALU shorter. The Fmax gain itself is small: adding `MULSTEP` and
+     `DIVSTEP` cost the Tang's CPU about 3% (112.8 to 109.9 MHz), and the system's slowest paths are
+     in the memory system, which the successor is expected to improve anyway.
+   - The co-processor can take its time and still win: a pipelined multiply, a 32-cycle divider,
+     later floating point. A dozen cycles beats `MULSTEP`'s 32-40 and `DIVSTEP`'s 40 or so. Floating
+     point would help BASIC most: real arithmetic and its multiply library were about 35% of the
+     raytracer's time (profile of 12/12/2026), so even an instant co-processor gives about 1.5x
+     there at most.
+   - Access: `OUT` the operands, `OUT` the operation, `IN` the result. The system holds the `IN`
+     with `dwait` until the result is ready, which the CPU already handles, so the CPU needs no change.
+     That costs three or four instructions an operation, plus the latency; the co-processor should
+     keep its operands, so that later operations can reuse them.
+   - Interrupts: a handler that uses the co-processor in the middle of a program's sequence would
+     spoil it. Either handlers don't use it (a firmware rule), or it has state a handler can save.
+   - Without a co-processor, software falls back to shift-and-add loops, three or four times
+     slower than `MULSTEP`.
+
+   **Next:** since it needs no CPU change, build the co-processor as an I/O device on the present
+   system (OPC7HP on the ULX3S), with a DSP multiply and a 32-cycle divider first, and measure it on
+   real programs before deciding.
+
+**Speed: the fetch loop.** (17/12/2026, measured on the ULX3S at 60 MHz, 16 seeds a build; the trial,
+`FETCH2` in `cpu/opc7hpcpu.v`, was not kept in the repository.) An extra fetch stage, FX, between the instruction port
+and decode, passed every CPU test (hazards, 13 programs, 101 runs with random waits, 60 with random
+interrupts) and cost 7-12% more cycles on them (single-cycle memory: the worst case). But it lowered
+Fmax: median 57.6 MHz against 62.8 without it (both caches' tags in distributed RAM). It removes the
+block RAM -> way select -> decode path, but what is left is the loop that chooses the next fetch
+address: a cache's wait, a redirect from EX, or an early jump's target from EA's adder, to the
+instruction cache's address (and, with tags in distributed RAM, their read). FX makes that loop a
+little longer (fetching also depends on FX being full). With a registered wait as well (a stand-in
+for taking a miss a cycle later) the early-jump path, register file -> EA adder -> fetch address,
+became the limit: no better. Getting past about 63 MHz needs all of: the decision to fetch made from
+registers (a two-entry buffer in place of FX), early jumps taken from a register a cycle later, and
+the late miss; each costs cycles on jumps or misses. That is a fetch-unit design, better done in the
+successor from the start than added to OPC7HP. Its 2x target should be measured against OPC7HP as it
+is (with any such change counted as the successor's).
+
+Since then (18-19/12/2026), in OPC7HP:
+- **The waits no longer steer the fetch address** (c176451): it is chosen from the moves the stages
+  would make if both waits were low, and the waits only decide which registers change (a sequential
+  fetch already made is repeated if FD didn't move). Cycles +0.7%. That removed the wait from the
+  address path; the slowest paths now run from a cache's tag RAM through the hit and the wait to the
+  pipeline registers' enables (and, on the Gowin, their synchronous resets).
+- **Early jumps** were measured, not changed: taking every jump from EX instead (no EA adder on the
+  fetch path) gave 5.6% more Fmax on the ULX3S but 14% more cycles (6-21% on the 13 CPU tests).
+- **Placement** matters as much as logic: on both FPGAs the seeds' logic delays are nearly equal and
+  the routing decides the spread. A placement box for the CPU, caches and memory system (`region.py`,
+  823b116 and eb7ea42) raised the medians: the ULX3S 59.4 to 61.3 MHz, the Tang Nano 83.9 to 86.4.
+- **The ULX3S's 8K caches** (61b6db8) cost no clock once the write buffer's staging register lost its
+  enable: a median of 62.5 MHz with the SD card. The 8K data cache's 3.5% fewer cycles are conflicts
+  (a 2-way 4K does as well); on the Tang Nano the 2-way data cache's second tag compare cost 8% of
+  Fmax, more than its 4.2%.
+- **The Tang Nano is now sensitive to synthesis:** registering the instruction cache's LRU update took
+  its write enable off the slowest path, yet yosys mapped the untouched tag-to-EA path into more LUTs
+  and the median fell from 86.4 to 79.6. A successor's critical paths should be short by design, not
+  by placement or mapping luck: the tag compare and wait feeding few registers, ideally through a
+  registered stage.
+
 ## 6. Translating OPC7 code
 
 | OPC7 | Becomes |
