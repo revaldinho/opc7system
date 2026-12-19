@@ -469,3 +469,21 @@ simulation it saves 4.2% of the cycles (the 59 programs' geometric mean; kperms 
 median of 77.3 MHz with no seed meeting 81, and 75.5 with the box: its second tag compare lengthens the
 hit and the wait, a path of logic that placement doesn't shorten. The data cache stays direct mapped.
 
+Two more trials, the same day. Registering the instruction cache's LRU update (written a cycle later, with
+a bypass: cycle-identical in simulation, the random cache test passing) took its RAM's write enable off
+the path, but yosys then mapped the tag-to-EA path into more LUTs (7.7 ns of logic against 6.4-6.9): a
+median of 79.6 MHz, so it was dropped. The tags in distributed RAM (`IC_TAG_LUTRAM`, `DC_TAG_LUTRAM`) gave
+about 65 MHz: the Tang Nano's block RAM is fast (2.26 ns), and the read moves onto the fetch address's
+path. And `synth_gowin`'s options, 16 seeds each with and without the box (median and best with it;
+without it):
+
+| options | with the box | without |
+|---|---|---|
+| `-nowidelut` (the default) | 86.4, 88.9 | 83.9, 88.6 |
+| wide LUTs | 83.3, 86.7 | 83.8, 89.0 |
+| `-nowidelut -nodffe` (1250 more LUTs) | 84.0, 86.6 | 85.0, 87.1 |
+| `-nowidelut -noalu` | 49.4, 52.2 | 49.2, 52.6 |
+
+So `-nowidelut` with the box stays. A higher median needs less logic between the tag and EA's registers,
+and with the logic this close to the clock each change must be measured over all the seeds.
+
