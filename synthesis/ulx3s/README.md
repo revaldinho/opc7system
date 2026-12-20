@@ -132,3 +132,19 @@ the best 65.4, 15 meeting 60. That took one change: the write buffer's staging r
 `p_e`) loads at every edge, as it is read only in the cycle after a push; while `w_push` enabled it, the
 8K build's slowest paths ended at its 53 enables (a median of 60.1). On the board: 77 programs pass, none fail.
 
+
+### The multiply/divide unit (20/12/2026)
+
+The multiply/divide unit (`opc7_mdc.v`, four MULT18X18D of 156) costs the ECP5 no clock: 16 seeds with the
+SD card, a median of 64.3 MHz against 62.5. With mulstep and divstep out of OPC7, the EA and MEM register
+fields no longer zeroed into the flip-flops (see the Tang Nano's README), and the LUT mapping for delay
+(`../abc9_delay_ecp5.scr`, now the default), 16 seeds:
+
+| build | median | worst | best | meeting 60 | LUTs (TRELLIS_COMB) |
+|---|---|---|---|---|---|
+| unit, mulstep/divstep out | 62.6 | 59.3 | 65.2 | 15 | 5991 |
+| + the EA and MEM fields | 64.9 | 62.4 | 67.8 | 16 | 6303 |
+| + delay mapping (default) | 66.4 | 62.0 | 69.3 | 16 | 8120 |
+
+On the board: 78 programs pass, `int2test` fails (the GPIO loop), 15 skipped; BASIC's test session passes.
+The SD card's programs built before 20/12/2026 use mulstep and divstep and must be rebuilt.

@@ -488,3 +488,29 @@ without it):
 So `-nowidelut` with the box stays. A higher median needs less logic between the tag and EA's registers,
 and with the logic this close to the clock each change must be measured over all the seeds.
 
+
+### The multiply/divide unit, and two path fixes (20/12/2026)
+
+The system's multiply/divide unit (`opc7_mdc.v`, I/O 0x90-0x9F, four of the 48 18 x 18 multipliers) first
+cost the Tang Nano about 5 MHz, even kept as a hierarchy of its own (`keep_hierarchy`; built flat, about
+13): a median of 79 MHz, 6 of 16 seeds meeting 81. Taking mulstep and divstep out of OPC7, which the unit
+replaces, seemed to restore it (28 of 32 runs), but that build was a lucky mapping: the final source, the
+same logic written without the unused select bits, gave a median of 78.6 and 4 of 32. The slowest paths
+ended at EA's register fields, which yosys made into flip-flops with a synchronous reset (a field zeroed
+on a condition); as reset overrides the enable on Gowin, the fetch's take signal, from the tag compare,
+reached the reset pins as well. Registering plain copies and 1-bit flags instead (`ea_es_q` etc.), and
+AND masks for two MEM fields, took them off; then the LUT mapping for delay (`../abc9_delay.scr`, now the
+default: yosys's ABC9 mapping without area recovery, which otherwise lets every path grow to the longest's
+delay). 16 runs each, with the box and without (median, worst, meeting 81):
+
+| build | with the box | without |
+|---|---|---|
+| no unit (19/12) | 86.4, 82.7, 16 | 83.9, -, 14 |
+| unit, mulstep/divstep out | 78.4, 74.3, 1 | 78.7, 75.9, 3 |
+| + the EA and MEM fields | 84.4, 79.0, 12 | 86.6, 81.8, 16 |
+| + delay mapping (default) | 87.5, 84.0, 16 | 88.2, 80.5, 15 |
+
+The last uses 6443 LUT4s (31%, against 5982 with yosys's own mapping) and 2511 DFFs; its best run is 94.1
+MHz. On the board, from the loader: 78 programs pass, `int2test` fails (it needs the simulation's GPIO
+loop), 15 skipped; BASIC's test session passes. Programs on the SD card built before 20/12/2026 use
+mulstep and divstep and must be rebuilt.

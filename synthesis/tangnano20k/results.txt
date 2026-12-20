@@ -34,3 +34,6 @@ date             cpu    version       LOGIC LOGIC%   LUT4   ALU  MUX2   DFF RAM1
 2026-11-13 17:49 opc7   834d013        1879   9.1%   1721   158   902   154    16     8      0       68.7/72.9/73.6  mulstep, divstep
 2026-12-05 16:10 opc7hp ab025c4+       1397   6.7%   1257   140     0   418    16     8      0       95.4/96.8/97.8  [-nowidelut] bext, bdep
 2026-12-09 22:44 opc7hp 855115a        1964   9.5%   1824   140   769   418    16     8      0       95.2/97.5/99.8  
+2026-12-20 21:00 sys    74497b5+  system with the multiply/divide unit, mulstep/divstep out, EA/MEM fields without sync resets,
+                                  delay mapping (abc9_delay.scr): LUT4 6443, DFF 2511, MULT18X18 4; 81 MHz target, 16 runs with the
+                                  box 84.0/87.5/92.1, without 80.5/88.2/94.1 (31 of 32 meet 81)

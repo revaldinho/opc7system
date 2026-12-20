@@ -20,6 +20,7 @@ d=$(cd "$(dirname "$0")" && pwd); r=$(cd $d/../.. && pwd); sys=$r/system; opc=$r
 w=$d/build/$p${BRAM:+.bram}; [ $mhz = 60 ] || w=$w.${mhz}m; w=$w${SD:+.sd}${TAG:+.$TAG}
 [ $p = loader ] || [ -n "$BRAM" ] || { echo "the SDRAM can't be loaded from a bitstream: build the loader, or use BRAM=1"; exit 2; }
 [ $p = loader ] || [ -e $sys/build/$p/$p.hex ] || { echo "run ../../system/sysrun.sh $p first"; exit 2; }
+abc=${ABC_SCRIPT-$d/../abc9_delay_ecp5.scr}; [ -n "$abc" ] && abc=$(readlink -f "$abc")   # (relative to where the script was run)
 mkdir -p $w; cd $w
 cat $opc/include/opc7/macros.s $f/opc7sys_{defs,slots,loader,boot,rom,screen,km,sd,font,keys,strings,jump}.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
@@ -30,7 +31,12 @@ else
   python3 $sys/sysimg.py $sys/build/$p/$p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
 fi
 h=$sys/hardware
-yosys -q -l synth.log -p "read_verilog -DECP5 ${BRAM:+-DBRAM_ONLY} ${SD:+-DSD_CARD} $d/ulx3s_sys.v $d/ulx3s_pll.v $h/opc7hsys.v $h/opc7_uart.v $h/sdram_ctrl.v $h/opc7_cache.v $h/opc7_memsys.v $h/opc7_video.v $h/opc7_int.v $h/opc7_ps2.v $h/opc7_spi.v $r/cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RAM_AW $aw -set PLL_CLKI $ci -set PLL_FB $fb -set PLL_OP $op ${TOPPARAMS} ulx3s_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} synth_ecp5 -top ulx3s_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
+# ABC_SCRIPT: the ABC9 script for the LUT mapping (synth_ecp5's map_luts with abc9 -script), by default
+# ../abc9_delay_ecp5.scr (20/12/2026): every path mapped for delay, without area recovery (Tang Nano: 28 -> 31 of 32 runs
+# meeting 81 MHz, +8% LUTs; ULX3S: median 64.9 -> 66.4 MHz, +29%). ABC_SCRIPT= (empty) keeps synth_ecp5's own mapping.
+synth="synth_ecp5 -top ulx3s_sys -json sys.json"
+[ -n "$abc" ] && synth="synth_ecp5 -top ulx3s_sys -run :map_luts; techmap -map +/lattice/latches_map.v; abc9 -script $abc; clean; synth_ecp5 -top ulx3s_sys -run map_cells: -json sys.json"
+yosys -q -l synth.log -p "read_verilog -DECP5 ${BRAM:+-DBRAM_ONLY} ${SD:+-DSD_CARD} $d/ulx3s_sys.v $d/ulx3s_pll.v $h/opc7hsys.v $h/opc7_uart.v $h/sdram_ctrl.v $h/opc7_cache.v $h/opc7_memsys.v $h/opc7_video.v $h/opc7_int.v $h/opc7_ps2.v $h/opc7_spi.v $h/opc7_mdc.v $r/cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RAM_AW $aw -set PLL_CLKI $ci -set PLL_FB $fb -set PLL_OP $op ${TOPPARAMS} ulx3s_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} $synth" > /dev/null || { tail synth.log; exit 1; }
 rm -f pnr_s*; cat $d/ulx3s_sys.lpf $d/ulx3s_sdram.lpf > sys.lpf
 pre=; [ "${REGION:-${BRAM:+0}}" = 0 ] || pre=$d/region.py
 for s in $(seq 1 ${SEEDS:-16}); do

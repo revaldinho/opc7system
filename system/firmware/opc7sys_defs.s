@@ -38,6 +38,17 @@
         EQU     PS2_DATA, 0x71         # read: pop a byte
         EQU     SPI_DATA, 0x80         # the SD card's SPI master (opc7_spi.v): a byte out and in
         EQU     SPI_CTL, 0x81          # bit 0 busy, bit 1 chip select, bits 15-8 the clock divider
+        EQU     MDC_A, 0x90            # the multiply and divide co-processor (opc7_mdc.v, 20/12/2026): A
+        EQU     MDC_MULU, 0x91         # write B: {HI, LO} := A * B, unsigned (0x92 signed)
+        EQU     MDC_MULS, 0x92
+        EQU     MDC_DIVU64, 0x93       # write D: LO, HI := {HI, LO} / D, {HI, LO} MOD D, unsigned (0x94 signed)
+        EQU     MDC_DIVS64, 0x94
+        EQU     MDC_DIVU, 0x95         # write D: LO, HI := A / D, A MOD D, unsigned (0x96 signed)
+        EQU     MDC_DIVS, 0x96
+        EQU     MDC_LO, 0x98           # LO and HI: a read waits until the result is ready
+        EQU     MDC_HI, 0x99
+        EQU     MDC_CLZ, 0x9A          # read: A's leading zeros
+        EQU     MDC_ST, 0x9F           # read: 0x4D44 in bits 31-16, bit 1 the last divide failed, bit 0 busy
         EQU     IOROM, 0x2000          # the table ROM (read only), IOROM_WORDS words, copied to RAM from 0 at reset
         EQU     IOROM_WORDS, 0x400
 

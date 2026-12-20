@@ -34,6 +34,9 @@
 //              (a byte waiting). ps2_clk and ps2_dat are the lines; the _oe outputs would pull them low
 //   0x80-0x81  the SPI master for the SD card (opc7_spi.v, 03/12/2026): data, control (busy, chip
 //              select, the clock divider)
+//   0x90-0x9F  the multiply and divide co-processor (opc7_mdc.v, 20/12/2026): 0x90 A, 0x91-0x92 multiply,
+//              0x93-0x96 divide, 0x98-0x99 LO and HI (a read waits while it is busy), 0x9A A's leading
+//              zeros, 0x9F status
 //   0x2000-     the table ROM (14/12/2026), 2**IOROM_AW words from 0x2000 (1K: to 0x23FF), read only:
 //              IOROM_FILE, the firmware's tables (the font, the keyboard's, the jump block's defaults, the
 //              loader's strings). An IN of it takes a cycle more than others, as the display's do.
@@ -65,7 +68,7 @@
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", IOROM_AW = 10, IOROM_FILE = "iorom.hex", UART_DIV = 469,
                   BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, IC_WAYS = 2, DC_AW = 12, DC_WAYS = 1, IC_HASH = 0, DC_HASH = 0, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, IC_TAG_LUTRAM = 0, WB_DEPTH = 4, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
-                  SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1,
+                  SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1, MDC = 1,
                   SDRAM_DQW = 32, SDRAM_AW = 11, SDRAM_REF_NS = 13000, SDRAM_CAP_NEG = 0,   // the part: 32 bits wide, or 16 (sdram_ctrl.v)
                   TIMER_KHZ = CLK_KHZ) (
   input clk, input rst_n,
@@ -157,8 +160,16 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   reg         vid_w = 1'b0;                   // a display or table ROM IN's second wait cycle (its block RAM's read)
   wire        vid_sel;
   wire        ior_sel = io_a[15:IOROM_AW] == (16'h2000 >> IOROM_AW);   // the table ROM
-  wire        io_w = (io_v && !io_we) || vid_w;
-  always @(posedge clk) vid_w <= io_v && !io_we && (vid_sel || ior_sel) && rst_i_n;
+  reg         mdc_w = 1'b0;                   // an IN of the co-processor's LO or HI waiting for its result
+  wire        mdc_busy;
+  wire        mdc_res = io_a[15:1] == (16'h0098 >> 1);   // LO or HI
+  // the data port's I/O wait, io_w: an IN's first cycle (io_rv, which is io_v && !io_we), then vid_w's or
+  // mdc_w's, each from a register of its own (io_hold, 20/12/2026: dwait was too deep with three inputs here)
+  reg         io_rv = 1'b0, io_hold = 1'b0;
+  wire        vid_w_d = io_v && !io_we && (vid_sel || ior_sel) && rst_i_n;
+  wire        mdc_w_d = rst_i_n && ((io_v && !io_we && mdc_res) || mdc_w) && mdc_busy;
+  always @(posedge clk) {io_rv, vid_w, mdc_w, io_hold} <= {d_take && vio && rnw && rst_i_n, vid_w_d, mdc_w_d, vid_w_d || mdc_w_d};
+  wire        io_w = io_rv || io_hold;
   // the table ROM (14/12/2026): read at every edge at io_a, which stays for the IN's wait cycle
   reg  [31:0] iorom [0:(1 << IOROM_AW) - 1];
   initial $readmemh(IOROM_FILE, iorom);
@@ -267,7 +278,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   wire        io    = io_v && io_a[15:8] == 8'h0;
   wire        io_rd = io && !io_we, io_wr = io && io_we;
   wire [3:0]  dev   = io_a[7:4];
-  wire [31:0] uart_rdata, intc_rdata, tim_rdata, ps2_rdata, spi_rdata;
+  wire [31:0] uart_rdata, intc_rdata, tim_rdata, ps2_rdata, spi_rdata, mdc_rdata;
   wire        uart_rxr, uart_txr, ps2_rxr, irq;
   wire [1:0]  tim_ev;
   opc7_uart #(.DIV(UART_DIV)) uart(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h0), .wr(io_wr && dev == 4'h0),
@@ -278,6 +289,12 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
                                    .clk_oe(ps2_clk_oe), .dat_oe(ps2_dat_oe), .rx_ready(ps2_rxr));
   opc7_spi spi(.clk(clk), .rst(!rst_i_n), .rd(io_rd && dev == 4'h8), .wr(io_wr && dev == 4'h8), .a(io_a[0]),
                .wdata(io_wd[15:0]), .rdata(spi_rdata), .sck(sd_sck), .mosi(sd_mosi), .miso(sd_miso), .cs_n(sd_cs_n));
+  generate if (MDC) begin : mdc_on               // MDC 0: no co-processor (its addresses read 0)
+    opc7_mdc mdc(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h9), .a(io_a[3:0]), .wdata(io_wd),
+                 .rdata(mdc_rdata), .busy(mdc_busy));
+  end else begin : mdc_off
+    assign {mdc_rdata, mdc_busy} = 0;
+  end endgenerate
   opc7_intc #(.N(5), .EDGE(5'b00110)) intc(.clk(clk), .rst(!rst_i_n), .wr(io_wr && dev == 4'h5), .a(io_a[3:0]),
     .wdata(io_wd), .rdata(intc_rdata), .src({ps2_rxr, uart_txr, tim_ev, uart_rxr}), .irq(irq));
   // TIMER_KHZ: the clock the timers report, CLK_KHZ but for sys_tb's runs with a faster tick
@@ -300,7 +317,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
                          io_a[3:0] == 4'h2 ? {30'h0, wp_drop, wp} : io_a[3:0] == 4'h3 ? {30'h0, int2, int2_en} : 32'h0;
   wire [31:0] io_rdata = dev == 4'h0 ? uart_rdata : dev == 4'h1 ? gpio_rdata : dev == 4'h3 ? cc_rdata :
                            dev == 4'h5 ? intc_rdata : dev == 4'h6 ? tim_rdata : dev == 4'h7 ? ps2_rdata :
-                           dev == 4'h8 ? spi_rdata : 32'h0;
+                           dev == 4'h8 ? spi_rdata : dev == 4'h9 ? mdc_rdata : 32'h0;
   // the display
   wire [31:0] vid_rdata;
   generate if (VIDEO) begin : video
@@ -314,6 +331,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   always @(posedge clk)
     if (io_v) io_q <= io_rd ? io_rdata : 32'h0;   // 0 outside the decoded range
     else if (vid_w) io_q <= ior_sel ? ior_q : vid_rdata;
+    else if (mdc_w && !mdc_busy) io_q <= mdc_rdata;
 
   // the replies, from where each port's last request went
   assign din  = d_src_io ? io_q : ram_rd;

@@ -49,6 +49,13 @@ The dashed box is planned, not built. The drawing is made by `gen_diagram.py`.
 | `0x71` | PS/2 data | pop a byte | - |
 | `0x80` | SPI data (SD card) | the byte last received | a byte to send: starts an 8-bit transfer, which receives one too |
 | `0x81` | SPI control | bit 0: busy | bit 1: chip select; bits 15-8: the clock divider |
+| `0x90` | Multiply/divide unit: A | A | A, an operand |
+| `0x91, 0x92` | Multiply/divide unit: multiply | - | B: starts {HI, LO} := A * B, unsigned (0x91) or signed (0x92); 2 cycles |
+| `0x93, 0x94` | Multiply/divide unit: 64-bit divide | - | D: starts {HI, LO} / D, unsigned (0x93) or signed (0x94) |
+| `0x95, 0x96` | Multiply/divide unit: 32-bit divide | - | D: starts A / D, unsigned (0x95) or signed (0x96) |
+| `0x98, 0x99` | Multiply/divide unit: LO, HI | the product's low and high words, or the quotient and the remainder; the read waits (dwait) while the unit is busy | LO, HI |
+| `0x9A` | Multiply/divide unit: leading zeros | the number of leading zeros in A (32 if A is 0) | - |
+| `0x9F` | Multiply/divide unit: status | 0x4D44 in bits 31-16; bit 1: the last divide overflowed or divided by 0; bit 0: busy | - |
 | `0x40` | Display control (VIDEO) | as written; bit 31: vertical blanking | bit 0: on; bit 1: cursor shown; bits 6-4, 10-8, 14-12: foreground, background, border (R, G, B) |
 | `0x41` | Cursor (VIDEO) | as written | column + 256 * row (13 bits): the text position, and the 8 x 8 cell the cursor blinks in |
 | `0x1000-0x1FFF` | Frame, words (VIDEO) | 16 words a line, the leftmost pixel in bit 31 | the word |
@@ -95,6 +102,7 @@ Other I/O addresses read as 0 and ignore writes.
 
 - `opc7hsys.v`: the board-independent system, with ROM, RAM (block RAM or SDRAM, sharing it between the CPU's two ports), I/O decoding, GPIO and the break reset.
 - `sdram_ctrl.v`: the SDRAM controller (one word an access, closed page, refresh; at the CPU's clock or half of it, its timing worked out from the clock), and `sdram_model.v`, a model of the part for simulation that checks the command timing.
+- `opc7_mdc.v`: the multiply/divide unit (20/12/2026, MDC=1 by default; `mdc_tb.v` checks it against random operands): a 2-cycle multiply on four 18 x 18 DSP multipliers, and a divider that runs in the background, 6 cycles plus the quotient's bits rounded up to a byte (15 on average, at most 38). Signed divides truncate towards zero, the remainder taking the dividend's sign; dividing by 0 gives quotient 0, remainder the dividend, and the flag. The library's multiply and divide (`firmware/opc7sys_muldiv.s`) use it; OPC7's mulstep and divstep were taken out for it (with them, the Tang Nano missed 81 MHz).
 - `opc7_uart.v`: UART with FIFOs and a clock divider. `opc7_ps2.v`: the PS/2 keyboard's receiver, with `ps2_tb.v`. `opc7_spi.v`: the SD card's SPI master. `opc7_int.v`: the interrupt controller and timers.
 - `opc7_video.v`: the display, the frame RAM, VGA timing and I/O registers; `video_tb.v` rebuilds its picture from the sync edges and checks every pixel.
 - `tn20k_sys.v`: the Tang Nano top, with PLL, power-on reset, S1 reset and LEDs (LED 5 shows halted).

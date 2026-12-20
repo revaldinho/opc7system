@@ -11,3 +11,5 @@ date             cpu    version       LOGIC LOGIC%   LUT4 CCU2C PFUMX L6MUX    F
                                   pclk 117-141 MHz (64.8). Critical path: I-cache tag DP16KD (clk-to-q 5.8 ns), compare, way
                                   select, into the CPU's decode (ea_*), 16.5 ns.
 2026-12-13 17:40 sys    ffe54a1   the same with IC_HIT2 = DC_HIT2 = 1: clk 57.2-64.5 MHz; the path is the same but for the stall
+2026-12-20 21:00 sys    74497b5+  the same on the ULX3S with SD (abc9_delay_ecp5.scr): TRELLIS_COMB 8120, FF 1950, MULT18X18D 4;
+                                  60 MHz target, 16 seeds 62.0/66.4/69.3 (16 meet 60)

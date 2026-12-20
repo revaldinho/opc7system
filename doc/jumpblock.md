@@ -92,7 +92,10 @@ Slot addresses are 0x0800 + 32 x pack + n. Those marked *later* are reserved for
 A handler is called by the ROM's interrupt handler with `jsr r13`, r1 the source and interrupts
 off; it must clear its event (write its bit to the pending register, or read the UART for its
 sources), may change r1-r4 and the flags only, and returns with `mov pc, r13`. A source that comes
-without a handler is masked off.
+without a handler is masked off. A handler must not use the multiply/divide unit (I/O 0x90-0x9F): the
+program it interrupts may be between starting an operation and reading its result, and the library's
+multiply and divide rely on that. A handler that must use it first reads A, LO and HI (reading LO
+or HI waits for an operation in progress to finish), and writes them back before it returns.
 
 ### 0x0820 TXT: text screen (pack 1)
 

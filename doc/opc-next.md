@@ -208,6 +208,19 @@ small gain from them is worth having. The two options:
    system (OPC7HP on the ULX3S), with a DSP multiply and a 32-cycle divider first, and measure it on
    real programs before deciding.
 
+   **Done (20/12/2026): option 2.** The co-processor (`system/hardware/opc7_mdc.v`, I/O 0x90-0x9F) has
+   a 2-cycle multiply on four 18 x 18 DSPs, and a divider that runs in the background with early
+   termination: 6 cycles plus the quotient's bits rounded up to a byte, 15 on average. Suite cycles fell by
+   18% (geometric mean); `muldiv`-heavy programs ran 2.4-3x faster. On the ULX3S it costs no clock
+   (16 seeds at 60 MHz: median 64.3 MHz against 62.5). On the Tang it first cost about 5 MHz (median 79,
+   6 of 16 seeds meeting 81). `MULSTEP` and `DIVSTEP` were taken out of OPC7, which the unit replaces, so
+   OPC7 now has neither, the same as the successor; that alone gave the Tang nothing reliable (one build
+   met 81 in 28 of 32 runs, the same logic written differently in 4). What did: EA's and MEM's register
+   fields no longer zeroed into the flip-flops (yosys made them synchronous resets, which on Gowin
+   override the enable, putting the fetch's take signal on the reset pins), and yosys's LUT mapping for
+   delay without area recovery (`synthesis/abc9_delay.scr`). Then 31 of 32 Tang runs met 81 (medians 87.5
+   with the box, 88.2 without; best 94.1), and the ULX3S's median rose to 66.4.
+
 **Speed: the fetch loop.** (17/12/2026, measured on the ULX3S at 60 MHz, 16 seeds a build; the trial,
 `FETCH2` in `cpu/opc7hpcpu.v`, was not kept in the repository.) An extra fetch stage, FX, between the instruction port
 and decode, passed every CPU test (hazards, 13 programs, 101 runs with random waits, 60 with random

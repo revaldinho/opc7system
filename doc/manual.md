@@ -113,9 +113,6 @@ V has no predicate of its own. For signed comparisons, `scmp` sets S to the true
 | `0B` | `lsr rd, rs, imm` | {rd, C} ← {0, EAD} | S C Z |
 | `0D` | `asr rd, rs, imm` | {rd, C} ← {EAD[31], EAD} | S C Z |
 | `0E` | `rol rd, rs, imm` | {C, rd} ← {EAD, C} | S C Z |
-| **Multiply and divide steps (one bit each)** | | | |
-| `0F` | `mulstep rd, rs, imm` | rd ← {rd[30:0], 0} + (C ? EAD : 0) | S Z |
-| `17` | `divstep rd, rs, imm` | t = {rd, C}; t ≥ EAD: {C, rd} ← {1, t − EAD}, else {C, rd} ← {0, t[31:0]} | S C Z |
 | **Memory and I/O** | | | |
 | `1B` | `ld rd, rs, imm` | rd ← mem[EAD] | S Z |
 | `1F` | `lld rd, imm20` | rd ← mem[imm20] | S Z |
@@ -136,9 +133,8 @@ V has no predicate of its own. For signed comparisons, `scmp` sets S to the true
 - Flags not listed for an instruction keep their values. In particular, C and V change only where shown.
 - `add rd, rd` shifts left one place, with C taking the bit shifted out.
 - **bperm** builds each byte of the result from a 4-bit field of the selector, with byte 3 on the left. Bits 1 and 0 of a field pick a byte of rs, and bit 2 makes the byte zero. For example, `0x3210` leaves rs unchanged, `0x0123` reverses its bytes and `0x4441` moves byte 1 to byte 0 and clears the rest.
-- **mulstep** and **divstep** each do one bit of a software multiply or divide, the bit coming in through C. A 32-bit multiply is 32 × (`add m, m`; `mulstep p, b`), the multiplier's bits going into C from the top, and an unsigned divide is 32 × (`rol n, n`; `divstep r, d`) and a last `rol n, n`, the dividend's bits going out of n into C and the quotient bits in. `divstep` compares 33 bits, so it can also continue a longer division.
 - **bext** and **bdep** take a byte number from rd's bottom two bits, for a byte chosen at run time, where `bperm`'s selector is fixed in the instruction. With a byte address b in r1 (a word address times 4 plus the byte number), `asr r3, r1`; `asr r3, r3`; `ld r3, r3`; `bext r1, r3` reads byte b of memory. Writing one: `bdep` makes a mask of the byte's place (operand 255) and puts the new byte there, then `not`, `and` and `or` merge it into the word.
-- There are no unused opcodes.
+- Opcodes 0x0F and 0x17 are unused (they were `mulstep` and `divstep` until 20/12/2026). opc7hpcpu treats them as `mov`; don't rely on it. Multiply and divide are software loops, or the system's multiply/divide unit at I/O 0x90-0x9F.
 
 ## 1.7 Reset and interrupts
 
@@ -186,8 +182,8 @@ opc7cpu figures are for its default build. "Plus a fetch" is one cycle, which op
 ## 1.10 Changes from the original OPC7 specification
 
 - **scmp** (0x16) added for signed comparisons. The original table showed it as `cmp`.
-- **mulstep** (0x0F) and **divstep** (0x17), one bit of a multiply or divide, added 13/11/2026 in place of a hardware multiplier.
-- **bext** (0x14) and **bdep** (0x15), a byte chosen by a register, added 05/12/2026. With them every opcode is used.
+- **mulstep** (0x0F) and **divstep** (0x17), one bit of a multiply or divide, were added 13/11/2026 in place of a hardware multiplier, and taken out again 20/12/2026 for the system's multiply/divide unit: without them the Tang Nano 20K system with the unit builds at 81 MHz.
+- **bext** (0x14) and **bdep** (0x15), a byte chosen by a register, added 05/12/2026.
 - Predicate `001`, written `0.`, means never execute in all the CPUs, both emulators and the assembler. The original opc7cpu executed it.
 - `getpsr` used to clear C in the copy it read. It now reads the PSR as it is.
 - `in` sets S and Z from the value read, and `out` leaves the flags alone, the same as loads and stores.
@@ -200,14 +196,14 @@ opc7cpu figures are for its default build. "Plus a fetch" is one cycle, which op
 
 |   |   |   |   |
 |---|---|---|---|
-| [**ADD**](#add) Add | [**GETPSR**](#getpsr) Get processor status register | [**LSR**](#lsr) Logical shift right | [**PUTPSR**](#putpsr) Put processor status register |
-| [**AND**](#and) And | [**HALT**](#halt) Halt | [**LSTO**](#lsto) Long store | [**ROL**](#rol) Rotate left through carry |
-| [**ASR**](#asr) Arithmetic shift right | [**IN**](#in) Input | [**MOV**](#mov) Move | [**ROR**](#ror) Rotate right through carry |
-| [**BDEP**](#bdep) Byte deposit | [**JSR**](#jsr) Jump to subroutine | [**MOVT**](#movt) Move top | [**RTI**](#rti) Return from interrupt |
-| [**BEXT**](#bext) Byte extract | [**LD**](#ld) Load | [**MULSTEP**](#mulstep) Multiply step | [**SCMP**](#scmp) Signed compare |
-| [**BPERM**](#bperm) Byte permute | [**LJSR**](#ljsr) Long jump to subroutine | [**NOT**](#not) Not | [**STO**](#sto) Store |
-| [**CMP**](#cmp) Compare | [**LLD**](#lld) Long load | [**OR**](#or) Or | [**SUB**](#sub) Subtract |
-| [**DIVSTEP**](#divstep) Divide step | [**LMOV**](#lmov) Long move | [**OUT**](#out) Output | [**XOR**](#xor) Exclusive or |
+| [**ADD**](#add) Add | [**HALT**](#halt) Halt | [**LSTO**](#lsto) Long store | [**ROR**](#ror) Rotate right through carry |
+| [**AND**](#and) And | [**IN**](#in) Input | [**MOV**](#mov) Move | [**RTI**](#rti) Return from interrupt |
+| [**ASR**](#asr) Arithmetic shift right | [**JSR**](#jsr) Jump to subroutine | [**MOVT**](#movt) Move top | [**SCMP**](#scmp) Signed compare |
+| [**BDEP**](#bdep) Byte deposit | [**LD**](#ld) Load | [**NOT**](#not) Not | [**STO**](#sto) Store |
+| [**BEXT**](#bext) Byte extract | [**LJSR**](#ljsr) Long jump to subroutine | [**OR**](#or) Or | [**SUB**](#sub) Subtract |
+| [**BPERM**](#bperm) Byte permute | [**LLD**](#lld) Long load | [**OUT**](#out) Output | [**XOR**](#xor) Exclusive or |
+| [**CMP**](#cmp) Compare | [**LMOV**](#lmov) Long move | [**PUTPSR**](#putpsr) Put processor status register |   |
+| [**GETPSR**](#getpsr) Get processor status register | [**LSR**](#lsr) Logical shift right | [**ROL**](#rol) Rotate left through carry |   |
 
 ---
 
@@ -566,56 +562,6 @@ With `r15` as the destination it compares the next instruction's address and doe
 | `cmp r1, r0, 10` | `0610000A` | compare r1 with 10 |
 | `z.mov r3, r0, 1` | `40300001` | after it: r3 ← 1 if they were equal |
 | `nc.mov pc, r0, 0x200` | `A0F00200` | after it: jump if r1 < 10, unsigned |
-
-[↑ Instructions](#2-instruction-reference) · [↑ Contents](#contents)
-
----
-
-## DIVSTEP
-
-*Divide step · opcode 0x17*
-
-| | |
-|---|---|
-| **Function** | `t = {dst, C}; {C, dst} ← t ≥ EAD ? {1, t − EAD} : {0, t[31:0]}` |
-| **Assembler** | `[pred.]divstep dst, src[, imm]`: the immediate defaults to 0. One word. |
-
-#### Format
-
-![DIVSTEP: pred, opcode 10111, dst, src, imm16](img/manual/divstep-format.svg)
-
-#### Description
-
-One bit of a shift-and-subtract (restoring) divide. The destination, a partial remainder, is shifted left one place with C coming in at the bottom, giving a 33-bit value. If that is at least the source plus the immediate (unsigned), the operand is subtracted and C is set; otherwise it is kept and C is cleared. C is then the next quotient bit.
-
-An unsigned 32-bit divide: clear the remainder and C, then 32 times `rol n, n` (the quotient bit from C in at the bottom of n, the next dividend bit out of its top into C) and `divstep r, d`, and a last `rol n, n`. n then holds the quotient and r the remainder. The comparison is of 33 bits, so the same steps also continue a division of a longer dividend.
-
-#### Data paths
-
-![src to + imm16 to {dst, C} − EAD if ≥ to dst](img/manual/divstep-datapath.svg)
-
-#### Flags
-
-| V | SWI | EI | S | C | Z |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| – | – | – | • | • | • |
-
-• set; – unchanged. C = the quotient bit.
-
-#### Timing
-
-| Processor | Clock cycles |
-|---|---|
-| opc7cpu | 2 (EAD, EXEC); 3 after a store, a jump or a skipped instruction, which need a separate fetch. 1 if the predicate fails. |
-| opc7hpcpu | 1. The result reaches the next instruction's ALU operands without a wait. An instruction that needs it earlier, as an address, store data, a jump target, a bperm source or a source with a non-zero immediate, waits up to 2 cycles. This instruction's own source is needed early in the same way when its immediate is not zero. |
-
-#### Examples
-
-| Instruction | Word | Effect |
-|---|---|---|
-| `rol r1, r1` | `0E110000` | quotient bit in, next dividend bit out to C |
-| `divstep r3, r2` | `17320000` | r3 ← 2 × r3 + C, less r2 if that is ≥ r2; C ← the quotient bit |
-| `divstep r3, r0, 10` | `1730000A` | one bit of a divide by 10 |
 
 [↑ Instructions](#2-instruction-reference) · [↑ Contents](#contents)
 
@@ -1204,56 +1150,6 @@ After a `mov` of the low half, this completes a 32-bit constant.
 | `mov r1, r0, 0x5678` | `00105678` | r1 ← 0x00005678 |
 | `movt r1, r0, 0x1234` | `01101234` | r1 ← 0x12345678 |
 | `movt r2, r0` | `01200000` | clear the top half of r2 |
-
-[↑ Instructions](#2-instruction-reference) · [↑ Contents](#contents)
-
----
-
-## MULSTEP
-
-*Multiply step · opcode 0x0F*
-
-| | |
-|---|---|
-| **Function** | `dst ← {dst[30:0], 0} + (C ? src + imm16 : 0)` |
-| **Assembler** | `[pred.]mulstep dst, src[, imm]`: the immediate defaults to 0. One word. |
-
-#### Format
-
-![MULSTEP: pred, opcode 01111, dst, src, imm16](img/manual/mulstep-format.svg)
-
-#### Description
-
-One bit of a shift-and-add multiply. The destination is shifted left one place, and if C is set the source plus the immediate is added to it. C and V are left alone, so the next multiplier bit can come in through C.
-
-A product (the low 32 bits, the same for signed and unsigned operands) is formed from the top of the multiplier down: clear the product, then for each multiplier bit shift it into C with `add m, m` and do `mulstep p, b`. Skipping the multiplier's leading zero bytes first makes small multipliers quick.
-
-#### Data paths
-
-![src to + imm16 to dst×2 + (C ? EAD : 0) to dst](img/manual/mulstep-datapath.svg)
-
-#### Flags
-
-| V | SWI | EI | S | C | Z |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| – | – | – | • | – | • |
-
-• set; – unchanged. 
-
-#### Timing
-
-| Processor | Clock cycles |
-|---|---|
-| opc7cpu | 2 (EAD, EXEC); 3 after a store, a jump or a skipped instruction, which need a separate fetch. 1 if the predicate fails. |
-| opc7hpcpu | 1. The result reaches the next instruction's ALU operands without a wait. An instruction that needs it earlier, as an address, store data, a jump target, a bperm source or a source with a non-zero immediate, waits up to 2 cycles. This instruction's own source is needed early in the same way when its immediate is not zero. |
-
-#### Examples
-
-| Instruction | Word | Effect |
-|---|---|---|
-| `add r3, r3` | `08330000` | next multiplier bit (top first) to C |
-| `mulstep r1, r2` | `0F120000` | r1 ← 2 × r1 + (C ? r2 : 0) |
-| `mulstep r1, r0, 10` | `0F10000A` | r1 ← 2 × r1 + (C ? 10 : 0) |
 
 [↑ Instructions](#2-instruction-reference) · [↑ Contents](#contents)
 

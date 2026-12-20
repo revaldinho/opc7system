@@ -1,0 +1,4 @@
+# abc9_delay.scr (20/12/2026): build_sys.sh ABC_SCRIPT for the Tang Nano (synth_gowin uses -W 500): yosys's abc9 script
+# with the LUT mapping (&if) for delay only, without area recovery (-F 0 -A 0), so that no path is mapped deeper
+# than it need be; the default recovers area up to the longest path's delay. abc9_delay_ecp5.scr: the same, -W 300
+&scorr; &sweep; &dc2; &dch -f -r; &ps; &if -W 500 -F 0 -A 0 -v; &ps -l

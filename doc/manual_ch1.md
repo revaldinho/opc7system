@@ -92,9 +92,6 @@ V has no predicate of its own. For signed comparisons, `scmp` sets S to the true
 | `0B` | `lsr rd, rs, imm` | {rd, C} ← {0, EAD} | S C Z |
 | `0D` | `asr rd, rs, imm` | {rd, C} ← {EAD[31], EAD} | S C Z |
 | `0E` | `rol rd, rs, imm` | {C, rd} ← {EAD, C} | S C Z |
-| **Multiply and divide steps (one bit each)** | | | |
-| `0F` | `mulstep rd, rs, imm` | rd ← {rd[30:0], 0} + (C ? EAD : 0) | S Z |
-| `17` | `divstep rd, rs, imm` | t = {rd, C}; t ≥ EAD: {C, rd} ← {1, t − EAD}, else {C, rd} ← {0, t[31:0]} | S C Z |
 | **Memory and I/O** | | | |
 | `1B` | `ld rd, rs, imm` | rd ← mem[EAD] | S Z |
 | `1F` | `lld rd, imm20` | rd ← mem[imm20] | S Z |
@@ -115,9 +112,8 @@ V has no predicate of its own. For signed comparisons, `scmp` sets S to the true
 - Flags not listed for an instruction keep their values. In particular, C and V change only where shown.
 - `add rd, rd` shifts left one place, with C taking the bit shifted out.
 - **bperm** builds each byte of the result from a 4-bit field of the selector, with byte 3 on the left. Bits 1 and 0 of a field pick a byte of rs, and bit 2 makes the byte zero. For example, `0x3210` leaves rs unchanged, `0x0123` reverses its bytes and `0x4441` moves byte 1 to byte 0 and clears the rest.
-- **mulstep** and **divstep** each do one bit of a software multiply or divide, the bit coming in through C. A 32-bit multiply is 32 × (`add m, m`; `mulstep p, b`), the multiplier's bits going into C from the top, and an unsigned divide is 32 × (`rol n, n`; `divstep r, d`) and a last `rol n, n`, the dividend's bits going out of n into C and the quotient bits in. `divstep` compares 33 bits, so it can also continue a longer division.
 - **bext** and **bdep** take a byte number from rd's bottom two bits, for a byte chosen at run time, where `bperm`'s selector is fixed in the instruction. With a byte address b in r1 (a word address times 4 plus the byte number), `asr r3, r1`; `asr r3, r3`; `ld r3, r3`; `bext r1, r3` reads byte b of memory. Writing one: `bdep` makes a mask of the byte's place (operand 255) and puts the new byte there, then `not`, `and` and `or` merge it into the word.
-- There are no unused opcodes.
+- Opcodes 0x0F and 0x17 are unused (they were `mulstep` and `divstep` until 20/12/2026). opc7hpcpu treats them as `mov`; don't rely on it. Multiply and divide are software loops, or the system's multiply/divide unit at I/O 0x90-0x9F.
 
 ## 1.7 Reset and interrupts
 
@@ -165,8 +161,8 @@ opc7cpu figures are for its default build. "Plus a fetch" is one cycle, which op
 ## 1.10 Changes from the original OPC7 specification
 
 - **scmp** (0x16) added for signed comparisons. The original table showed it as `cmp`.
-- **mulstep** (0x0F) and **divstep** (0x17), one bit of a multiply or divide, added 13/11/2026 in place of a hardware multiplier.
-- **bext** (0x14) and **bdep** (0x15), a byte chosen by a register, added 05/12/2026. With them every opcode is used.
+- **mulstep** (0x0F) and **divstep** (0x17), one bit of a multiply or divide, were added 13/11/2026 in place of a hardware multiplier, and taken out again 20/12/2026 for the system's multiply/divide unit: without them the Tang Nano 20K system with the unit builds at 81 MHz.
+- **bext** (0x14) and **bdep** (0x15), a byte chosen by a register, added 05/12/2026.
 - Predicate `001`, written `0.`, means never execute in all the CPUs, both emulators and the assembler. The original opc7cpu executed it.
 - `getpsr` used to clear C in the copy it read. It now reads the PSR as it is.
 - `in` sets S and Z from the value read, and `out` leaves the flags alone, the same as loads and stores.

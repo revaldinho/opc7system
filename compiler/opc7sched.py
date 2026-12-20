@@ -20,7 +20,7 @@ Dependencies within a block:
   ld/sto through r11 (the frame) or r12 (the globals) with integer offsets, that register not
   written between them in the original order, and the offsets differ
 - flags: nearly every instruction sets them (all but sto, lsto, out), so they are a resource only
-  where they are read: by a predicated instruction, rol, ror, mulstep and divstep, and at the
+  where they are read: by a predicated instruction, rol and ror, and at the
   block's end (they may be live after it). A reader keeps its writer before it, no other writer may
   come between them, and the block's last writer stays last.
 
@@ -30,11 +30,11 @@ dependencies are done, the one that can issue earliest, ties to the original ord
 '''
 import re
 
-OPS = "mov movt xor and or not cmp sub add bperm ror lsr jsr asr rol mulstep halt rti putpsr getpsr bext bdep scmp divstep out in sto ld ljsr lmov lsto lld".split()
+OPS = "mov movt xor and or not cmp sub add bperm ror lsr jsr asr rol halt rti putpsr getpsr bext bdep scmp out in sto ld ljsr lmov lsto lld".split()
 LONG = {"ljsr", "lmov", "lsto", "lld"}
 BARRIER = {"jsr", "ljsr", "halt", "rti", "putpsr", "getpsr", "in", "out"}
-READS_D = {"movt", "xor", "and", "or", "cmp", "scmp", "sub", "add", "mulstep", "divstep", "bext", "bdep"}
-READS_C = {"rol", "ror", "mulstep", "divstep"}
+READS_D = {"movt", "xor", "and", "or", "cmp", "scmp", "sub", "add", "bext", "bdep"}
+READS_C = {"rol", "ror"}
 NO_FLAGS = {"sto", "lsto", "out"}
 INSN = re.compile(r'^\s+(?:(1|0|z|nz|c|nc|mi|pl)\.)?([a-z]+[0-9]*)\s+(.*)$')
 REG = re.compile(r'^(r\d+|pc|psr)$')

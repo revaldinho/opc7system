@@ -2383,7 +2383,7 @@ AND asmstmt() BE
       ptr := ptr + 1
       UNLESS asmname(name) DO error(0, "Bad mnemonic")
     }
-    { LET m = "mov movt xor and or not cmp sub add bperm ror lsr jsr asr rol mulstep halt rti putpsr getpsr bext bdep scmp divstep out in sto ld ljsr lmov lsto lld "
+    { LET m = "mov movt xor and or not cmp sub add bperm ror lsr jsr asr rol - halt rti putpsr getpsr bext bdep scmp - out in sto ld ljsr lmov lsto lld "   // the opcodes in order: 0x0F and 0x17 free (mulstep, divstep until 20/12/2026)
       LET i, k = 1, 0
       WHILE i <= m%0 & op < 0 DO
       { LET j = 1

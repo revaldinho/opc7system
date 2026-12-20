@@ -46,6 +46,7 @@ w=$w${TAG:+.$TAG}      # TAG: a build directory of its own; SYSPARAMS: opc7hsys 
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}
 [ $p = loader ] || [ -n "$BRAM" ] || { echo "the SDRAM can't be loaded from a bitstream: build the loader, or use BRAM=1"; exit 2; }
 [ $p = loader ] || [ -e $sys/build/$p/$p.hex ] || { echo "run ../../system/sysrun.sh $p first"; exit 2; }
+abc=${ABC_SCRIPT-$d/../abc9_delay.scr}; [ -n "$abc" ] && abc=$(readlink -f "$abc")   # (relative to where the script was run)
 mkdir -p $w; cd $w
 cat $opc/include/opc7/macros.s $sys/firmware/opc7sys_defs.s $sys/firmware/opc7sys_slots.s $sys/firmware/opc7sys_loader.s $sys/firmware/opc7sys_boot.s $sys/firmware/opc7sys_rom.s $sys/firmware/opc7sys_screen.s $sys/firmware/opc7sys_km.s $sys/firmware/opc7sys_sd.s $sys/firmware/opc7sys_font.s $sys/firmware/opc7sys_keys.s $sys/firmware/opc7sys_strings.s $sys/firmware/opc7sys_jump.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
@@ -55,7 +56,12 @@ if [ $p = loader ]; then
 else
   python3 $sys/sysimg.py $sys/build/$p/$p.hex rom.hex ram.hex 14 --rom loader.hex || exit 1
 fi
-yosys -q -l synth.log -p "read_verilog -DGOWIN ${BRAM:+-DBRAM_ONLY} ${VIDEO:+-DVIDEO_PINS} $d/tn20k_sys.v $d/tn20k_pll.v $sys/hardware/opc7hsys.v $sys/hardware/opc7_uart.v $sys/hardware/sdram_ctrl.v $sys/hardware/opc7_cache.v $sys/hardware/opc7_memsys.v $sys/hardware/opc7_video.v $sys/hardware/opc7_int.v $sys/hardware/opc7_ps2.v $sys/hardware/opc7_spi.v $cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv ${VIDEO:+-set VIDEO 1 -set VMODE ${VMODE:-1}} tn20k_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} synth_gowin -family gw2a $opts -top tn20k_sys -json sys.json" > /dev/null || { tail synth.log; exit 1; }
+# ABC_SCRIPT: the ABC9 script for the LUT mapping (synth_gowin's map_luts with abc9 -script), by default
+# ../abc9_delay.scr (20/12/2026): every path mapped for delay, without area recovery (Tang Nano: 28 -> 31 of 32 runs
+# meeting 81 MHz, +8% LUTs; ULX3S: median 64.9 -> 66.4 MHz, +29%). ABC_SCRIPT= (empty) keeps synth_gowin's own mapping.
+synth="synth_gowin -family gw2a $opts -top tn20k_sys -json sys.json"
+[ -n "$abc" ] && synth="synth_gowin -family gw2a $opts -top tn20k_sys -run :map_luts; sort; read_verilog -icells -lib -specify -DTIMING=1 +/abc9_model.v; abc9 -maxlut 4 -script $abc; clean; synth_gowin -family gw2a $opts -top tn20k_sys -run map_cells: -json sys.json"
+yosys -q -l synth.log -p "read_verilog -DGOWIN ${BRAM:+-DBRAM_ONLY} ${VIDEO:+-DVIDEO_PINS} $d/tn20k_sys.v $d/tn20k_pll.v $sys/hardware/opc7hsys.v $sys/hardware/opc7_uart.v $sys/hardware/sdram_ctrl.v $sys/hardware/opc7_cache.v $sys/hardware/opc7_memsys.v $sys/hardware/opc7_video.v $sys/hardware/opc7_int.v $sys/hardware/opc7_ps2.v $sys/hardware/opc7_spi.v $sys/hardware/opc7_mdc.v $cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RATIO $ratio -set CAP_T $cap -set PLL_IDIV $idiv -set PLL_FBDIV $fbdiv -set PLL_ODIV $odiv ${VIDEO:+-set VIDEO 1 -set VMODE ${VMODE:-1}} tn20k_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} $synth" > /dev/null || { tail synth.log; exit 1; }
 # nextpnr must have commit 538fd34c (19/11/2026): before it the caches' addresses were not timed.
 cst=$d/tn20k_sys.cst; [ -z "$VIDEO" ] || { cat $d/tn20k_sys.cst $d/tn20k_video.cst > sys.cst; cst=$PWD/sys.cst; }
 # with the display in VMODE 1 there are two clocks, unrelated, so nextpnr checks each alone, both at MHZ

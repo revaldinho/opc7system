@@ -1,0 +1,2 @@
+# abc9_delay_ecp5.scr: abc9_delay.scr for the ULX3S (synth_ecp5 uses -W 300)
+&scorr; &sweep; &dc2; &dch -f -r; &ps; &if -W 300 -F 0 -A 0 -v; &ps -l

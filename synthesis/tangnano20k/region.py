@@ -14,3 +14,13 @@ for name, cell in ctx.cells:
     if name.startswith(core) and (cell.type.startswith('DFF') or cell.type in ('DP', 'SP', 'SDP', 'RAM16SDP4')):
         ctx.constrainCellToRegion(name, 'core'); n += 1
 print('region core %s: %d cells' % (box, n), flush=True)
+# The multiply and divide co-processor (20/12/2026) in a box of its own below, around the DSP row at 36
+# (the other is row 18, in the core's box, where the unit's logic crowded the CPU's): its flip-flops and
+# multipliers. MDCBOX as BOX.
+mbox = tuple(int(v) for v in os.environ.get('MDCBOX', '1,32,36,45').split(','))
+ctx.createRectangularRegion('mdc', *mbox)
+n = 0
+for name, cell in ctx.cells:
+    if name.startswith('sys.mdc_on.') and (cell.type.startswith('DFF') or cell.type.startswith('MULT')):
+        ctx.constrainCellToRegion(name, 'mdc'); n += 1
+print('region mdc %s: %d cells' % (mbox, n), flush=True)
