@@ -9,7 +9,7 @@
   ../software/opc7sys_slots.h  the same addresses for BCPL (GET by opc7sys.h)
 
 Run it after changing the table: python3 mkjump.py. A call's routine is the label pack_name in lower
-case (txt_output for TXT OUTPUT), in firmware/opc7sys_rom.s, opc7sys_screen.s, opc7sys_km.s or opc7sys_sd.s. New calls go at the end of their
+case (txt_output for TXT OUTPUT), in firmware/opc7sys_rom.s, opc7sys_screen.s, opc7sys_colour.s, opc7sys_km.s or opc7sys_sd.s. New calls go at the end of their
 pack, so that no slot moves; k, a vector's number, is the call's place in the whole table (the vectors
 are reset to these at reset and at each g, by jb_init).
 '''
@@ -21,9 +21,10 @@ TABLE = [   # (pack number, pack, [calls])
                 'SET_VECTOR', 'SET_INTERRUPT']),
     (1, 'TXT', ['OUTPUT', 'CLEAR', 'DRAW_CHAR', 'SCROLL', 'SET_CURSOR', 'GET_CURSOR', 'CUR_ON', 'CUR_OFF',
                 'SET_COLOURS', 'GET_COLOURS', 'OUTPUT_RAW', 'SET_MATRIX', 'GET_MATRIX',
-                'SET_INVERSE']),   # (OUTPUT_RAW: 09/12/2026; MATRIX: 14/12; INVERSE: 16/12)
+                'SET_INVERSE', 'SET_PEN', 'SET_PAPER', 'GET_PEN']),   # (OUTPUT_RAW: 09/12/2026; MATRIX: 14/12; INVERSE: 16/12; PEN: 21/12)
     (2, 'GRA', ['PLOT', 'TEST', 'LINE', 'FILL_RECT', 'FILL_TRIANGLE', 'SET_PEN', 'GET_PEN']),   # (fills, pen: 05/12/2026)
-    (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK', 'SET_MODE', 'GET_MODE', 'MODE_INFO']),   # (modes: 05/12/2026)
+    (3, 'SCR', ['PRESENT', 'ON', 'OFF', 'WAIT_FLYBACK', 'SET_MODE', 'GET_MODE', 'MODE_INFO',
+                'SET_SCREENS', 'GET_SCREENS', 'SET_INK', 'GET_INK', 'SET_BORDER', 'SET_FLASHING']),   # (modes: 05/12/2026; colour: 21/12)
     (4, 'KM',  ['READ_CHAR', 'WAIT_CHAR', 'TEST_ESCAPE', 'GET_SHIFT', 'FLUSH', 'TEST_KEY']),   # the keyboard (30/11/2026; TEST_KEY 14/12)
     (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
     (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),

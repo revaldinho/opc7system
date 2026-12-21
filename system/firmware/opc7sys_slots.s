@@ -23,6 +23,9 @@
         EQU     TXT_SET_MATRIX,    0x082B
         EQU     TXT_GET_MATRIX,    0x082C
         EQU     TXT_SET_INVERSE,   0x082D
+        EQU     TXT_SET_PEN,       0x082E
+        EQU     TXT_SET_PAPER,     0x082F
+        EQU     TXT_GET_PEN,       0x0830
         EQU     GRA_PLOT,          0x0840
         EQU     GRA_TEST,          0x0841
         EQU     GRA_LINE,          0x0842
@@ -37,6 +40,12 @@
         EQU     SCR_SET_MODE,      0x0864
         EQU     SCR_GET_MODE,      0x0865
         EQU     SCR_MODE_INFO,     0x0866
+        EQU     SCR_SET_SCREENS,   0x0867
+        EQU     SCR_GET_SCREENS,   0x0868
+        EQU     SCR_SET_INK,       0x0869
+        EQU     SCR_GET_INK,       0x086A
+        EQU     SCR_SET_BORDER,    0x086B
+        EQU     SCR_SET_FLASHING,  0x086C
         EQU     KM_READ_CHAR,      0x0880
         EQU     KM_WAIT_CHAR,      0x0881
         EQU     KM_TEST_ESCAPE,    0x0882
@@ -62,4 +71,4 @@
         EQU     SD_STATUS,         0x0902
         EQU     SD_WRITE_BLOCK,    0x0903
         EQU     JB_BCPL,           0x09E0    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)
-        EQU     JB_N,              61          # the number of vectors
+        EQU     JB_N,              70          # the number of vectors

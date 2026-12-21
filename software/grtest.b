@@ -36,11 +36,12 @@ AND spans(v) = VALOF
 
 LET start() = VALOF
 { LET v = VEC 5
+  LET colour = (inw(#x46) & 255) > 1
   initstreams()
   check("mode info 0", scrmodeinfo(0, v), TRUE)
   check("width", v!0, 512); check("height", v!1, 256); check("bits", v!2, 1)
-  check("mode info 1", scrmodeinfo(1, v), FALSE)
-  check("set mode 1", scrsetmode(1), FALSE)
+  check("mode info 1", scrmodeinfo(1, v), colour)                 // (the ULX3S's colour display has it: colrom.b)
+  check("set mode 1", scrsetmode(1), colour)
   check("set mode 0", scrsetmode(0), TRUE)
   check("get mode", scrgetmode(), 0)
   check("cleared", count(0, 0, 511, 255), 0)

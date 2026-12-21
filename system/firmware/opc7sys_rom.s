@@ -240,11 +240,6 @@ ji_v:   ld      r3, r1, jb_defaults - TBL   # (the copy in RAM)
         mov     r1, r0, 1
         lsto    r1, CON_OUT
         lsto    r0, CLI_RUN            # no CLI: a program's end halts
-        lsto    r0, SCR_MODE           # mode 0, the pen colour 1 stored (it sets pixels)
-        mov     r1, r0, 1
-        lsto    r1, GRA_COL
-        lsto    r0, GRA_ACT
-        lsto    r1, GRA_OP
         mov     r1, r0, 0x12           # the tick and the keyboard alone, before the handlers go
         out     r1, r0, INT_MASK
         PUSH    (r13)
@@ -261,6 +256,31 @@ ji_h:   sto     r0, r2
         lsto    r0, TXT_INV            # text not inverse
         lmov    r1, int2_handler
         lsto    r1, INT2_V
+        # the screen in mode 0 (21/12/2026; opc7sys_screen.s's mode_set): its shape and pens; with the colour display, a
+        # program's other mode, screens or scrolling undone, and the screen cleared if there were any
+        PUSH    (r4)
+        PUSH    (r5)
+        PUSH    (r6)
+        PUSH    (r7)
+        PUSH    (r13)
+        in      r4, r0, VID_MODE       # (0 without the colour display)
+        in      r1, r0, VID_DSTART
+        or      r4, r1
+        in      r1, r0, VID_WSTART
+        or      r4, r1
+        PUSH    (r4)
+        mov     r1, r0
+        mov     r7, r0
+        jsr     r6, r0, mode_dims
+        jsr     r13, r0, mode_set
+        POP     (r4)
+        cmp     r4, r0
+        nz.ljsr r13, txt_clear
+        POP     (r13)
+        POP     (r7)
+        POP     (r6)
+        POP     (r5)
+        POP     (r4)
         mov     pc, r13
 
         # ---------------------------------------------------------------- interrupts

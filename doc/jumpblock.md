@@ -25,7 +25,7 @@ each call in the CPC Firmware Guide's style with examples for BASIC's assembler,
   addresses for assembler (`firmware/opc7sys_slots.s`, assembled with the ROM and every program) and for
   BCPL (`software/opc7sys_slots.h`), so they can't disagree.
 
-## The system space (0xFFF00-0xFFFFF)
+## The system space (0xFFE00-0xFFFFF)
 
 | Words | Use |
 |---|---|
@@ -45,11 +45,18 @@ each call in the CPC Firmware Guide's style with examples for BASIC's assembler,
 | 0xFFF2D-34 | KM_KEYS: the keys held, a bit a key number (KM TEST KEY, 14/12/2026) |
 | 0xFFF35 | TXT_INV: text's background, 0 or all ones (TXT SET INVERSE, 16/12/2026) |
 | 0xFFF36-3F | free, for more variables |
-| 0xFFF40-0xFFF7F | the vectors (64: 56 calls now) |
+| 0xFFF40-0xFFF7F | unused: the vectors until 21/12/2026 (an older CLI.BIN saves and restores them, harmlessly) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
+| 0xFFE00-0xFFE7F | the vectors (128: 70 calls now; at 0xFFF40, 64 of them, until 21/12/2026) |
+| 0xFFE80 | SCR_COL: 1 if the colour display's routines are in use (21/12/2026) |
+| 0xFFE81-84 | SCR_COLS, SCR_ROWS, SCR_H, SCR_BPP: the mode's text columns and rows, height, bits a pixel |
+| 0xFFE85-86 | TXT_PEN, TXT_PAPER: text's inks (TXT SET PEN, TXT SET PAPER) |
+| 0xFFE87 | SCR_TOP: how far text has scrolled the colour display's screens |
+| 0xFFE88-89 | SCR_SHOWN, SCR_DRAWN: the screens shown and drawn (SCR SET SCREENS) |
+| 0xFFE8A-FF | free, for more variables |
 
-They are all in `system/firmware/opc7sys_defs.s`, with the I/O ports. If the space fills, it grows down to
-0xFFE00 and the program stack starts at 0xFFDFF.
+They are all in `system/firmware/opc7sys_defs.s`, with the I/O ports. The space grew down to 0xFFE00 for the colour
+display (21/12/2026), and the program stack now starts at 0xFFDFF (0xFFEFF before).
 
 ## How a call is made
 

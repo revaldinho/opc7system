@@ -13,7 +13,8 @@
         # TXT OUTPUT (09/12/2026): TXT OUTPUT RAW, through its slot (so redirecting that redirects both),
         # keeping every register but the flags, as the CPC's TXT OUTPUT does: for assembler, and CON WRCH
 txt_output:
-        mov     r14, r14, -7
+        mov     r14, r14, -8
+        sto     r7, r14, 8
         sto     r1, r14, 1
         sto     r2, r14, 2
         sto     r3, r14, 3
@@ -29,12 +30,15 @@ txt_output:
         ld      r5, r14, 5
         ld      r6, r14, 6
         ld      r13, r14, 7
-        mov     r14, r14, 7
+        ld      r7, r14, 8
+        mov     r14, r14, 8
         mov     pc, r13
         # TXT OUTPUT RAW: r1 a character: 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; other
         # codes below 32 nothing; the rest drawn, wrapping and scrolling. Uses r1-r6 (BCPL's SCREEN: calls
         # this one, keeping nothing itself; TXT OUTPUT until 09/12/2026)
 txt_output_raw:
+        lld     r7, SCR_COL                     # the colour display: opc7sys_colour.s's
+        nz.mov  pc, r0, c_output_raw
         and     r1, r0, 0xFF
         in      r4, r0, VID_CUR
         cmp     r1, r0, 32
@@ -136,6 +140,8 @@ glyph:
         mov     pc, r13
 
 txt_draw_char:                                  # r1 any character (0-255), r2 col, r3 row: the cursor left alone
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_draw_char
         bperm   r4, r3, 0x4404                  # row * 256
         and     r2, r0, 0x3F
         add     r4, r2
@@ -144,6 +150,8 @@ txt_draw_char:                                  # r1 any character (0-255), r2 c
         mov     pc, r0, glyph                   # (returns to r13)
 
 txt_clear:                                      # the screen cleared, the cursor to the top left
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_clear
         out     r0, r0, VID_CUR
         mov     r1, r0, 0x1000
         lld     r3, TXT_INV                     # (to the background)
@@ -152,6 +160,8 @@ txt_clear:                                      # the screen cleared, the cursor
 
         # TXT SCROLL: up a text line, the bottom one cleared. 31 text lines are 3968 words, four at a time
 txt_scroll:
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_scroll
         mov     r1, r0
 ss_l:   in      r2, r1, 0x1080
         in      r3, r1, 0x1081
@@ -170,6 +180,8 @@ ss_l:   in      r2, r1, 0x1080
         mov     pc, r0, fill_go
 
 txt_set_cursor:                                 # r1 col (0-63), r2 row (0-31)
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_set_cursor
         bperm   r2, r2, 0x4404
         and     r2, r0, 0x1F00
         and     r1, r0, 0x3F
@@ -275,10 +287,27 @@ txt_get_matrix:
         SEC     ()
         mov     pc, r13
 
+        # TXT SET PEN, SET PAPER (21/12/2026): r1 the ink of text, and of its background (0-15; the colour display's,
+        # cleared and scrolled to the paper). The Tang Nano's display hasn't them: TXT SET INVERSE is its way.
+txt_set_pen:
+        and     r1, r0, 15
+        lsto    r1, TXT_PEN
+        mov     pc, r13
+txt_set_paper:
+        and     r1, r0, 15
+        lsto    r1, TXT_PAPER
+        mov     pc, r13
+txt_get_pen:                                    # r1 the pen, r2 the paper
+        lld     r1, TXT_PEN
+        lld     r2, TXT_PAPER
+        mov     pc, r13
+
         # ---------------------------------------------------------------- GRA: graphics
         # GRA PLOT: r1 x (0-511), r2 y (0-255), r3 the mode: 0 clear, 2 invert, 4 the pen (GRA SET PEN), 5
         # nothing, else set (so BCPL's TRUE sets); a point off the frame is left out. Uses r1-r5.
 gra_plot:
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_plot
         mov     r5, r13
         # plot_core (link r5): the same, using r1-r4
 plot_core:
@@ -321,6 +350,8 @@ pl_clr: not     r1, r1
         mov     pc, r5
 
 gra_test:                                       # r1 x, r2 y: r1 := 1 if the pixel is set, else 0 (0 off the frame)
+        lld     r7, SCR_COL                     # (the colour display: its ink)
+        nz.mov  pc, r0, c_test
         cmp     r1, r0, 512
         c.mov   pc, r0, gt_no
         cmp     r2, r0, 256
@@ -350,6 +381,8 @@ gt_no:  mov     r1, r0
         # GRA LINE: r1 x0, r2 y0, r3 x1, r4 y1, r5 as GRA PLOT's r3: every point from x0, y0 to x1, y1
         # (Bresenham's; the points off the frame left out). r8-r12 used, on the stack.
 gra_line:
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_line
         lmov    r6, plot_core
         # line_core (link r13): the same, but each point given to the routine at r6 (link r5, r1 x, r2 y,
         # r3 the r5 given here; it may change r1-r4): plot_core, or tri_rec for a triangle's edges
@@ -445,6 +478,8 @@ sp_l:   mov     r1, r6
         # GRA FILL RECT: r1 x, r2 y, r3 w, r4 h, r5 the mode (as GRA PLOT's r3): the w x h points from x, y
         # (the frame's part of them; none if w or h is 0 or less). r8-r10 used, on the stack.
 gra_fill_rect:
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_fill_rect
         cmp     r3, r0, 1
         mi.mov  pc, r13
         cmp     r4, r0, 1
@@ -482,6 +517,8 @@ fr_l:   ld      r1, r14, 2
         # GRA LINE's are, each point giving its row's least and greatest x in a table on the stack (2
         # words a row, 512 in all), then each row's span is plotted. r8-r12 used, on the stack.
 gra_fill_triangle:
+        lld     r7, SCR_COL
+        nz.mov  pc, r0, c_fill_triangle
         PUSH    (r8)
         PUSH    (r9)
         PUSH    (r13)
@@ -604,42 +641,338 @@ sf_out: in      r1, r0, VID_CTL
         pl.mov  pc, r0, sf_out
         mov     pc, r13
 
-        # The screen's modes (05/12/2026): this build has mode 0 only, 512 x 256 with one bit a pixel (64 x
-        # 32 characters). A build with more frame memory (the ECP5's) would have more; programs ask SCR
-        # MODE INFO rather than assume.
-scr_set_mode:                                   # r1 mode: r1 1, C set, the screen cleared and the pen reset;
-        cmp     r1, r0                          # a mode the build hasn't: r1 0, C clear, nothing done
-        z.mov   pc, r0, sm_ok
-        mov     r1, r0
+        # The screen's modes (05/12/2026; the colour display's 21/12/2026, ../../doc/colour.md): mode 0, 512 x 256 with one
+        # bit a pixel (64 x 32 characters), on every display; with the ULX3S's colour display, modes 1-7 too (VID_CAP's
+        # low byte: how many). Programs ask SCR MODE INFO rather than assume.
+        # mode_dims (link r6): r1 a mode := its width, r2 height, r3 bits a pixel, C set; not a mode here: 0s, C
+        # clear. Uses r4.
+mode_dims:
+        in      r4, r0, VID_CAP
+        and     r4, r0, 0xFF
+        z.mov   r4, r0, 1                       # (0 without the colour display: mode 0 only)
+        cmp     r1, r4                          # unsigned: negative ones too
+        c.mov   pc, r0, md_no
+        mov     r4, r1
+        mov     r1, r0, 512
+        mov     r2, r0, 256
+        mov     r3, r0, 1
+        cmp     r4, r0
+        z.mov   pc, r0, md_ok
+        mov     r3, r0, 4                       # 1: 512 x 256, 16 colours
+        cmp     r4, r0, 1
+        z.mov   pc, r0, md_ok
+        mov     r1, r0, 320
+        mov     r3, r0, 2                       # 2: 320 x 256, 4
+        cmp     r4, r0, 2
+        z.mov   pc, r0, md_ok
+        mov     r3, r0, 4                       # 3: 320 x 256, 16
+        cmp     r4, r0, 3
+        z.mov   pc, r0, md_ok
+        mov     r1, r0, 160                     # 4: 160 x 256, 16
+        cmp     r4, r0, 4
+        z.mov   pc, r0, md_ok
+        mov     r1, r0, 640
+        mov     r2, r0, 400
+        mov     r3, r0, 1                       # 5: 640 x 400, 2
+        cmp     r4, r0, 5
+        z.mov   pc, r0, md_ok
+        mov     r3, r0, 2                       # 6: 640 x 400, 4
+        cmp     r4, r0, 6
+        z.mov   pc, r0, md_ok
+        mov     r2, r0, 200                     # 7: 640 x 200, 16
+        mov     r3, r0, 4
+md_ok:  cmp     r1, r0, 1                       # C set
+        mov     pc, r6
+md_no:  mov     r1, r0
+        mov     r2, r0
+        mov     r3, r0
         add     r0, r0                          # C clear
-        mov     pc, r13
-sm_ok:  lsto    r1, SCR_MODE
+        mov     pc, r6
+
+        # mode_set (link r13): mode r7, of r1 x r2 pixels, r3 bits a pixel (mode_dims'), as SCR SET MODE leaves it but
+        # not cleared: the shape, the first screen shown and drawn, text not inverse and white on ink 0, the pen white
+        # and stored; with the colour display, SCR_COL set, the mode and starts in it, and the inks the BBC's for the
+        # depth (in mode 0, inks 0 and 1 the control register's colours, as on the Tang Nano). Uses r1-r6.
+mode_set:
+        lsto    r7, SCR_MODE
+        lsr     r1, r1
+        lsr     r1, r1
+        lsr     r1, r1
+        lsto    r1, SCR_COLS
+        lsto    r2, SCR_H
+        lsr     r2, r2
+        lsr     r2, r2
+        lsr     r2, r2
+        lsto    r2, SCR_ROWS
+        lsto    r3, SCR_BPP
         lsto    r0, TXT_INV
-        mov     r1, r0, 1
-        lsto    r1, GRA_COL
+        lsto    r0, SCR_TOP
+        lsto    r0, SCR_SHOWN
+        lsto    r0, SCR_DRAWN
+        lsto    r0, TXT_PAPER
         lsto    r0, GRA_ACT
+        mov     r1, r0, 1                       # white: ink 1, 3 or 7 (2, 4 or 16 colours)
+        cmp     r3, r0, 2
+        z.mov   r1, r0, 3
+        cmp     r3, r0, 4
+        z.mov   r1, r0, 7
+        lsto    r1, TXT_PEN
+        lsto    r1, GRA_COL
+        mov     r1, r0, 1
         lsto    r1, GRA_OP
-        PUSH    (r13)
-        jsr     r13, r0, txt_clear
+        in      r1, r0, VID_CAP
+        cmp     r1, r0
+        nz.mov  r1, r0, 1
+        lsto    r1, SCR_COL
+        cmp     r1, r0
+        z.mov   pc, r13                         # the Tang Nano's display, or none: no more
+        out     r7, r0, VID_MODE
+        out     r0, r0, VID_DSTART
+        out     r0, r0, VID_WSTART
+        cmp     r7, r0
+        z.mov   pc, r0, ms_0
+        mov     r4, r0                          # each ink's colours, by the BBC's numbers: r1 first, r2 second
+ms_i:   mov     r1, r4
+        cmp     r3, r0, 1
+        nz.mov  pc, r0, ms_4
+        and     r1, r0, 1                       # 2 colours: black, white
+        nz.mov  r1, r0, 7
+        mov     pc, r0, ms_s
+ms_4:   cmp     r3, r0, 2
+        nz.mov  pc, r0, ms_16
+        and     r1, r0, 3                       # 4: black, red, yellow, white
+        cmp     r1, r0, 3
+        z.mov   r1, r0, 7
+        cmp     r1, r0, 2
+        z.mov   r1, r0, 3
+ms_s:   mov     r2, r1                          # steady
+        mov     pc, r0, ms_w
+ms_16:  mov     r2, r1                          # 16: the eight colours, then eight flashing between a colour
+        cmp     r1, r0, 8                       # and its complement
+        nc.mov  pc, r0, ms_w
+        sub     r1, r0, 8
+        mov     r2, r0, 15
+        sub     r2, r4
+ms_w:   jsr     r6, r0, c12
+        out     r1, r4, VID_INK
+        mov     r1, r2
+        jsr     r6, r0, c12
+        out     r1, r4, VID_INK2
+        add     r4, r0, 1
+        cmp     r4, r0, 16
+        nz.mov  pc, r0, ms_i
+        mov     pc, r13
+ms_0:   in      r1, r0, VID_CTL                 # mode 0: the control register written with other colours, then
+        mov     r2, r1                          # its own, so that the display sets inks 0 and 1 to them
+        xor     r2, r0, 0x0770
+        out     r2, r0, VID_CTL
+        out     r1, r0, VID_CTL
+        mov     pc, r13
+
+scr_set_mode:                                   # r1 mode: r1 1, C set, the screen cleared (mode_set's); a mode
+        PUSH    (r13)                           # the build hasn't: r1 0, C clear, nothing done
+        mov     r7, r1
+        jsr     r6, r0, mode_dims
+        nc.mov  pc, r0, sm_no
+        jsr     r13, r0, mode_set
+        jsr     r13, r0, txt_clear              # (the colour display's, with SCR_COL set)
         POP     (r13)
         mov     r1, r0, 1
         cmp     r1, r0, 1                       # C set
         mov     pc, r13
+sm_no:  POP     (r13)
+        mov     r1, r0
+        add     r0, r0                          # C clear
+        mov     pc, r13
 scr_get_mode:                                   # r1 the mode
         lld     r1, SCR_MODE
         mov     pc, r13
-scr_mode_info:                                  # r1 mode: r1 width, r2 height, r3 bits a pixel, C set; a
-        cmp     r1, r0                          # mode the build hasn't: r1-r3 0, C clear
-        nz.mov  pc, r0, mi_no
-        mov     r1, r0, 512
-        mov     r2, r0, 256
-        mov     r3, r0, 1
+        # SCR MODE INFO: r1 mode: r1 width, r2 height, r3 bits a pixel, r4 the screens it has room for, C set; a mode the
+        # build hasn't: r1-r3 0, C clear
+scr_mode_info:
+        jsr     r6, r0, mode_dims
+        nc.mov  pc, r13
+        in      r4, r0, VID_CAP
+        bperm   r4, r4, 0x4432                  # the frame's KB
+        cmp     r4, r0
+        z.mov   pc, r0, mi_one                  # (the Tang Nano's display, or none)
+        bperm   r4, r4, 0x4404
+        add     r4, r4
+        add     r4, r4                          # its bytes
+        cmp     r3, r0, 1
+        nz.lsr  r4, r4
+        cmp     r3, r0, 4
+        z.lsr   r4, r4                          # its eights of pixels
+        mov     r6, r1
+        lsr     r6, r6
+        lsr     r6, r6
+        lsr     r6, r6
+        mov     r7, r2
+        mov     r5, r0                          # a screen's: width / 8 * height
+mi_m:   lsr     r6, r6
+        c.add   r5, r7
+        add     r7, r7
+        cmp     r6, r0
+        nz.mov  pc, r0, mi_m
+        mov     r6, r0
+mi_c:   sub     r4, r5
+        mi.mov  pc, r0, mi_d
+        add     r6, r0, 1
+        mov     pc, r0, mi_c
+mi_d:   mov     r4, r6
         cmp     r1, r0, 1                       # C set
         mov     pc, r13
-mi_no:  mov     r1, r0
-        mov     r2, r0
-        mov     r3, r0
-        add     r0, r0                          # C clear
+mi_one: mov     r4, r0, 1
+        cmp     r1, r0, 1
+        mov     pc, r13
+
+        # SCR SET SCREENS (21/12/2026): r1 the screen shown, r2 the screen drawn (0 up, fewer than SCR MODE INFO's r4):
+        # r1 1, C set; else r1 0, C clear, nothing done. The display changes at its next vertical blanking: wait for
+        # it (SCR WAIT FLYBACK) before drawing in the screen that was shown. Text scrolled since SCR SET MODE stays
+        # where it is on every screen. SCR SET MODE shows and draws screen 0.
+scr_set_screens:
+        PUSH    (r13)
+        PUSH    (r1)
+        PUSH    (r2)
+        lld     r1, SCR_MODE
+        jsr     r13, r0, scr_mode_info
+        POP     (r2)
+        POP     (r1)
+        cmp     r1, r4
+        c.mov   pc, r0, ss_no
+        cmp     r2, r4
+        c.mov   pc, r0, ss_no
+        lsto    r1, SCR_SHOWN
+        lsto    r2, SCR_DRAWN
+        lld     r1, SCR_COL
+        nz.ljsr r13, c_starts
+        POP     (r13)
+        mov     r1, r0, 1
+        cmp     r1, r0, 1
+        mov     pc, r13
+ss_no:  POP     (r13)
+        mov     r1, r0
+        add     r0, r0
+        mov     pc, r13
+scr_get_screens:                                # r1 the screen shown, r2 the screen drawn, r3 how many the mode has
+        PUSH    (r13)
+        lld     r1, SCR_MODE
+        jsr     r13, r0, scr_mode_info
+        mov     r3, r4
+        lld     r1, SCR_SHOWN
+        lld     r2, SCR_DRAWN
+        POP     (r13)
+        mov     pc, r13
+
+        # SCR SET INK (21/12/2026): r1 ink (0-15), r2 its first colour, r3 its second (0xRGB; the same for a steady one):
+        # r1 1, C set; not an ink here: r1 0, C clear. The Tang Nano's display has inks 0 and 1, the background and
+        # foreground (TXT SET COLOURS'), each colour's top bits; the second colour is ignored.
+scr_set_ink:
+        cmp     r1, r0, 16
+        c.mov   pc, r0, sink_no
+        lld     r4, SCR_COL
+        z.mov   pc, r0, sink_t
+        out     r2, r1, VID_INK
+        out     r3, r1, VID_INK2
+sink_ok:  mov     r1, r0, 1
+        cmp     r1, r0, 1
+        mov     pc, r13
+sink_t:   cmp     r1, r0, 2
+        c.mov   pc, r0, sink_no
+        mov     r7, r1
+        mov     r1, r2
+        jsr     r6, r0, rgb3                    # r1 := {R, G, B}
+        in      r4, r0, VID_CTL
+        cmp     r7, r0
+        z.mov   pc, r0, sink_0
+        and     r4, r0, 0x7F8F                  # ink 1: the foreground, bits 6-4
+        add     r1, r1
+        add     r1, r1
+        add     r1, r1
+        add     r1, r1
+        or      r4, r1
+        out     r4, r0, VID_CTL
+        mov     pc, r0, sink_ok
+sink_0:   and     r4, r0, 0x78FF                  # ink 0: the background, bits 10-8
+        bperm   r1, r1, 0x4404
+        or      r4, r1
+        out     r4, r0, VID_CTL
+        mov     pc, r0, sink_ok
+sink_no:  mov     r1, r0
+        add     r0, r0
+        mov     pc, r13
+        # rgb3 (link r6): r1 0xRGB := {R, G, B}, each the top bit of its four. Uses r4, r5.
+rgb3:   mov     r5, r0
+        mov     r4, r1
+        and     r4, r0, 0x800
+        nz.or   r5, r0, 4
+        mov     r4, r1
+        and     r4, r0, 0x080
+        nz.or   r5, r0, 2
+        and     r1, r0, 0x008
+        nz.or   r5, r0, 1
+        mov     r1, r5
+        mov     pc, r6
+        # rgb12 (link r6): r1 {R, G, B} := 0xRGB. Uses r5.
+rgb12:  mov     r5, r0
+        lsr     r1, r1
+        c.or    r5, r0, 0x00F
+        lsr     r1, r1
+        c.or    r5, r0, 0x0F0
+        lsr     r1, r1
+        c.or    r5, r0, 0xF00
+        mov     r1, r5
+        mov     pc, r6
+
+        # SCR GET INK: r1 ink: r1 its first colour, r2 its second, C set; not an ink here: r1 0, C clear
+scr_get_ink:
+        cmp     r1, r0, 16
+        c.mov   pc, r0, sink_no
+        lld     r4, SCR_COL
+        z.mov   pc, r0, gi_t
+        in      r2, r1, VID_INK2
+        in      r1, r1, VID_INK
+        cmp     r1, r1                          # C set (equal)
+        mov     pc, r13
+gi_t:   cmp     r1, r0, 2
+        c.mov   pc, r0, sink_no
+        in      r4, r0, VID_CTL
+        lsr     r4, r4
+        lsr     r4, r4
+        lsr     r4, r4
+        lsr     r4, r4                          # the foreground in bits 2-0
+        cmp     r1, r0
+        z.bperm r4, r4, 0x4441                  # ink 0: the background
+        and     r4, r0, 7
+        mov     r1, r4
+        jsr     r6, r0, rgb12
+        mov     r2, r1
+        cmp     r1, r1
+        mov     pc, r13
+
+scr_set_border:                                 # SCR SET BORDER (21/12/2026): r1 the border's colour, 0xRGB
+        lld     r4, SCR_COL
+        z.mov   pc, r0, sb_t
+        out     r1, r0, VID_BORDER
+        mov     pc, r13
+sb_t:   jsr     r6, r0, rgb3                    # the Tang Nano's: the top bits, the control register's bits 14-12
+        in      r4, r0, VID_CTL
+        and     r4, r0, 0x0FFF
+        bperm   r1, r1, 0x4404
+        add     r1, r1
+        add     r1, r1
+        add     r1, r1
+        add     r1, r1
+        or      r4, r1
+        out     r4, r0, VID_CTL
+        mov     pc, r13
+
+scr_set_flashing:                               # SCR SET FLASHING (21/12/2026): r1, r2 the frames (1-255) each of a
+        and     r1, r0, 0xFF                    # flashing ink's colours is shown (the colour display's; 25 and 25 at
+        and     r2, r0, 0xFF                    # reset). The Tang Nano's display hasn't flashing inks
+        bperm   r2, r2, 0x4404
+        or      r1, r2
+        out     r1, r0, VID_FLASH
         mov     pc, r13
 
         # ---------------------------------------------------------------- IO: I/O for BCPL

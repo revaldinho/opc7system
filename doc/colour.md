@@ -127,8 +127,12 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
 
 ## Firmware and BASIC
 
-- The ROM has about 4100 words free. Its mode 0 code stays as it is, used on both boards, and one set of new routines
-  serves all the other modes. The register at 0x46 tells it which board it is on.
+- The ROM had about 4100 words free. Its mode 0 code stays as it is for the Tang Nano's display; on the colour display one
+  set of new routines (`system/firmware/opc7sys_colour.s`, about 1100 words) serves every mode, mode 0 too, and the old
+  routines pass their calls to it. The register at 0x46 tells it which display it has. Text scrolls by moving the
+  screens' starts, but in mode 0, whose four screens fill the frame, where it copies.
+- The system space grew down to 0xFFE00 for the vectors (128 now) and the new variables, and the program stack starts
+  at 0xFFDFF.
 - New calls: one to choose the screen shown and the screen drawn, one for how many the mode has, and with the CPC's names SCR SET INK, SCR GET INK, SCR SET BORDER, SCR SET FLASHING, TXT SET PEN, TXT SET PAPER.
   GRA SET PEN, GRA PLOT and the rest keep their arguments; GRA TEST returns the ink.
 - BASIC: `COLOUR` and `GCOL` with every colour of the mode, backgrounds too; `VDU 19` and `COLOUR l,r,g,b` set inks;
@@ -159,7 +163,10 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
    window, the actions, the starts, the inks and the cursor against a model, for 64 and 128 KB; `software/coltest.s`
    checks the ports from the CPU, and the present display programs pass on it in mode 0.
 3. On the board: both signals and the switch between them, on both monitors.
-4. The ROM's calls, then the CLI at 80 columns.
+4. The ROM's calls, then the CLI at 80 columns. The calls: **done 21/12/2026** in simulation (`doc/firmware.md` describes
+   them). `software/colrom.b` tries text, pens, actions, lines, fills, triangles, screens, inks and scrolling in each
+   mode; `software/coldemo.b` leaves a picture (`VIDEO=2 SIMARGS=+frame`, then `system/frame2png.py`, which now draws
+   the colour display in its mode and inks). The present tests pass with both displays and with none.
 5. BASIC, then the documents.
 
 Steps 2 and 4 don't need the header.

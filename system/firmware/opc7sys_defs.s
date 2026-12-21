@@ -1,9 +1,11 @@
         # opc7sys_defs.s - the OPC7 system's I/O ports and system space (28/11/2026), for the boot ROM and
         # for programs (sysrun.sh assembles both with this and opc7sys_slots.s, the jump block's calls).
         # Memory (word addresses):
-        #   0xFFF00-0xFFFFF  the system space: variables at 0xFFF00-0xFFF3F, the jump block's vectors at
-        #                    0xFFF40-0xFFF7F, the loader's stack from 0xFFFFF down
-        #   0xFFEFF down     a program's stack (r14 at the loader's g)
+        #   0xFFE00-0xFFFFF  the system space (0xFFF00 up until 21/12/2026): the jump block's vectors at
+        #                    0xFFE00-0xFFE7F, more variables from 0xFFE80, variables at 0xFFF00-0xFFF3F,
+        #                    0xFFF40-0xFFF7F unused (the vectors until 21/12/2026: an older CLI.BIN still saves
+        #                    and restores them), the loader's stack from 0xFFFFF down
+        #   0xFFDFF down     a program's stack (r14 at the loader's g; 0xFFEFF until 21/12/2026)
         #   0x02000 up       the program and its data (0x01000 until 05/12/2026)
         #   0x00000-0x01FFF  instructions: the boot ROM (8K words; 4K until 05/12/2026), code only: reset and
         #                    the interrupt vectors at 0-5, the loader at 0x0200, the jump block at 0x0800
@@ -24,6 +26,16 @@
         EQU     INT2_CTL, 0x33         # the CPU's second interrupt line: bit 0 enabled; read bit 1 wanted (14/12/2026)
         EQU     VID_CTL, 0x40          # the display's control register (0 without one)
         EQU     VID_CUR, 0x41          # its text cursor, col + 256 * row
+        EQU     VID_MODE, 0x42         # the ULX3S's colour display (opc7_video_col.v, 21/12/2026): its mode
+        EQU     VID_DRAW, 0x43         # what a write to the window does: pen, paper << 8, kind << 16, action << 20
+        EQU     VID_DSTART, 0x44       # the display start and
+        EQU     VID_WSTART, 0x47       # the drawing start, in eights of pixels
+        EQU     VID_BORDER, 0x45       # the border, 0xRGB
+        EQU     VID_CAP, 0x46          # read: the frame's KB << 16 | its modes; 0 without the colour display
+        EQU     VID_FLASH, 0x48        # the frames of an ink's first colour, and << 8 its second
+        EQU     VID_INK, 0xA0          # 16 inks' first colours, 0xRGB, and
+        EQU     VID_INK2, 0xB0         # their second
+        EQU     VID_WIN, -0x8000       # the window, 0x8000 up: eight pixels a port (as an offset: out r, port, VID_WIN)
         EQU     INT_PEND, 0x50         # the interrupt controller: events (write 1s to clear them)
         EQU     INT_MASK, 0x51
         EQU     INT_WHICH, 0x52        # the source to serve (-1: none)
@@ -78,11 +90,22 @@
         EQU     INT2_H, 0xFFF2C        # and a program's handler for it, source 8 (0: none) (14/12/2026)
         EQU     KM_KEYS, 0xFFF2D       # 8 words: the keys held, a bit a key number (KM TEST KEY, 14/12/2026)
         EQU     TXT_INV, 0xFFF35       # text's background: 0, or all ones: inverse (TXT SET INVERSE, 16/12/2026)
-        EQU     JV, 0xFFF40            # the jump block's vectors (64)
+        EQU     JV, 0xFFE00            # the jump block's vectors (128; at 0xFFF40, 64, until 21/12/2026)
+        # the screen's shape and the colour display's state (21/12/2026; opc7sys_colour.s)
+        EQU     SCR_COL, 0xFFE80       # 1 if the colour routines are in use (the colour display, any mode)
+        EQU     SCR_COLS, 0xFFE81      # the mode's text columns (its width / 8)
+        EQU     SCR_ROWS, 0xFFE82      # its text rows
+        EQU     SCR_H, 0xFFE83         # its height in pixels
+        EQU     SCR_BPP, 0xFFE84       # its bits a pixel
+        EQU     TXT_PEN, 0xFFE85       # text's ink and
+        EQU     TXT_PAPER, 0xFFE86     # its background's (TXT SET PEN, SET PAPER)
+        EQU     SCR_TOP, 0xFFE87       # how far the text has scrolled, in eights of pixels (added to both starts)
+        EQU     SCR_SHOWN, 0xFFE88     # the screen shown and
+        EQU     SCR_DRAWN, 0xFFE89     # the screen drawn (SCR SET SCREENS)
         EQU     PROG_START, 0x02000
         EQU     TBL, 0xF0000           # where the tables are assembled (in no memory: see above)
         EQU     FONT, 0x00000          # the font in RAM: two words a character (opc7sys_font.s)
         EQU     SYS_STACK, 0xFFFFF
-        EQU     PROG_STACK, 0xFFEFF
+        EQU     PROG_STACK, 0xFFDFF
         EQU     KL_VERSION_NO, 0x0100  # KL VERSION's r1: the jump block's version, 1.0
         EQU     PLATFORM_ID, 0x0700    # and its r2: sys(Sys_platform)

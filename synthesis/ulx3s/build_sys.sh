@@ -22,7 +22,7 @@ w=$d/build/$p${BRAM:+.bram}; [ $mhz = 60 ] || w=$w.${mhz}m; w=$w${SD:+.sd}${TAG:
 [ $p = loader ] || [ -e $sys/build/$p/$p.hex ] || { echo "run ../../system/sysrun.sh $p first"; exit 2; }
 abc=${ABC_SCRIPT-$d/../abc9_delay_ecp5.scr}; [ -n "$abc" ] && abc=$(readlink -f "$abc")   # (relative to where the script was run)
 mkdir -p $w; cd $w
-cat $opc/include/opc7/macros.s $f/opc7sys_{defs,slots,loader,boot,rom,screen,km,sd,font,keys,strings,jump}.s > loader.s
+cat $opc/include/opc7/macros.s $f/opc7sys_{defs,slots,loader,boot,rom,screen,colour,km,sd,font,keys,strings,jump}.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 if [ $p = loader ]; then
   python3 $sys/sysimg.py loader.hex rom.hex ram.hex $aw || exit 1

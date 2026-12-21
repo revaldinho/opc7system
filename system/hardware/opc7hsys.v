@@ -324,7 +324,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
                            dev == 4'h8 ? spi_rdata : dev == 4'h9 ? mdc_rdata : 32'h0;
   // the display
   wire [31:0] vid_rdata;
-  generate if (VIDEO == 2) begin : video       // the ULX3S's colour modes (21/12/2026)
+  generate if (VIDEO == 2) begin : video2      // the ULX3S's colour modes (21/12/2026)
     opc7_video_col #(.AW(VRAM_KB == 128 ? 15 : 14)) vid(.clk(clk), .rst(!rst_i_n), .io_v(io_v), .io_we(io_we), .io_a(io_a), .io_wd(io_wd),
       .sel(vid_sel), .more(vid_more), .rmw(vid_rmw), .rdata(vid_rdata), .sig(vid_sig), .pclk(pclk),
       .vid_rgb(vid_rgb), .vid_hs(vid_hs), .vid_vs(vid_vs));

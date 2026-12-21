@@ -154,7 +154,7 @@ for a higher address, so the CLI stays in memory while one runs and resumes when
 |---|---|
 | 0x00000-0x01FFF | the boot ROM (8K words since 05/12/2026), instructions only; read as data, the system's tables (RAM, reserved) |
 | 0x02000-0x1FFFF | the CLI: its code and globals, its frames, its heap (getvec) and its stack |
-| 0x20000-0xFFEFF | an application: its code from 0x20000, its frames, its heap from 0xFEFFF down, its stack from 0xFFEFF down (as programs have now) |
+| 0x20000-0xFFEFF | an application: its code from 0x20000, its frames, its heap from 0xFEFFF down, its stack from 0xFFDFF down (as programs have now; 0xFFEFF until 21/12/2026) |
 | 0xFFF00-0xFFFFF | the system space |
 
 The CLI reads the application's file into its region (refusing one built for below 0x20000), and
@@ -191,7 +191,7 @@ the registers and the stack as they were.
 
 **The CLI itself (done 04/12/2026).** `software/cli.b`, built for 0x2000 with its heap below
 0x20000 (`cli.heapstart`, which `sysrun.sh` reads as `HEAPSTART`; its stack is the system's, at
-0xFFEFF down, shared with the programs it runs). It prints `OPC7 CLI`, mounts the card and reads
+0xFFDFF down, shared with the programs it runs). It prints `OPC7 CLI`, mounts the card and reads
 lines from the console (the keyboard or the UART), edited with the line editor (10/12/2026,
 `software/edit.h`, shared with BASIC: the keys below; Esc abandons the line). A word in double quotes
 may have spaces (`type "A long file name.txt"`).

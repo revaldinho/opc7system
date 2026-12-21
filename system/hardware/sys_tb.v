@@ -127,17 +127,19 @@ module sys_tb;
   // +frame: the display's frame at the end, to frame.hex (4096 words, 16 a line, bit 31 the leftmost
   // pixel; ../frame2png.py makes a picture of it). Only with VIDEO: without it the frame isn't there.
   event dump_frame;
-  generate if (VIDEO == 2) begin : frame               // the colour display's (opc7_video_col.v), its first 16 KB
-    integer f, k;
-    reg  [31:0] w [0:4095];
+  generate if (VIDEO == 2) begin : frame               // the colour display's (opc7_video_col.v): its 16K words (64 KB),
+    integer f, k;                                     // then its mode, display start and 32 inks (frame2png.py draws it)
+    reg  [31:0] w [0:16383];
     genvar b;
     for (b = 0; b < 32; b = b + 1) begin : fb
       integer n;
-      always @(dump_frame) for (n = 0; n < 4096; n = n + 1) w[n][b] = sys.video.vid.fr[b].ram[n];
+      always @(dump_frame) for (n = 0; n < 16384; n = n + 1) w[n][b] = sys.video2.vid.fr[b].ram[n];
     end
     always @(dump_frame) begin
       #0.5 f = $fopen("frame.hex", "w");
-      for (k = 0; k < 4096; k = k + 1) $fwrite(f, "%h\n", w[k]);
+      for (k = 0; k < 16384; k = k + 1) $fwrite(f, "%h\n", w[k]);
+      $fwrite(f, "%h\n%h\n", sys.video2.vid.mode, sys.video2.vid.dstart);
+      for (k = 0; k < 32; k = k + 1) $fwrite(f, "%h\n", sys.video2.vid.pal[k]);
       $fclose(f);
     end
   end else if (VIDEO) begin : frame

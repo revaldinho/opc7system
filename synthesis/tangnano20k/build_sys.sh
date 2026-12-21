@@ -48,7 +48,7 @@ cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 
 [ $p = loader ] || [ -e $sys/build/$p/$p.hex ] || { echo "run ../../system/sysrun.sh $p first"; exit 2; }
 abc=${ABC_SCRIPT-$d/../abc9_delay.scr}; [ -n "$abc" ] && abc=$(readlink -f "$abc")   # (relative to where the script was run)
 mkdir -p $w; cd $w
-cat $opc/include/opc7/macros.s $sys/firmware/opc7sys_defs.s $sys/firmware/opc7sys_slots.s $sys/firmware/opc7sys_loader.s $sys/firmware/opc7sys_boot.s $sys/firmware/opc7sys_rom.s $sys/firmware/opc7sys_screen.s $sys/firmware/opc7sys_km.s $sys/firmware/opc7sys_sd.s $sys/firmware/opc7sys_font.s $sys/firmware/opc7sys_keys.s $sys/firmware/opc7sys_strings.s $sys/firmware/opc7sys_jump.s > loader.s
+cat $opc/include/opc7/macros.s $sys/firmware/opc7sys_defs.s $sys/firmware/opc7sys_slots.s $sys/firmware/opc7sys_loader.s $sys/firmware/opc7sys_boot.s $sys/firmware/opc7sys_rom.s $sys/firmware/opc7sys_screen.s $sys/firmware/opc7sys_colour.s $sys/firmware/opc7sys_km.s $sys/firmware/opc7sys_sd.s $sys/firmware/opc7sys_font.s $sys/firmware/opc7sys_keys.s $sys/firmware/opc7sys_strings.s $sys/firmware/opc7sys_jump.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 if [ $p = loader ]; then
   python3 $sys/sysimg.py loader.hex rom.hex ram.hex 14 || exit 1        # the loader alone: RAM empty

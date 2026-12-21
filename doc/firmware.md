@@ -16,7 +16,7 @@ its `DIM` space and `?`/`!` work in bytes, so a word address times 4 is a byte a
 
 Every call is a **slot** in the jump block at 0x0800-0x09FF, in packs of 32: slot = 0x0800 + 32 *
 pack + n. A slot is one instruction, `lld pc, JV+k`, which jumps through the call's vector in RAM
-(0xFFF40 up), so any call can be redirected (KL SET VECTOR). Slots never move: new calls are added
+(0xFFE00 up; 0xFFF40 until 21 December 2026), so any call can be redirected (KL SET VECTOR). Slots never move: new calls are added
 at the end of their pack.
 
 ### Making a call
@@ -70,9 +70,11 @@ as data are RAM, reserved for the system: its tables, copied there from the tabl
 | 0x00200-0x003FF (data) | the keyboard's tables, the loader's strings and the jump block's defaults, in RAM |
 | 0x00400-0x01FFF (data) | RAM, reserved for the system |
 | 0x02000 up | a program and its data (the CLI runs programs at 0x20000) |
-| 0xFFEFF down | a program's stack (r14 at the loader's `g`) |
+| 0xFFDFF down | a program's stack (r14 at the loader's `g`; 0xFFEFF until 21 December 2026) |
+| 0xFFE00-0xFFE7F | the jump block's vectors (128) |
+| 0xFFE80-0xFFEFF | more system variables (below) |
 | 0xFFF00-0xFFF3F | the system variables (below) |
-| 0xFFF40-0xFFF7F | the jump block's vectors |
+| 0xFFF40-0xFFF7F | unused: the vectors until 21 December 2026 (an older CLI.BIN still saves and restores them) |
 | 0xFFF80-0xFFFFF | the loader's own stack |
 
 Only the jump block, the reset and interrupt vectors, the font's RAM address and the system space
@@ -126,10 +128,16 @@ Programs normally reach these through calls; those a program may read directly a
 | 0xFFF2C | INT2_H | a program's handler for it, source 8: KL SET INTERRUPT |
 | 0xFFF2D-34 | KM_KEYS | the keys held, a bit a key number: KM TEST KEY |
 | 0xFFF35 | TXT_INV | text's background, 0 or all ones: TXT SET INVERSE |
+| 0xFFE80 | SCR_COL | *r* 1 if the colour display's routines are in use (the ULX3S's colour display, any mode) |
+| 0xFFE81-84 | SCR_COLS, SCR_ROWS, SCR_H, SCR_BPP | *r* the mode's text columns and rows, height in pixels, bits a pixel |
+| 0xFFE85-86 | TXT_PEN, TXT_PAPER | text's inks: TXT GET PEN |
+| 0xFFE87 | SCR_TOP | how far text has scrolled the colour display's screens, in eights of pixels |
+| 0xFFE88-89 | SCR_SHOWN, SCR_DRAWN | the screens shown and drawn: SCR GET SCREENS |
 
 At reset and at each `g` the ROM sets everything here a program relies on: the vectors to the
 ROM's routines, CON WRCH to the UART alone, no interrupt handlers, the keyboard buffer empty, mode
-0 and the pen colour 1, action 0. The SD card's state is kept at `g`.
+0 and the pen colour 1, action 0. With the colour display, a mode, screens or scrolling a program
+left are undone at `g`, and the screen cleared if there were any. The SD card's state is kept at `g`.
 
 ## 3. Calling the firmware
 
@@ -432,6 +440,19 @@ Whether text is inverse (16/12/2026): BASIC's `COLOUR 129` and the other backgro
   a reset and `g` turn it off, and the CLI puts it back as it was when a program ends.
 - **Related:** TXT SET COLOURS (the whole screen's two colours).
 
+#### TXT SET PEN (0x082E), TXT SET PAPER (0x082F)
+The ink text is drawn in, and the ink of its background (21/12/2026).
+- **Entry:** r1 the ink (0-15; the low bits are used in modes with fewer).
+- **Registers:** changes r1 and the flags; keeps the rest.
+- **Notes:** the colour display's: characters are drawn in the pen on the paper, and TXT CLEAR and
+  scrolling fill with the paper; TXT SET INVERSE swaps them. SCR SET MODE, a reset and `g` make the
+  pen white (ink 1, 3 or 7 in modes of 2, 4 or 16 colours) and the paper ink 0. The Tang Nano's
+  display keeps them but doesn't use them: TXT SET COLOURS and TXT SET INVERSE are its way.
+
+#### TXT GET PEN (0x0830)
+- **Exit:** r1 the pen, r2 the paper.
+- **Registers:** changes r1, r2 and the flags; keeps the rest.
+
 ### GRA: graphics (pack 2, 0x0840)
 
 Coordinates are pixels, (0, 0) at the top left, x to the right (0-511), y down (0-255). Points
@@ -479,7 +500,10 @@ Set the pen used by mode 4.
 - **Action:** with one bit a pixel, works out what mode 4 does: the colour's bit 0 is the pixel
   (as in the BBC Micro's two-colour modes), so the pen sets, clears, inverts or leaves a pixel.
 - **Registers:** changes r1, r3 and the flags; keeps the rest.
-- **Notes:** the pen is colour 1, action 0 (it sets) at reset, at `g` and after SCR SET MODE.
+- **Notes:** the pen is colour 1, action 0 (it sets) at reset, at `g` and after SCR SET MODE; with the
+  colour display it is white (ink 1, 3 or 7) after SCR SET MODE. On the colour display GRA PLOT's
+  modes are 0 ink 0, 2 every bit of the ink inverted, 4 the pen, 5 nothing, others ink 1; GRA TEST
+  gives the pixel's ink.
 
 #### GRA GET PEN (0x0846)
 - **Exit:** r1 the colour, r2 the action.
@@ -508,9 +532,13 @@ Set the screen mode.
 - **Entry:** r1 the mode.
 - **Exit:** C set, r1 1: the screen is cleared, the cursor home and the pen reset. A mode this
   build doesn't have: C clear, r1 0, nothing done.
-- **Registers:** changes r1, r3-r4 and the flags; keeps the rest.
-- **Notes:** the Tang Nano build has mode 0 only (512 x 256, one bit a pixel); a build with more
-  frame memory will have more. Ask SCR MODE INFO rather than assume.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
+- **Notes:** the Tang Nano build has mode 0 only (512 x 256, one bit a pixel). The ULX3S's colour
+  display (21/12/2026, `doc/colour.md`) has modes 0-7: 0 512 x 256 in 2 colours, 1 512 x 256 in 16,
+  2 320 x 256 in 4, 3 320 x 256 in 16, 4 160 x 256 in 16, 5 640 x 400 in 2, 6 640 x 400 in 4, 7
+  640 x 200 in 16. Text is 8 x 8 pixels. A mode sets the BBC's colours for its depth (black and
+  white; black, red, yellow, white; the eight colours, then the eight flashing), shows and draws
+  screen 0, and makes text and the pen white on ink 0. Ask SCR MODE INFO rather than assume.
 
 #### SCR GET MODE (0x0865)
 - **Exit:** r1 the mode.
@@ -519,9 +547,42 @@ Set the screen mode.
 #### SCR MODE INFO (0x0866)
 Describe a mode.
 - **Entry:** r1 the mode.
-- **Exit:** C set, r1 the width, r2 the height (pixels), r3 the bits a pixel; a mode this build
-  doesn't have: C clear, r1-r3 0.
-- **Registers:** changes r1-r3 and the flags; keeps the rest.
+- **Exit:** C set, r1 the width, r2 the height (pixels), r3 the bits a pixel, r4 the screens it has room
+  for (SCR SET SCREENS); a mode this build doesn't have: C clear, r1-r3 0.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
+
+#### SCR SET SCREENS (0x0867)
+Choose the screen shown and the screen drawn, for double buffering (21/12/2026).
+- **Entry:** r1 the screen shown, r2 the screen drawn (each from 0 to one fewer than SCR MODE INFO's r4).
+- **Exit:** C set, r1 1; a screen the mode hasn't: C clear, r1 0, nothing done.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
+- **Notes:** the colour display has room for 4 screens in mode 0, 3 in modes 2 and 4, 2 in mode 5,
+  and 1 in the others; the Tang Nano's display 1. The screen shown changes at the next vertical
+  blanking: call SCR WAIT FLYBACK before drawing in the one that was shown. Text scrolling moves
+  every screen (but in mode 0), so a program that changes screens shouldn't scroll.
+
+#### SCR GET SCREENS (0x0868)
+- **Exit:** r1 the screen shown, r2 the screen drawn, r3 how many the mode has.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
+
+#### SCR SET INK (0x0869), SCR GET INK (0x086A)
+Set or read an ink's colours (21/12/2026), as the CPC's SCR SET INK.
+- **Entry:** r1 the ink (0-15); for SET, r2 its first colour and r3 its second, each 0xRGB (4 bits each).
+- **Exit:** C set (SET: r1 1; GET: r1 the first colour, r2 the second); an ink the display hasn't: C
+  clear, r1 0.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
+- **Notes:** an ink with two colours flashes between them (SCR SET FLASHING); give the same twice
+  for a steady one. The Tang Nano's display has inks 0 and 1, its background and foreground (TXT SET
+  COLOURS), each colour's top bits; the second colour is ignored.
+
+#### SCR SET BORDER (0x086B)
+- **Entry:** r1 the border's colour, 0xRGB (the Tang Nano's display: each colour's top bit).
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
+
+#### SCR SET FLASHING (0x086C)
+- **Entry:** r1, r2: the frames (1-255) each of a flashing ink's two colours is shown; 25 and 25 at reset.
+- **Registers:** changes r1, r2 and the flags; keeps the rest.
+- **Notes:** the colour display's; the Tang Nano's display hasn't flashing inks.
 
 ### KM: the keyboard (pack 4, 0x0880)
 
@@ -697,29 +758,32 @@ Write a block.
 
 | Slot | Call | | Slot | Call |
 |---|---|---|---|---|
-| 0x0800 | KL VERSION | | 0x0860 | SCR PRESENT |
-| 0x0801 | KL TIME PLEASE | | 0x0861 | SCR ON |
-| 0x0802 | KL TIME SET | | 0x0862 | SCR OFF |
-| 0x0803 | KL DELAY | | 0x0863 | SCR WAIT FLYBACK |
-| 0x0804 | KL CYCLES | | 0x0864 | SCR SET MODE |
-| 0x0805 | KL CLOCK | | 0x0865 | SCR GET MODE |
-| 0x0806 | KL FLUSH CACHES | | 0x0866 | SCR MODE INFO |
-| 0x0807 | KL SET VECTOR | | 0x0880 | KM READ CHAR |
-| 0x0808 | KL SET INTERRUPT | | 0x0881 | KM WAIT CHAR |
-| 0x0820 | TXT OUTPUT | | 0x0882 | KM TEST ESCAPE |
-| 0x0821 | TXT CLEAR | | 0x0883 | KM GET SHIFT |
-| 0x0822 | TXT DRAW CHAR | | 0x0884 | KM FLUSH |
-| 0x0823 | TXT SCROLL | | 0x0885 | KM TEST KEY |
-| 0x0824 | TXT SET CURSOR | | 0x08A0 | SIO READ CHAR |
-| 0x0825 | TXT GET CURSOR | | 0x08A1 | SIO WAIT CHAR |
-| 0x0826 | TXT CUR ON | | 0x08A2 | SIO WRITE CHAR |
-| 0x0827 | TXT CUR OFF | | 0x08A3 | SIO TEST |
-| 0x0828 | TXT SET COLOURS | | 0x08A4 | SIO FLUSH |
-| 0x0829 | TXT GET COLOURS | | 0x08C0 | CON WRCH |
-| 0x082A | TXT OUTPUT RAW | | 0x08C1 | CON RDCH |
-| 0x082B | TXT SET MATRIX | | 0x08C2 | CON READ CHAR |
-| 0x082C | TXT GET MATRIX | | 0x08C3 | CON SET OUTPUT |
-| 0x082D | TXT SET INVERSE | | 0x08E0 | IO IN |
+| 0x0800 | KL VERSION | | 0x0863 | SCR WAIT FLYBACK |
+| 0x0801 | KL TIME PLEASE | | 0x0864 | SCR SET MODE |
+| 0x0802 | KL TIME SET | | 0x0865 | SCR GET MODE |
+| 0x0803 | KL DELAY | | 0x0866 | SCR MODE INFO |
+| 0x0804 | KL CYCLES | | 0x0867 | SCR SET SCREENS |
+| 0x0805 | KL CLOCK | | 0x0868 | SCR GET SCREENS |
+| 0x0806 | KL FLUSH CACHES | | 0x0869 | SCR SET INK |
+| 0x0807 | KL SET VECTOR | | 0x086A | SCR GET INK |
+| 0x0808 | KL SET INTERRUPT | | 0x086B | SCR SET BORDER |
+| 0x0820 | TXT OUTPUT | | 0x086C | SCR SET FLASHING |
+| 0x0821 | TXT CLEAR | | 0x0880 | KM READ CHAR |
+| 0x0822 | TXT DRAW CHAR | | 0x0881 | KM WAIT CHAR |
+| 0x0823 | TXT SCROLL | | 0x0882 | KM TEST ESCAPE |
+| 0x0824 | TXT SET CURSOR | | 0x0883 | KM GET SHIFT |
+| 0x0825 | TXT GET CURSOR | | 0x0884 | KM FLUSH |
+| 0x0826 | TXT CUR ON | | 0x0885 | KM TEST KEY |
+| 0x0827 | TXT CUR OFF | | 0x08A0 | SIO READ CHAR |
+| 0x0828 | TXT SET COLOURS | | 0x08A1 | SIO WAIT CHAR |
+| 0x0829 | TXT GET COLOURS | | 0x08A2 | SIO WRITE CHAR |
+| 0x082A | TXT OUTPUT RAW | | 0x08A3 | SIO TEST |
+| 0x082B | TXT SET MATRIX | | 0x08A4 | SIO FLUSH |
+| 0x082C | TXT GET MATRIX | | 0x08C0 | CON WRCH |
+| 0x082D | TXT SET INVERSE | | 0x08C1 | CON RDCH |
+| 0x082E | TXT SET PEN | | 0x08C2 | CON READ CHAR |
+| 0x082F | TXT SET PAPER | | 0x08C3 | CON SET OUTPUT |
+| 0x0830 | TXT GET PEN | | 0x08E0 | IO IN |
 | 0x0840 | GRA PLOT | | 0x08E1 | IO OUT |
 | 0x0841 | GRA TEST | | 0x08E2 | IO IN BLOCK |
 | 0x0842 | GRA LINE | | 0x08E3 | IO OUT BLOCK |
@@ -727,8 +791,9 @@ Write a block.
 | 0x0844 | GRA FILL TRIANGLE | | 0x0900 | SD INIT |
 | 0x0845 | GRA SET PEN | | 0x0901 | SD READ BLOCK |
 | 0x0846 | GRA GET PEN | | 0x0902 | SD STATUS |
-| | | | 0x0903 | SD WRITE BLOCK |
-| | | | 0x09E0 | JB_BCPL (for BCPL) |
+| 0x0860 | SCR PRESENT | | 0x0903 | SD WRITE BLOCK |
+| 0x0861 | SCR ON | | 0x09E0 | JB_BCPL (for BCPL) |
+| 0x0862 | SCR OFF | |  |  |
 
 For BASIC, the same as variables (lower case, BASIC's hex):
 
@@ -738,10 +803,12 @@ kl_clock=&805:kl_flush_caches=&806:kl_set_vector=&807:kl_set_interrupt=&808
 txt_output=&820:txt_clear=&821:txt_draw_char=&822:txt_scroll=&823:txt_set_cursor=&824
 txt_get_cursor=&825:txt_cur_on=&826:txt_cur_off=&827:txt_set_colours=&828:txt_get_colours=&829
 txt_output_raw=&82A:txt_set_matrix=&82B:txt_get_matrix=&82C:txt_set_inverse=&82D
+txt_set_pen=&82E:txt_set_paper=&82F:txt_get_pen=&830
 gra_plot=&840:gra_test=&841:gra_line=&842:gra_fill_rect=&843:gra_fill_triangle=&844
 gra_set_pen=&845:gra_get_pen=&846
 scr_present=&860:scr_on=&861:scr_off=&862:scr_wait_flyback=&863:scr_set_mode=&864
-scr_get_mode=&865:scr_mode_info=&866
+scr_get_mode=&865:scr_mode_info=&866:scr_set_screens=&867:scr_get_screens=&868
+scr_set_ink=&869:scr_get_ink=&86A:scr_set_border=&86B:scr_set_flashing=&86C
 km_read_char=&880:km_wait_char=&881:km_test_escape=&882:km_get_shift=&883:km_flush=&884
 km_test_key=&885
 sio_read_char=&8A0:sio_wait_char=&8A1:sio_write_char=&8A2:sio_test=&8A3:sio_flush=&8A4

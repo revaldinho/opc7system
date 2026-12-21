@@ -101,7 +101,7 @@ if [ -e $src/$p.s ] && [ $src = $sw ]; then
     cat $d/build/$wp${CG:+.cg}$nomdc${SDRAM:+.sdram}${SDW:+.w$SDW}${WB:+.wb$WB}${UNCACHED:+.nc}${RATIO:+.r$RATIO}${MHZ:+.${MHZ}m}${VIDEO:+.vid${VIDEO#1}}${TICK_KHZ:+.t$TICK_KHZ}${SDIMG:+.$SDIMG}.at$wa${SIM:+.$SIM}/$wp.hex >> $p.hex
   done || exit 1
 fi
-cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_boot.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_sd.s $d/firmware/opc7sys_font.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_strings.s $d/firmware/opc7sys_jump.s > loader.s
+cat $opc/include/opc7/macros.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s $d/firmware/opc7sys_loader.s $d/firmware/opc7sys_boot.s $d/firmware/opc7sys_rom.s $d/firmware/opc7sys_screen.s $d/firmware/opc7sys_colour.s $d/firmware/opc7sys_km.s $d/firmware/opc7sys_sd.s $d/firmware/opc7sys_font.s $d/firmware/opc7sys_keys.s $d/firmware/opc7sys_strings.s $d/firmware/opc7sys_jump.s > loader.s
 python3 $opc/opc7/opc7asm.py -g sparse loader.s loader.hex > loader.lst || { tail -3 loader.lst; exit 1; }
 python3 $d/mkbin.py $p.hex $p.bin > /dev/null || exit 1  # the program file, for the SD card (BOOT, the CLI)
 python3 $d/sysimg.py $p.hex rom.hex ram.hex $aw --rom loader.hex || exit 1
