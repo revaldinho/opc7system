@@ -1,12 +1,12 @@
 OPC7 CLI
 /> recv h2.bin
 recv: ready
-recv: h2.bin, 13532 bytes (1 sent again)
+recv: h2.bin, 11676 bytes (1 sent again)
 /> h2
 Hello World!
 /> recv "a note.txt"
 recv: ready
-recv: a note.txt, 47 bytes
+recv: a note.txt, 47 bytes
 /> type "a note.txt"
 A note sent over the UART,
 with a second line.
@@ -61,12 +61,12 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    96320
-HELLO.BIN                  13532
-SDDIR.BIN                  55692
-OUTTEST.BIN                54936
-BASIC.BIN                 178396
-h2.bin                     13532
+CLI.BIN                    99172
+HELLO.BIN                  11676
+SDDIR.BIN                  53836
+OUTTEST.BIN                53080
+BASIC.BIN                 208812
+h2.bin                     11676
 a note.txt                    47
 52 entries
 /> del h2.bin
