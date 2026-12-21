@@ -1,6 +1,7 @@
 # Colour modes on the ULX3S: a design
 
-*The design, 21/12/2026. The choices made are at the end.*
+*The design, 21/12/2026. The choices made are at the end. Built and simulated so far: the display module,
+`system/hardware/opc7_video_col.v` (its head has the registers' bits), in the system with `VIDEO=2`. Not on the board yet.*
 
 The display has one mode, 512 x 256 with one bit a pixel (`system/hardware/opc7_video.v`). The Tang Nano keeps
 that: it has two block RAMs left. The ULX3S has about 150, so it can have modes with 4 and 16 colours, and text of 80
@@ -90,7 +91,7 @@ depends on a register:
 A read gives the eight pixels. The hardware turns bits into pixels, so a character is eight writes, a point one, and
 a span one for each eight pixels, whatever the depth: the ROM's drawing is the same code for every mode, and 16
 colours are as fast as two. The pen's action (store, OR, AND, EOR, invert: BBC BASIC's GCOL) is done by the
-hardware too. EOR and invert need the old pixels, so they take a wait cycle more.
+hardware too. EOR and invert need the old pixels, so an OUT takes a cycle more with them. An IN of the display takes one cycle more than on the Tang Nano, in mode 0 too.
 
 | port | register |
 |---|---|
@@ -100,6 +101,7 @@ hardware too. EOR and invert need the old pixels, so they take a wait cycle more
 | 0x45 | border colour |
 | 0x46 | what the display can do; 0 on the Tang Nano, as for any port not decoded |
 | 0x47 | drawing start: the same for the CPU's window, taken at once |
+| 0x48 | flashing: the frames each of an ink's two colours is shown |
 | 0xA0-0xAF, 0xB0-0xBF | palette: two colours for each of 16 inks |
 
 **Scrolling.** The hardware adds the display start to the display's addresses and the drawing start to the window's, and
@@ -143,14 +145,19 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
   Pmod VGA's two connectors. The choice of pins waits for the header; PS/2 can share it.
 - **The system's clock:** the frame isn't on the CPU's slow paths, but the new window's address (an addition) gets a
   register of its own, and a build's 16 seeds decide.
-- The new display is a module of its own, `opc7_video_col.v`, chosen by a parameter. The Tang Nano's stays unchanged, and
-  so does its bitstream.
+- The new display is a module of its own, `opc7_video_col.v`, chosen by a parameter (`VIDEO` 2). The Tang Nano's module is
+  unchanged. Its build now synthesises a little differently, and is as fast: 82.3 to 93.1 MHz, median 89.4, all of 16
+  seeds meeting 81.
+- **A trial build** for the ULX3S (21/12/2026; the colour outputs folded on to an LED, for want of pins): 84 block RAMs, 11022
+  logic cells (8120 before), and 60.2 to 66.3 MHz over 6 seeds, all meeting 60 (62.0 to 69.3 over 16 before). The pixel
+  clock reached 78.5 MHz or more, for the 65 it needs.
 
 ## Steps
 
 1. The ULX3S's present mode 0 on VGA: the header, the pins, a picture.
-2. The new module in simulation: each mode's frame dumped as a picture (`+frame`, as now), the window, the actions, the
-   start and the palette checked against a model.
+2. The new module in simulation: **done 21/12/2026.** `system/hardware/video_col_tb.v` checks every pixel of each mode, the
+   window, the actions, the starts, the inks and the cursor against a model, for 64 and 128 KB; `software/coltest.s`
+   checks the ports from the CPU, and the present display programs pass on it in mode 0.
 3. On the board: both signals and the switch between them, on both monitors.
 4. The ROM's calls, then the CLI at 80 columns.
 5. BASIC, then the documents.

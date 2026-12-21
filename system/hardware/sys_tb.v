@@ -37,8 +37,9 @@ module sys_tb;
   reg clk = 0, rst_n = 0;
   wire tx, halted;
   reg  rx = 1'b1;
+  wire vid_sig;                                  // VIDEO 2: the slower pixel clock is wanted
   reg  pclk1 = 1'b0, half = 1'b0;                // the display's clock: 64.8 MHz, or with VMODE 0 clk and an enable
-  generate if (VIDEO && VMODE) begin : pc always #7.716 pclk1 = !pclk1; end endgenerate
+  generate if (VIDEO && VMODE) begin : pc always begin if (vid_sig) #17.693; else #7.716; pclk1 = !pclk1; end end endgenerate
   always @(posedge clk) half <= !half;
   wire pclk = VMODE ? pclk1 : clk, pce = VMODE ? 1'b1 : half;
   wire [31:0] gpio_out, gpio_oe;
@@ -51,7 +52,7 @@ module sys_tb;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
              .SDRAM_CAP_T(CAP_T), .SDRAM_DQW(SDW), .SDRAM_AW(SAW), .SDRAM_REF_NS(SDW == 16 ? 7000 : 13000), .SDRAM_CAP_NEG(CAP_NEG), .WB_DEPTH(WB), .VIDEO(VIDEO), .VMODE(VMODE), .MDC(MDC), .TIMER_KHZ(TICK_KHZ), .IC_AW(IC_AW), .DC_AW(DC_AW), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS), .IC_HASH(IC_HASH), .DC_HASH(DC_HASH)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .int2_n(!gpio_out[30]), .halted(halted),
-    .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
+    .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(), .vid_rgb(), .vid_sig(vid_sig),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
     .sd_sck(sd_sck), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs_n(sd_cs_n),
     .sdram_clk(sclk), .sdram_cke(scke), .sdram_cs_n(scs_n), .sdram_ras_n(sras_n), .sdram_cas_n(scas_n),
@@ -126,7 +127,20 @@ module sys_tb;
   // +frame: the display's frame at the end, to frame.hex (4096 words, 16 a line, bit 31 the leftmost
   // pixel; ../frame2png.py makes a picture of it). Only with VIDEO: without it the frame isn't there.
   event dump_frame;
-  generate if (VIDEO) begin : frame
+  generate if (VIDEO == 2) begin : frame               // the colour display's (opc7_video_col.v), its first 16 KB
+    integer f, k;
+    reg  [31:0] w [0:4095];
+    genvar b;
+    for (b = 0; b < 32; b = b + 1) begin : fb
+      integer n;
+      always @(dump_frame) for (n = 0; n < 4096; n = n + 1) w[n][b] = sys.video.vid.fr[b].ram[n];
+    end
+    always @(dump_frame) begin
+      #0.5 f = $fopen("frame.hex", "w");
+      for (k = 0; k < 4096; k = k + 1) $fwrite(f, "%h\n", w[k]);
+      $fclose(f);
+    end
+  end else if (VIDEO) begin : frame
     integer f, k;
     always @(dump_frame) begin
       f = $fopen("frame.hex", "w");

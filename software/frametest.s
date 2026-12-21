@@ -172,8 +172,10 @@ fl:     out     r2, r1, 0x1100
         out     r9, r0, 0x3000
         out     r9, r0, 0x0FFF
         out     r9, r0, 0x0041
-        out     r9, r0, -0x8000                 # 0x8000
-        out     r9, r0, -1                      # 0xFFFF
+        in      r3, r0, 0x46                    # (with the ULX3S's colour display these two are decoded:
+        cmp     r3, r0                          # it says so here, where the other reads 0)
+        z.out   r9, r0, -0x8000                 # 0x8000
+        z.out   r9, r0, -1                      # 0xFFFF
         in      r4, r0, 0x2000
         cmp     r4, r0
         nz.lmov pc, fail
@@ -183,10 +185,14 @@ fl:     out     r2, r1, 0x1100
         in      r4, r0, 0x0FFF
         cmp     r4, r0
         nz.lmov pc, fail
-        in      r4, r0, -0x8000
+        mov     r4, r0
+        cmp     r3, r0
+        z.in    r4, r0, -0x8000
         cmp     r4, r0
         nz.lmov pc, fail
-        in      r4, r0, -1
+        mov     r4, r0
+        cmp     r3, r0
+        z.in    r4, r0, -1
         cmp     r4, r0
         nz.lmov pc, fail
         in      r4, r0, 0x1000

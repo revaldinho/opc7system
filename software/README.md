@@ -6,7 +6,7 @@ platform part of it (`../system/firmware/opc7sys_plat.s`: the UART, and `sys(Sys
 on the ROM's 1 kHz tick); `../system/sysrun.sh <prog>` builds `<prog>.sial` from here and runs it
 in simulation. Assembler programs (`<prog>.s`) run the same way: `frametest` (the display's frame and
 control register from the CPU) and `vidpat` (a test pattern that stays on the screen), both with
-`VIDEO=1`.
+`VIDEO=1`; `coltest` tests the ULX3S's colour display (`../doc/colour.md`) with `VIDEO=2`.
 
 BCPL programs with `GET "opc7sys"` (`opc7sys.h`) are linked with two modules by sysrun.sh:
 - `streams.b`: standard BCPL's streams by name (`findoutput`, `selectoutput`, `findinput`...) over devices. It is

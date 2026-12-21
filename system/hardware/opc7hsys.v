@@ -44,6 +44,9 @@
 //              frame by words, 0x4000-0x7FFF by bytes. An IN of these takes a cycle more than others.
 //              pclk is the pixel clock and pce its enable (VMODE 1: 64.8 MHz and 1; VMODE 0: clk and
 //              one cycle in two); without VIDEO they and the vid outputs aren't used.
+//   with VIDEO 2 (21/12/2026), opc7_video_col.v's instead, the ULX3S's colour modes: those ports, 0x42-0x48, the inks
+//              at 0xA0-0xBF and the window at 0x8000-0xFFFF. An IN of these takes two cycles more, and an OUT one
+//              more while the pen's action is EOR or invert. Its colour is vid_rgb; pclk is 65 MHz, or 28.3 with vid_sig.
 // With SDRAM and CACHE (the default, 23/11/2026) each port has a cache in front of the SDRAM
 // (opc7_cache.v: 8 word lines; 2**IC_AW words for instructions, 2-way set associative (IC_WAYS 2,
 // 05/12/2026; 1 for direct mapped), 2**DC_AW for data, direct mapped,
@@ -68,7 +71,7 @@
 // clock, as measured on the board (the Tang Nano 20K: 3 SDRAM cycles at 54 MHz, 2.5 at 40.5).
 module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_FILE = "ram.hex", IOROM_AW = 10, IOROM_FILE = "iorom.hex", UART_DIV = 469,
                   BRK_BITS = 20, SDRAM = 0, CACHE = 1, IC_AW = 12, IC_WAYS = 2, DC_AW = 12, DC_WAYS = 1, IC_HASH = 0, DC_HASH = 0, IC_HIT2 = 0, DC_HIT2 = 0, DC_TAG_LUTRAM = 0, IC_TAG_LUTRAM = 0, WB_DEPTH = 4, CLK_KHZ = 54000, SDRAM_RATIO = 1, SDRAM_CAP_T = 3 * SDRAM_RATIO,
-                  SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1, MDC = 1,
+                  SDRAM_INIT_US = 200, VIDEO = 0, VMODE = 1, VRAM_KB = 64, MDC = 1,
                   SDRAM_DQW = 32, SDRAM_AW = 11, SDRAM_REF_NS = 13000, SDRAM_CAP_NEG = 0,   // the part: 32 bits wide, or 16 (sdram_ctrl.v)
                   TIMER_KHZ = CLK_KHZ) (
   input clk, input rst_n,
@@ -77,6 +80,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   input int2_n,                               // the CPU's second interrupt line (int_b[1]), low: wanted
   output halted,
   input pclk, input pce, output vid_r, output vid_g, output vid_b, output vid_hs, output vid_vs,
+  output [11:0] vid_rgb, output vid_sig,      // VIDEO 2: the colour, and which pixel clock is wanted
   input ps2_clk, input ps2_dat, output ps2_clk_oe, output ps2_dat_oe,
   output sd_sck, output sd_mosi, input sd_miso, output sd_cs_n,
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
@@ -158,7 +162,7 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
     if (d_take && vio) {io_a, io_we, io_wd} <= {address[15:0], !rnw, dout};
   end
   reg         vid_w = 1'b0;                   // a display or table ROM IN's second wait cycle (its block RAM's read)
-  wire        vid_sel;
+  wire        vid_sel, vid_more, vid_rmw;     // VIDEO 2 (0 otherwise): an IN waits once more; an OUT waits a cycle
   wire        ior_sel = io_a[15:IOROM_AW] == (16'h2000 >> IOROM_AW);   // the table ROM
   reg         mdc_w = 1'b0;                   // an IN of the co-processor's LO or HI waiting for its result
   wire        mdc_busy;
@@ -166,9 +170,9 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
   // the data port's I/O wait, io_w: an IN's first cycle (io_rv, which is io_v && !io_we), then vid_w's or
   // mdc_w's, each from a register of its own (io_hold, 20/12/2026: dwait was too deep with three inputs here)
   reg         io_rv = 1'b0, io_hold = 1'b0;
-  wire        vid_w_d = io_v && !io_we && (vid_sel || ior_sel) && rst_i_n;
+  wire        vid_w_d = ((io_v && !io_we && (vid_sel || ior_sel)) || vid_more) && rst_i_n;
   wire        mdc_w_d = rst_i_n && ((io_v && !io_we && mdc_res) || mdc_w) && mdc_busy;
-  always @(posedge clk) {io_rv, vid_w, mdc_w, io_hold} <= {d_take && vio && rnw && rst_i_n, vid_w_d, mdc_w_d, vid_w_d || mdc_w_d};
+  always @(posedge clk) {io_rv, vid_w, mdc_w, io_hold} <= {d_take && vio && (rnw || vid_rmw) && rst_i_n, vid_w_d, mdc_w_d, vid_w_d || mdc_w_d};
   wire        io_w = io_rv || io_hold;
   // the table ROM (14/12/2026): read at every edge at io_a, which stays for the IN's wait cycle
   reg  [31:0] iorom [0:(1 << IOROM_AW) - 1];
@@ -320,11 +324,18 @@ module opc7hsys #(parameter RAM_AW = 14, ROM_AW = 13, ROM_FILE = "rom.hex", RAM_
                            dev == 4'h8 ? spi_rdata : dev == 4'h9 ? mdc_rdata : 32'h0;
   // the display
   wire [31:0] vid_rdata;
-  generate if (VIDEO) begin : video
+  generate if (VIDEO == 2) begin : video       // the ULX3S's colour modes (21/12/2026)
+    opc7_video_col #(.AW(VRAM_KB == 128 ? 15 : 14)) vid(.clk(clk), .rst(!rst_i_n), .io_v(io_v), .io_we(io_we), .io_a(io_a), .io_wd(io_wd),
+      .sel(vid_sel), .more(vid_more), .rmw(vid_rmw), .rdata(vid_rdata), .sig(vid_sig), .pclk(pclk),
+      .vid_rgb(vid_rgb), .vid_hs(vid_hs), .vid_vs(vid_vs));
+    assign {vid_r, vid_g, vid_b} = {vid_rgb[11], vid_rgb[7], vid_rgb[3]};
+  end else if (VIDEO) begin : video
+    assign {vid_more, vid_rmw, vid_rgb, vid_sig} = 0;
     opc7_video #(.MODE(VMODE)) vid(.clk(clk), .rst(!rst_i_n), .io_v(io_v), .io_we(io_we), .io_a(io_a), .io_wd(io_wd),
       .sel(vid_sel), .rdata(vid_rdata), .pclk(pclk), .pce(pce),
       .vid_r(vid_r), .vid_g(vid_g), .vid_b(vid_b), .vid_hs(vid_hs), .vid_vs(vid_vs));
   end else begin : no_video
+    assign {vid_more, vid_rmw, vid_rgb, vid_sig} = 0;
     assign {vid_sel, vid_rdata, vid_r, vid_g, vid_b, vid_hs, vid_vs} = 0;
   end endgenerate
   reg  [31:0] io_q = 0;
