@@ -14,6 +14,7 @@ Documents:
 - [wiring.md](wiring.md): wiring the VGA and PS/2
 - [opc-next.md](opc-next.md): design notes for a successor to OPC7 (ideas only)
 - [jumpblock.md](jumpblock.md): the jump block's design
+- [colour.md](colour.md): colour modes for the ULX3S, the design
 - [benchmarks.md](benchmarks.md)
 
 | **81 MHz** | **7479** | **1M words** | **115200** |
