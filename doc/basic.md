@@ -189,15 +189,22 @@ set one at a time.
 - As in BBC BASIC, `+`, `-` and `*` of integers give a real when the result overflows; `/` and `^`
   always give a real; `DIV`, `MOD`, `AND` and the like truncate reals to integers, as does assigning
   to an integer variable (`A%=2.7` is 2); `INT` rounds down.
-- The arithmetic is in BCPL, on 32-bit words: rounding to nearest (half up), the product from four
-  16-bit products, the quotient a bit at a time. Numbers are read to 18 significant digits (in 64
+- Rounding is to nearest (half up). With the multiply/divide unit, `+`, `-`, `*`, `/`, `SQR` and integer
+  to real are assembler routines on it (`system/firmware/opc7sys_real.s`, 21/12/2026): the 64-bit product
+  and the 64/32 divide directly, and every shift by a variable distance a multiply by a power of two.
+  BASIC looks for the unit when it starts; without it (`MDC=0`, the native build) it uses its own BCPL
+  versions on 32-bit words (`raddsw`, `rmulsw`, `rdivsw`, `rintsw`, `fsqrsw`: the product from four 16-bit
+  products, the quotient in 16-bit digits). The results are the same to the last bit, which
+  `software/realtest.b` checks. The reals loop used to profile them takes about half the time.
+- Numbers are read to 18 significant digits (in 64
   bits) and rounded once. `PRINT` and `STR$` follow `@%`: general (G), E or fixed, up to 9 digits.
 - The functions reduce their argument, then sum a short series by Horner's rule with the
   coefficients as packed reals: `SIN` and `COS` from x less a multiple of pi/2 (in two parts, so the
   reduction is accurate), `EXP` from x less a multiple of ln 2, `LN` from the mantissa in [0.71,
   1.42), `ATN` reduced below tan 15 degrees; `TAN`, `ASN`, `ACS`, `LOG`, `DEG` and `RAD` from those.
   They are within one or two units of the last bit. `SQR` is exact, correctly rounded: the mantissa's
-  integer square root (12/12/2026; Newton's method on reals before, 3.5 times slower).
+  integer square root (12/12/2026); with the unit, an 8-bit estimate from a table and two divides (Newton's
+  method), then corrected by a multiply (21/12/2026).
 - `PRINT#` writes a real as `&FF`, the mantissa (its sign in the top bit, low byte first) and the
   exponent + 128, as BBC BASIC does.
 - `basicdemos/sphere.bas` (the program used to compare piTubeDirect and Beeb816 in BBC BASIC; with

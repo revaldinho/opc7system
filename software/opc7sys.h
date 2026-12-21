@@ -6,13 +6,13 @@
 // "BOTH:" or "NIL:"), or "SD:path" for a file, then selectinput or selectoutput. CON: (selected at
 // first) is the console: the UART, and the screen too under the CLI; the others write just those;
 // input() and output() give the selected ones (streams.b, devices.b). A name not
-// known gives 0. Globals 240-289 are used here: a program's own start at ug2.
+// known gives 0. Globals 240-299 are used here: a program's own start at ug2.
 // The ROM's calls are the jump block's (../doc/jumpblock.md; their slots in opc7sys_slots.h):
 // callrom(slot, a, b, c, d, e) with up to five arguments, or sys(Sys_ext, slot, a) with one or none;
 // the result is the call's r1, and callr2() and callr3() give its r2 and r3 (after callrom only).
 GET "opc7sys_slots"
 MANIFEST {
-  ug2 = 290
+  ug2 = 300
   Sys_ext = 68
   jb_r2 = #xFFF04; jb_r3 = #xFFF05            // callrom's copies of r2 and r3
   // I/O ports
@@ -25,6 +25,7 @@ MANIFEST {
   io_t1period = #x64; io_t1count = #x65; io_t1ctl = #x66; io_t2period = #x68; io_t2count = #x69; io_t2ctl = #x6A
   int_uartrx = 0; int_timer1 = 1; int_timer2 = 2; int_uarttx = 3; int_ps2 = 4   // its sources
   int_line2 = 8                               // KL SET INTERRUPT's source for the CPU's int_b[1]
+  io_mdcst = #x9F                             // the multiply/divide unit: #x4D44 in its top half if it is there
   io_ps2st = #x70; io_ps2data = #x71          // the PS/2 receiver (the ROM's: read keys by KM or CON)
   sys_ticks = #xFFF01                         // milliseconds since reset (the ROM's 1 kHz tick)
   cli_run = #xFFF06                           // not 0 while the CLI runs a program (its end returns there)
@@ -82,6 +83,13 @@ GLOBAL {
   fatseek: 283        // (h, pos)              the next byte's place (at most the size): TRUE, or FALSE
   fatmkdir: 284       // (path)                a new directory: TRUE, or FALSE (07/12/2026)
   fatrename: 285      // (from, to)            renamed or moved: TRUE, or FALSE
+  // reals on the multiply/divide unit (../system/firmware/opc7sys_real.s: only in a program with a line
+  // "// sysrun-asm: opc7sys_real"; 21/12/2026): 0, or 1 if the result is too big. r is not an operand
+  realadd: 286        // (a, b, r, neg)        r!0, r!1 := a + b, or a - b if neg is 1
+  realmul: 287        // (a, b, r)             a * b
+  realdiv: 288        // (a, b, r)             a / b (b not 0)
+  realint: 289        // (n, r)                the integer n
+  realsqr: 290        // (a, r)                the square root of a (a > 0)
 }
 MANIFEST {
   fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8; fe_nomem = 9; fe_exists = 10; fe_notempty = 11

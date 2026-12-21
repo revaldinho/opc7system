@@ -105,6 +105,7 @@ STATIC {
   fgcol = 1; fgact = 0; bgcol = 0; bgact = 0               // GCOL's colours and actions
   vduq = 0; vducode = 0; vduneed = 0; vdui = 0             // VDU: the code and its parameters so far
   pal0 = 0; pal1 = 7                                       // VDU 19: the two colours (the system's 0-7)
+  hwreals = FALSE                                          // real arithmetic on the multiply/divide unit
   rm = 0; re = 0; rs = 0                                   // a real unpacked (phase 6): mantissa, exponent, sign
   dn = 0; dp = 0                                           // decimal's digits and exponent
   pend = 0; dh = 0; dl = 0                                 // parsenum: where the number ended; its digits
@@ -704,7 +705,10 @@ AND store(a, kind, v) BE
 // | s, its exponent and sign: the value is (-1)^s * m * 2^(e - 32). That is BBC BASIC's precision (a
 // 32-bit mantissa) with a wider range. An expression's real (etype t_real) is the address of such a
 // pair: a temporary (newtmp, gone at the statement's end) or a variable's own cells. The arithmetic
-// unpacks into rm, re, rs; mkreal packs them into a new temporary.
+// unpacks into rm, re, rs; mkreal packs them into a new temporary. With the multiply/divide unit (hwreals)
+// radd, rmul, rdiv, rint and fsqr are the assembler of ../system/firmware/opc7sys_real.s instead, with the same
+// results (21/12/2026); it is linked by this line, which sysrun.sh reads:
+// sysrun-asm: opc7sys_real
 AND ult(a, b) = (a NEQV signbit) < (b NEQV signbit)   // unsigned a < b
 AND rex(r) = (r!1 >> 1) - 1024
 AND rsg(r) = r!1 & 1
@@ -721,7 +725,15 @@ AND mkreal() = VALOF
 }
 
 AND rk(m, e) = VALOF { rm, re, rs := m, e, 0; RESULTIS mkreal() }   // a constant
-AND realint(n) = VALOF                                 // (rnorm's work, without the low word)
+AND rint(n) = VALOF
+{ UNLESS hwreals RESULTIS rintsw(n)
+  { LET r = newtmp(2)
+    etype := t_real
+    realint(n, r)
+    RESULTIS r
+  }
+}
+AND rintsw(n) = VALOF                                   // (rnorm's work, without the low word)
 { LET e = 32
   rs := 0
   IF n = 0 DO { rm, re := 0, 0; RESULTIS mkreal() }
@@ -734,7 +746,7 @@ AND realint(n) = VALOF                                 // (rnorm's work, without
   rm, re := n, e
   RESULTIS mkreal()
 }
-AND rv(v, t) = t = t_real -> v, realint(v)            // a number (of type t) as a real
+AND rv(v, t) = t = t_real -> v, rint(v)               // a number (of type t) as a real
 AND iv(v, t) = t = t_real -> rtrunc(v), v             // and as an integer
 AND rfactor() = VALOF                                  // a function's argument, as a real
 { LET v = factor()
@@ -766,7 +778,15 @@ AND rnorm(hi, lo, e, s) BE
   rm, re, rs := hi, e, s
 }
 
-AND radd(a, b, neg) = VALOF                            // a + b, or a - b if neg is 1
+AND radd(a, b, neg) = VALOF
+{ UNLESS hwreals RESULTIS raddsw(a, b, neg)
+  { LET r = newtmp(2)
+    etype := t_real
+    IF realadd(a, b, r, neg) DO error(20, "Too big")
+    RESULTIS r
+  }
+}
+AND raddsw(a, b, neg) = VALOF                          // a + b, or a - b if neg is 1
 { LET ma, ea, sa = a!0, (a!1 >> 1) - 1024, a!1 & 1  // (rex and rsg, in place: this is the hot one)
   LET mb, eb, sb = b!0, (b!1 >> 1) - 1024, b!1 & 1 NEQV neg
   IF mb = 0 DO { rm, re, rs := ma, ea, sa; RESULTIS mkreal() }
@@ -792,6 +812,14 @@ AND radd(a, b, neg) = VALOF                            // a + b, or a - b if neg
 }
 
 AND rmul(a, b) = VALOF
+{ UNLESS hwreals RESULTIS rmulsw(a, b)
+  { LET r = newtmp(2)
+    etype := t_real
+    IF realmul(a, b, r) DO error(20, "Too big")
+    RESULTIS r
+  }
+}
+AND rmulsw(a, b) = VALOF
 { LET ma, mb = a!0, b!0
   IF ma = 0 | mb = 0 DO { rm := 0; RESULTIS mkreal() }
   { LET a1, a0, b1, b0 = ma >> 16, ma & #xFFFF, mb >> 16, mb & #xFFFF
@@ -805,7 +833,16 @@ AND rmul(a, b) = VALOF
   RESULTIS mkreal()
 }
 
-AND rdiv(a, b) = VALOF            // ma * 2^33 / mb, 34 bits: a bit, then three 16-bit digits (Knuth's
+AND rdiv(a, b) = VALOF
+{ UNLESS hwreals RESULTIS rdivsw(a, b)
+  { LET r = newtmp(2)
+    etype := t_real
+    IF b!0 = 0 DO error(18, "Division by zero")
+    IF realdiv(a, b, r) DO error(20, "Too big")
+    RESULTIS r
+  }
+}
+AND rdivsw(a, b) = VALOF          // ma * 2^33 / mb, 34 bits: a bit, then three 16-bit digits (Knuth's
 { LET ma, mb = a!0, b!0           // algorithm D: each digit estimated from mb's top half, then corrected
   LET top, hi, lo, r, b1, b0 = 0, 0, 0, ma, mb >> 16, mb & #xFFFF    // at most twice), shifted down by 15
   IF mb = 0 DO error(18, "Division by zero")
@@ -868,10 +905,10 @@ AND rround(r) = rfloor(radd(r, rk(signbit, 0), 0))   // to the nearest integer
 // ---- decimal: powers of ten, reading and writing
 AND ipow10(k) = VALOF { LET p = 1; FOR i = 1 TO k DO p := p * 10; RESULTIS p }
 AND rp10(k) = VALOF                                    // 10^k (k >= 0): 10^13 = 5^13 * 2^13 is exact
-{ LET r = realint(1)
-  WHILE k >= 13 DO { r := rmul(r, rscale2(realint(1220703125), 13)); k := k - 13 }
-  IF k > 9 DO { r := rmul(r, realint(1000)); k := k - 3 }
-  RESULTIS k = 0 -> r, rmul(r, realint(ipow10(k)))
+{ LET r = rint(1)
+  WHILE k >= 13 DO { r := rmul(r, rscale2(rint(1220703125), 13)); k := k - 13 }
+  IF k > 9 DO { r := rmul(r, rint(1000)); k := k - 3 }
+  RESULTIS k = 0 -> r, rmul(r, rint(ipow10(k)))
 }
 AND rscale10(r, k) = VALOF                             // r * 10^k, in steps of at most 10^300
 { WHILE k > 300 DO r, k := rmul(r, rp10(300)), k - 300
@@ -1042,6 +1079,16 @@ AND rhorn(x, c, n) = VALOF                             // c!0 + c!1 x + ... + c!
 // (ep - 31) / 2). N's root r, rounded: the top 16 bits (s) a pair of N's bits at a time, the rest a
 // Newton step (from above) from s, then corrected (at most 3 times), and rounded (N - r^2 > r)
 AND fsqr(x) = VALOF
+{ UNLESS hwreals RESULTIS fsqrsw(x)
+  IF x!0 = 0 RESULTIS x
+  IF rsg(x) DO error(21, "-ve root")
+  { LET r = newtmp(2)
+    etype := t_real
+    realsqr(x, r)
+    RESULTIS r
+  }
+}
+AND fsqrsw(x) = VALOF
 { LET v = VEC 1
   LET m, ep = x!0, rex(x) - 32
   LET hi, lo, s, rem, q, r, er, dh, dl = m, 0, 0, 0, 0, 0, ep / 2 + 16, 0, 0
@@ -1084,8 +1131,8 @@ AND fsincos(x, c) = VALOF                              // sin x (c 0) or cos x (
 { LET n = rround(rmul(x, rk(#xA2F9836E, 0)))           // x / (pi / 2), then x less n * pi / 2 in two parts
   LET r = 0
   IF n > 1000000 | n < -1000000 DO error(23, "Accuracy lost")
-  r := radd(x, rmul(realint(n), rk(#xC90FDA00, 1)), 1)
-  r := radd(r, rmul(realint(n), rk(#xA22168C2, -23)), 1)
+  r := radd(x, rmul(rint(n), rk(#xC90FDA00, 1)), 1)
+  r := radd(r, rmul(rint(n), rk(#xA22168C2, -23)), 1)
   n := n + c
   TEST (n & 1) = 0 THEN r := rmul(r, rhorn(rmul(r, r), sinc(), 6))   // sin r, or cos r for an odd quadrant
   ELSE r := rhorn(rmul(r, r), cosc(), 7)
@@ -1096,7 +1143,7 @@ AND fcos(x) = fsincos(x, 1)
 AND ftan(x) = rdiv(fsincos(x, 0), fsincos(x, 1))
 
 AND fatn(x) = VALOF
-{ LET one, y, inv, add6 = realint(1), rabs(x), FALSE, FALSE
+{ LET one, y, inv, add6 = rint(1), rabs(x), FALSE, FALSE
   LET s = 0
   IF rcmp(y, one) > 0 DO inv, y := TRUE, rdiv(one, y)
   IF rcmp(y, rk(#x8930A2F5, -1)) > 0 DO                // beyond tan 15 degrees: atn y = pi/6 + atn y'
@@ -1110,7 +1157,7 @@ AND fatn(x) = VALOF
   RESULTIS rsg(x) -> rneg(s), s
 }
 AND fasn(x) = VALOF
-{ LET one = realint(1)
+{ LET one = rint(1)
   LET c = rcmp(rabs(x), one)
   IF c > 0 DO error(21, "-ve root")
   IF c = 0 DO { LET h = rk(#xC90FDAA2, 1); RESULTIS rsg(x) -> rneg(h), h }
@@ -1120,16 +1167,16 @@ AND facs(x) = radd(rk(#xC90FDAA2, 1), fasn(x), 1)
 
 AND fexp(x) = VALOF
 { LET n, r = 0, 0
-  IF rcmp(x, realint(89)) > 0 DO error(24, "Exp range")
-  IF rcmp(x, realint(-710)) < 0 DO { rm := 0; RESULTIS mkreal() }
+  IF rcmp(x, rint(89)) > 0 DO error(24, "Exp range")
+  IF rcmp(x, rint(-710)) < 0 DO { rm := 0; RESULTIS mkreal() }
   n := rround(rmul(x, rk(#xB8AA3B29, 1)))             // x / ln 2; x less n * ln 2 in two parts
-  r := radd(x, rmul(realint(n), rk(#xB1721700, 0)), 1)
-  r := radd(r, rmul(realint(n), rk(#xF7D1CF7A, -24)), 1)
+  r := radd(x, rmul(rint(n), rk(#xB1721700, 0)), 1)
+  r := radd(r, rmul(rint(n), rk(#xF7D1CF7A, -24)), 1)
   RESULTIS rscale2(rhorn(r, expc(), 11), n)
 }
 
 AND fln(x) = VALOF                                     // e ln 2 + ln f, f in [0.71, 1.42)
-{ LET e, one, f, t, s = 0, realint(1), 0, 0, 0
+{ LET e, one, f, t, s = 0, rint(1), 0, 0, 0
   IF x!0 = 0 | rsg(x) DO error(22, "Log range")
   e := rex(x)
   rm, re, rs := x!0, 0, 0
@@ -1137,14 +1184,14 @@ AND fln(x) = VALOF                                     // e ln 2 + ln f, f in [0
   f := mkreal()
   t := rdiv(radd(f, one, 1), radd(f, one, 0))          // ln f = 2 (t + t^3/3 + ...)
   s := rscale2(rmul(t, rhorn(rmul(t, t), lnc(), 8)), 1)
-  RESULTIS radd(s, rmul(realint(e), rk(#xB17217F8, 0)), 0)
+  RESULTIS radd(s, rmul(rint(e), rk(#xB17217F8, 0)), 0)
 }
 
 AND fpow(a, b) = VALOF                                 // a ^ b
 { LET m, e = b!0, rex(b)
   IF m = 0 | 0 < e <= 31 & (m << e) = 0 DO            // a whole power: by squaring
   { LET n = rtrunc(b)
-    LET k, r, p = ABS n, realint(1), a
+    LET k, r, p = ABS n, rint(1), a
     IF n < 0 DO p := rdiv(r, a)                        // (1/a)^k: underflows rather than overflows
     UNTIL k = 0 DO
     { IF (k & 1) ~= 0 DO r := rmul(r, p)
@@ -1244,7 +1291,7 @@ AND binop(op, a, ta, b) = VALOF
         IF ta = t_int & tb = t_int DO
         { LET r = 0
           IF -46341 < a < 46341 & -46341 < b < 46341 DO { etype := t_int; RESULTIS a * b }
-          r := rmul(realint(a), realint(b))
+          r := rmul(rint(a), rint(b))
           IF rfits(r) DO { etype := t_int; RESULTIS rtrunc(r) }
           RESULTIS r
         }
@@ -1385,7 +1432,7 @@ AND factor() = VALOF
     { LET v = factor()
       IF etype = t_str DO error(6, "Type mismatch")
       IF etype = t_real RESULTIS rneg(v)
-      IF v = minint RESULTIS rneg(realint(v))
+      IF v = minint RESULTIS rneg(rint(v))
       RESULTIS -v
     }
     CASE '+': { LET v = factor(); IF etype = t_str DO error(6, "Type mismatch"); RESULTIS v }
@@ -1445,7 +1492,7 @@ AND factor() = VALOF
     { LET v = factor()
       IF etype = t_str DO error(6, "Type mismatch")
       IF etype = t_real RESULTIS rabs(v)
-      IF v = minint RESULTIS rabs(realint(v))
+      IF v = minint RESULTIS rabs(rint(v))
       RESULTIS ABS v
     }
     CASE tk_sgn:
@@ -1665,6 +1712,7 @@ AND doassign() BE
 AND start() = VALOF                                  // (mid-file: the native build's Cintcode calls reach +-32K bytes)
 { LET mem, words = 0, 0
   plat_init()
+  hwreals := plat_hwreals()
   conin, conout := input(), output()
   chans := getvec(maxch * chsize)
   FOR i = 0 TO maxch * chsize DO chans!i := 0
@@ -2017,7 +2065,7 @@ AND dofor() BE
   IF isreal DO                                         // the variable, limit and step all reals
   { LET l, s = rv(lim, lt), rv(step, st)
     e!7, e!8, e!9, e!10 := l!0, l!1, s!0, s!1
-    UNLESS a!0 = t_real DO { LET v = realint(a!1); a!0, a!1, a!2 := t_real, v!0, v!1 }
+    UNLESS a!0 = t_real DO { LET v = rint(a!1); a!0, a!1, a!2 := t_real, v!0, v!1 }
     e!3 := rsg(s) -> -1, 1
   }
   forsp := forsp + 1

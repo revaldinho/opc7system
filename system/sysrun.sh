@@ -41,7 +41,7 @@ p=$1; aw=${2:-20}
 [ "$SIM" = verilator ] && SIM=     # the default
 d=$(cd "$(dirname "$0")" && pwd); opc=$(cd $d/../opc && pwd)   # the OPC repository (the submodule opc/)
 # MDC=0: multiply and divide in software (opc/bcpl/opc7_muldiv.s), not the co-processor
-# (firmware/opc7sys_muldiv.s, 20/12/2026): build/<prog>...nomdc/
+# (firmware/opc7sys_muldiv.s, 20/12/2026): build/<prog>...nomdc/; the simulated system has no unit either (21/12/2026)
 muldiv=$( [ "${MDC:-1}" = 0 ] && echo $opc/bcpl/opc7_muldiv.s || echo $d/firmware/opc7sys_muldiv.s )
 nomdc=$( [ "${MDC:-1}" = 0 ] && echo .nomdc )
 sw=$(cd $d/../software && pwd)
@@ -54,6 +54,10 @@ for s in $opc/opc7/claude-tests $opc/opc7/bcpltests; do [ -e $s/$p.sial ] && src
 [ -n "$src" ] || { echo "no $p.b or $p.s in software, nor $p.sial in claude-tests or bcpltests"; exit 2; }
 mods=; grep -qs '^GET "opc7sys"' $src/$p.b && mods="-f $src/streams.sial -f $src/devices.sial -f $src/fat.sial"   # ../software's streams
 heap=; [ -n "$mods" ] && heap="-f $src/heap.sial"      # and its getvec and freevec (heap.b), after the library's
+# assembler modules a BCPL program asks for, with a line "// sysrun-asm: name" (21/12/2026): firmware/name.s, and
+# its entries for the compiler's calling convention, firmware/name_cg.s or name_sial.s
+asmmods=; for m in $(sed -n 's,^// sysrun-asm: *,,p' $src/$p.b 2>/dev/null); do
+  asmmods="$asmmods -a $d/firmware/${m}_$([ -n "$CG" ] && echo cg || echo sial).s -s $d/firmware/$m.s"; done
 if [ -z "$CG" ] && [ $src = $sw ] && [ -e $sw/$p.b ]; then   # ../software's .sial files aren't kept in git: make them
   ( flock 9; make -s -C $sw $p.sial ${mods:+streams.sial devices.sial fat.sial heap.sial} > $d/build/make.log 2>&1 ) 9> $d/build/make.lock \
     || { cat $d/build/make.log; exit 1; }
@@ -78,9 +82,9 @@ elif [ -n "$CG" ]; then                                 # the compiler (../compi
     python3 $cg/opc7sched.py $m.cg.s $m.sched.s || exit 1
     [ $m = heap ] || asm="$asm -a $m.sched.s"
   done
-  python3 $opc/bcpl/sial2opc.py --opc7 --codestart ${CODESTART:-0x2000} ${HEAPSTART:+--heapstart $HEAPSTART} $asm -a $cg/build/bcpllib.sched.s ${heap:+-a heap.sched.s} -s $opc/bcpl/opc7_syslib.s -s $muldiv -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 --codestart ${CODESTART:-0x2000} ${HEAPSTART:+--heapstart $HEAPSTART} $asm -a $cg/build/bcpllib.sched.s ${heap:+-a heap.sched.s} -s $opc/bcpl/opc7_syslib.s -s $muldiv $asmmods -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h > $p.tmp.s || exit 1
 else
-  python3 $opc/bcpl/sial2opc.py --opc7 --codestart ${CODESTART:-0x2000} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib $heap -s $opc/bcpl/opc7_syslib.s -s $muldiv -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
+  python3 $opc/bcpl/sial2opc.py --opc7 --codestart ${CODESTART:-0x2000} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib $heap -s $opc/bcpl/opc7_syslib.s -s $muldiv $asmmods -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
@@ -133,7 +137,7 @@ fi
 # build/vl/<hash>/ (under a lock, so that sysall.sh's parallel runs share it); or with SIM=icarus,
 # Icarus (iverilog, vvp), whose runs have work files of their own (build/<prog>...icarus/). The two
 # run a program to the same cycle (sys_tb.v works on the falling edge for that).
-par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${SDW:+SDW=$SDW} ${CAP_NEG:+CAP_NEG=$CAP_NEG} ${WB:+WB=$WB} ${VIDEO:+VIDEO=1} ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ} ${ICAW:+IC_AW=$ICAW} ${DCAW:+DC_AW=$DCAW} ${ICWAYS:+IC_WAYS=$ICWAYS} ${DCWAYS:+DC_WAYS=$DCWAYS} ${ICHASH:+IC_HASH=1} ${DCHASH:+DC_HASH=1}"
+par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${SDW:+SDW=$SDW} ${CAP_NEG:+CAP_NEG=$CAP_NEG} ${WB:+WB=$WB} ${VIDEO:+VIDEO=1} $([ "${MDC:-1}" = 0 ] && echo MDC=0) ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ} ${ICAW:+IC_AW=$ICAW} ${DCAW:+DC_AW=$DCAW} ${ICWAYS:+IC_WAYS=$ICWAYS} ${DCWAYS:+DC_WAYS=$DCWAYS} ${ICHASH:+IC_HASH=1} ${DCHASH:+DC_HASH=1}"
 hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/opc7_mdc.v $d/hardware/sdcard_model.v $d/../cpu/opc7hpcpu.v"
 rm -f sdwrites.hex sdafter.img
 if [ $p = basic -o $p = cli ]; then tmo=7000; SIMARGS="$SIMARGS +maxcycles=600000000"; else tmo=3600; fi   # BASIC's suite, the CLI's (BASIC loaded 3 times): over 200M cycles

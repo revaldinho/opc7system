@@ -22,6 +22,7 @@ LET plat_init() BE
 }
 AND plat_memsize() = maxvec() - plat_reserve  // the words BASIC can have, after its other vectors
 AND plat_time() = sys(Sys_cputime) / 10       // centiseconds
+AND plat_hwreals() = (inw(io_mdcst) >> 16) = #x4D44   // the multiply/divide unit there (for opc7sys.h's realadd...)?
 AND plat_escape() = sys(Sys_ext, KM_TEST_ESCAPE, 0) = 1
 AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is waiting
 AND plat_cls() BE scrclear()

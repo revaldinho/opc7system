@@ -21,6 +21,7 @@ PROGS = $(sort $(filter-out $(NOT),$(OPCP) $(SWP)))
 # what every program's image is made with: the syslib, this system's part of it and its definitions,
 # the translator and the assembler (the ROM's own source only matters to the bitstream)
 COMMON = firmware/opc7sys_defs.s firmware/opc7sys_slots.s firmware/opc7sys_plat.s firmware/opc7sys_muldiv.s \
+         firmware/opc7sys_real.s firmware/opc7sys_real_cg.s firmware/opc7sys_real_sial.s \
          $(OPC)/bcpl/opc7_syslib.s $(OPC)/bcpl/opc7_muldiv.s $(OPC)/bcpl/sial2opc.py $(OPC)/bcpl/ext_sial.h \
          $(OPC)/include/opc7/macros.s $(OPC)/opc7/opc7asm.py sysimg.py sysrun.sh
 # a program's own source: ../software's first (its .b with the streams and headers, or its .s), as sysrun.sh

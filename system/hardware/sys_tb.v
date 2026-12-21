@@ -24,6 +24,7 @@
 `timescale 1ns / 1ps
 module sys_tb;
   parameter DIV = 8, SDRAM = 0, CACHE = 1, RATIO = 1, CLK_KHZ = 54000 * RATIO, CAP_T = 3 * RATIO, VIDEO = 0, VMODE = 1;
+  parameter MDC = 1;                             // the multiply/divide unit (0: none, 21/12/2026)
   parameter TICK_KHZ = CLK_KHZ;                  // the clock the timers report: lower for a faster tick
   parameter SD_MB = 8;                           // the SD card image's size (sd.hex)
   parameter DC_WAYS = 1;                         // the data cache's ways
@@ -48,7 +49,7 @@ module sys_tb;
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [SAW-1:0] saddr; wire [1:0] sba; wire [SDW/8-1:0] sdqm; wire [SDW-1:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
-             .SDRAM_CAP_T(CAP_T), .SDRAM_DQW(SDW), .SDRAM_AW(SAW), .SDRAM_REF_NS(SDW == 16 ? 7000 : 13000), .SDRAM_CAP_NEG(CAP_NEG), .WB_DEPTH(WB), .VIDEO(VIDEO), .VMODE(VMODE), .TIMER_KHZ(TICK_KHZ), .IC_AW(IC_AW), .DC_AW(DC_AW), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS), .IC_HASH(IC_HASH), .DC_HASH(DC_HASH)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
+             .SDRAM_CAP_T(CAP_T), .SDRAM_DQW(SDW), .SDRAM_AW(SAW), .SDRAM_REF_NS(SDW == 16 ? 7000 : 13000), .SDRAM_CAP_NEG(CAP_NEG), .WB_DEPTH(WB), .VIDEO(VIDEO), .VMODE(VMODE), .MDC(MDC), .TIMER_KHZ(TICK_KHZ), .IC_AW(IC_AW), .DC_AW(DC_AW), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS), .IC_HASH(IC_HASH), .DC_HASH(DC_HASH)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
     .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .int2_n(!gpio_out[30]), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
