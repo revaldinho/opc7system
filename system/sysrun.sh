@@ -86,6 +86,8 @@ elif [ -n "$CG" ]; then                                 # the compiler (../compi
 else
   python3 $opc/bcpl/sial2opc.py --opc7 --codestart ${CODESTART:-0x2000} ${HEAPSTART:+--heapstart $HEAPSTART} -f $src/$p.sial $mods -f $lib $heap -s $opc/bcpl/opc7_syslib.s -s $muldiv $asmmods -s $d/firmware/opc7sys_plat.s -g $opc/bcpl/ext_sial.h -o > $p.tmp.s || exit 1
 fi
+# <prog>.order: its busiest routines first in memory, for the instruction cache (reorder.py, 21/12/2026; ORDER=0: not)
+if [ -e $src/$p.order ] && [ "${ORDER:-1}" != 0 ]; then python3 $d/reorder.py $p.tmp.s $p.tmp.s $src/$p.order || exit 1; fi
 cat $opc/include/opc7/macros.s $p.tmp.s $d/firmware/opc7sys_defs.s $d/firmware/opc7sys_slots.s > $p.s && rm $p.tmp.s
 python3 $opc/opc7/opc7asm.py -g sparse $p.s $p.hex > $p.lst || { tail -3 $p.lst; exit 1; }
 # an assembler program's "# sysrun-with: prog addr" lines: those BCPL programs, built for those

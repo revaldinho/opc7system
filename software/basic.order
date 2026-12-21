@@ -1,0 +1,10 @@
+# basic.order - BASIC's busiest routines, first in memory in this order (system/reorder.py, 21/12/2026), so that
+# they push each other out of the caches as little as possible. The order was found by a search on a model of the
+# caches of both boards (mostly the Tang Nano's instruction cache, 4K words, 2-way), with the fetches and data
+# reads of 21 short programs and both compilers: it isn't meant to be read as an order of importance. It affects
+# speed only. A routine renamed in basic.b must be renamed here; after large changes to the busy routines a new
+# search may be worth while.
+dogoto tokenise doprint numcell edline radd nextline intval varref varvalue substr poplocals matchkw
+expr parsenum compare rv rint mkreal intexpr donext scrch binop out rhorn rmul factor pushsub doif
+rcmp expect execute nextc doassign ed_show realstr element newtmp exprp escchk rk store getname
+clearvars callproc

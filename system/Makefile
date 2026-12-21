@@ -23,10 +23,10 @@ PROGS = $(sort $(filter-out $(NOT),$(OPCP) $(SWP)))
 COMMON = firmware/opc7sys_defs.s firmware/opc7sys_slots.s firmware/opc7sys_plat.s firmware/opc7sys_muldiv.s \
          firmware/opc7sys_real.s firmware/opc7sys_real_cg.s firmware/opc7sys_real_sial.s \
          $(OPC)/bcpl/opc7_syslib.s $(OPC)/bcpl/opc7_muldiv.s $(OPC)/bcpl/sial2opc.py $(OPC)/bcpl/ext_sial.h \
-         $(OPC)/include/opc7/macros.s $(OPC)/opc7/opc7asm.py sysimg.py sysrun.sh
+         $(OPC)/include/opc7/macros.s $(OPC)/opc7/opc7asm.py sysimg.py reorder.py sysrun.sh
 # a program's own source: ../software's first (its .b with the streams and headers, or its .s), as sysrun.sh
 src = $(or $(wildcard $(SW)/$(1).s),$(if $(wildcard $(SW)/$(1).b),$(SW)/$(1).b $(SW)/streams.b $(SW)/devices.b \
-        $(SW)/opc7sys.h $(SW)/opc7sys_slots.h),$(firstword $(wildcard $(OPC)/opc7/claude-tests/$(1).sial \
+        $(SW)/opc7sys.h $(SW)/opc7sys_slots.h $(wildcard $(SW)/$(1).order)),$(firstword $(wildcard $(OPC)/opc7/claude-tests/$(1).sial \
         $(OPC)/opc7/bcpltests/$(1).sial)))
 
 define image
@@ -40,7 +40,7 @@ $(foreach p,$(PROGS),$(eval $(call image,$(p))))
 # CG=1: compiled by ../compiler from the .b (an assembler program as before)
 CGCOMMON = ../compiler/bcplcgopc7.b ../compiler/opc7sched.py ../compiler/Makefile $(OPC)/bcpl/bcpllib.b
 cgsrc = $(or $(wildcard $(SW)/$(1).s),$(if $(wildcard $(SW)/$(1).b),$(SW)/$(1).b $(SW)/streams.b $(SW)/devices.b \
-          $(SW)/opc7sys.h $(SW)/opc7sys_slots.h),$(patsubst %.sial,%.b,$(call src,$(1))) \
+          $(SW)/opc7sys.h $(SW)/opc7sys_slots.h $(wildcard $(SW)/$(1).order)),$(patsubst %.sial,%.b,$(call src,$(1))) \
           $(wildcard $(OPC)/opc7/bcpltests/beeblib.b))
 
 define cgimage

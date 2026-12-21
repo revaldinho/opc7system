@@ -223,6 +223,16 @@ statics and the program's memory 768 words after them, modulo 4096, whatever BAS
 (`deeper`, `plat_align`). ClockSP5 on the boards with this and the real arithmetic on the multiply/divide
 unit: CG 211 on the Tang Nano and 179 on the ULX3S (SIAL 126 and 110).
 
+**Placement in the instruction cache (21/12/2026).** The Tang Nano's instruction cache has 4K words in two ways, so
+of three lines a multiple of 2048 words apart that a loop needs, one is always being fetched again. BASIC's busy
+routines were spread over 20K words, and which of them clashed was luck. `software/basic.order` lists 45 routines to
+put first in memory, and `system/reorder.py` moves them there when BASIC is built (by either compiler), so
+`basic.b` keeps its own order. It also keeps the SIAL build's statics at one place whatever the order. The list came
+from a search on a model of both caches of both boards. In simulation, on 24 short programs: the Tang Nano 1.10
+times as fast with SIAL (0.96 to 1.55) and 1.05 with CG; the ULX3S, whose 8K caches already avoid most of this,
+1.01. ClockSP5 on the boards: CG 220 on the Tang Nano and 182 on the ULX3S (SIAL 135 and 112). `ORDER=0
+./sysrun.sh basic` builds without it.
+
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
 scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a wide ellipse). The
 drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
