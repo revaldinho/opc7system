@@ -20,6 +20,16 @@ port, a microSD slot), first brought up on 17/12/2026.
 
 Loading into SRAM leaves the flash (the factory design) alone, and the board goes back to it at power off.
 
+To have the board start with the system, write its bitstream to the flash (not `load.sh`, which only loads SRAM):
+
+    openFPGALoader -b ulx3s --dump-flash --file-size 4194304 factory.bin     # first, a copy of what is there (4 minutes)
+    openFPGALoader -b ulx3s -f --unprotect-flash build/loader.sd/ulx3s_sys.bit
+
+The flash comes write protected, so `--unprotect-flash` is needed. This replaces the factory design, which gives
+the ESP32 the USB serial port (a `>>>` prompt there is the ESP32's: the FPGA has the factory design, not the
+system). The system holds the ESP32 in reset, as they share the SD card.
+To go back, write the copy in the same way (`openFPGALoader -b ulx3s -f --unprotect-flash factory.bin`; not tried).
+
 ## The system
 
     ./build_sys.sh loader                   # the boot loader in ROM, main memory in the SDRAM

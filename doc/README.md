@@ -2,7 +2,7 @@
 
 *opc7system · 10 December 2026*
 
-A complete computer around the pipelined opc7hpcpu, built for the Tang Nano 20K and, later, ECP5 boards. It has 1M words of main memory in the Tang Nano's in-package SDRAM, behind instruction and data caches. Its boot ROM holds a serial loader and firmware behind a CPC-style jump block. The system has a VGA display, a PS/2 keyboard and a microSD card with a FAT filesystem. At reset it boots a CLI from the card, which runs BCPL programs and a BBC-style BASIC.
+A complete computer around the pipelined opc7hpcpu, built for the Tang Nano 20K and the ULX3S (an ECP5 board). It has 1M words of main memory in SDRAM, behind instruction and data caches. Its boot ROM holds a serial loader and firmware behind a CPC-style jump block. The system has a VGA display, a PS/2 keyboard and a microSD card with a FAT filesystem. At reset it boots a CLI from the card, which runs BCPL programs and a BBC-style BASIC.
 
 Documents:
 
@@ -16,9 +16,9 @@ Documents:
 - [jumpblock.md](jumpblock.md): the jump block's design
 - [benchmarks.md](benchmarks.md)
 
-| **81 MHz** | **5267** | **1M words** | **115200** |
+| **81 MHz** | **7479** | **1M words** | **115200** |
 |---|---|---|---|
-| CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 83.6 MHz estimated Fmax | logic cells on the Tang Nano 20K (4535 LUT4 + 732 ALU), 1964 flip-flops | main memory in SDRAM, behind 4K-word instruction (2-way) and data caches; 42 of 46 block RAMs | baud UART, 64-entry FIFOs each way |
+| CPU clock (PLL from 27 MHz), the SDRAM at half that, 40.5 MHz; 94.1 MHz estimated Fmax | logic cells on the Tang Nano 20K (6443 LUT4 + 1036 ALU), 2511 flip-flops | main memory in SDRAM, behind 4K-word instruction (2-way) and data caches; 44 of 46 block RAMs | baud UART, 64-entry FIFOs each way |
 
 ## Block diagram
 
@@ -76,7 +76,7 @@ Other I/O addresses read as 0 and ignore writes.
 | 4c | Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze), and jumps to an ALU result a cycle later. Timing mock-ups (6 Dec) gave too little on the Tang Nano to be worth it there, so this waits for the ECP5 boards. | parked |
 | 4d | A 2-way set associative instruction cache (same 4K words, two ways of 2K), and the boot ROM doubled to 8K words, with programs now starting at 0x2000. | done 5 Dec |
 | 4e | An open-page SDRAM controller with back-to-back writes from the write buffer: about 28% of all cycles had been stores waiting for it. ClockSP5 141.6 to 170.1 (with an 8-word buffer; 4 words kept for Fmax). | done 6 Dec |
-| 5 | SDRAM on the ECP5 boards (ULX3S, Colorlight i9: 16 bits wide, two transfers a word). | planned |
+| 5 | The ULX3S ([its README](../synthesis/ulx3s/README.md)): its SDRAM, 16 bits wide, two transfers a word; 60 MHz, 8K-word caches, an 8-word write buffer; the CLI and BASIC from its SD card. Its display and keyboard wait for headers. | done 17-19 Dec |
 | 5a | Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware, text routines, font, BCPL streams, a blinking cursor and the loader on the screen, all on the board. | done 25 Nov |
 | 5b | The system's own interface, free of the BBC MOS layout (PiTubeDirect's): one jump table for every ROM call (UART, screen, I/O, later the keyboard), like the Amstrad CPC's firmware jump block, in one header (design: [jumpblock.md](jumpblock.md)); and the syslib split: the OPC library's opc7_syslib.s common, each platform's calls in a file of its own (opc7_plat_tube.s for PiTubeDirect, system/opc7sys_plat.s here, on the tick: sys_cputime and sys_delay now work; the tests whose output shows the platform or a time are checked against system/expected/). The split done 27 Nov; the jump block 28 Nov: 40 calls in 7 packs, the keyboard's pack to come (simulation; the board next). | done 28 Nov |
 | 5c | Interrupts: a controller for four sources (UART RX data, two timers, UART TX room) on the CPU's int_b[0], a cycle counter and two timers, and the ROM's 1 kHz tick (sys_ticks, milliseconds) with its handler. The UART's FIFOs at 64 entries. | done 26 Nov |
@@ -93,6 +93,8 @@ Other I/O addresses read as 0 and ignore writes.
 | 6k | The documents in Markdown for GitHub: the manual ([manual.md](manual.md), from `gen_manual.py`) and this page, their drawings as SVG files. | done 10 Dec |
 | 6l | Two ROMs: the boot ROM holds code only, read only by instruction fetches (single-ported), and its tables (the font, the keyboard's, the strings, the jump block's defaults) are in a 1K-word table ROM in I/O space at 0x2000, copied to RAM from 0 at reset and at each `g`, so a program can change the font. The data port never reads the boot ROM. On the Tang Nano, 16 seeds: clk median 78.5 to 80.3 MHz, seeds meeting 81 MHz 2 to 6, the best 82.4 to 86.0; LUT4 4495 to 4542, BSRAM 42 to 44 of 46. | done 14 Dec |
 | 6m | Write protection of the tables' RAM (0x0000-0x1FFF, I/O 0x32): stores there ignored while WP is set, as the ROM sets it after each copy, with a sticky flag; checked from registers (the write buffer keeps WP with each store, masked at the SDRAM by DQM). Tang Nano, 16 seeds: 6 LUT4, 11 DFF and 1 RAM16 more; Fmax unchanged within the seeds' spread (median 82.6 MHz). | done 14 Dec |
+| 6n | A multiply/divide unit in I/O space (0x90), in place of the CPU's mulstep and divstep, on both boards; the compilers' library uses it, and BASIC's reals and SQR. | done 20-21 Dec |
+| 6o | BASIC placed for the caches: its stack and statics kept apart, and its busiest routines in an order found by a search (`system/order/search.py`). ClockSP5 220 on the Tang Nano, 182 on the ULX3S. | done 21 Dec |
 | 6 | The parallel ASCII keyboard (Maxi Switch Max II: waiting for its connector), other cache designs. | later |
 | 7 | The CPC-CPLINK interface (a link to an Amstrad CPC as terminal). | last |
 
@@ -141,7 +143,7 @@ Other I/O addresses read as 0 and ignore writes.
 | PLL | 2 of 2 | 0 |
 | Fmax estimate | 83.6 MHz | 96.8 MHz |
 
-The system: the current loader bitstream (9 December) at 81 MHz, with the caches, the display (its pixel clock on the second PLL, 195 MHz estimated against 64.8 needed), the keyboard and the SD card; the fastest of 16 nextpnr seeds. The CPU alone: opc7hpcpu with mulstep, divstep, bext and bdep, -nowidelut, the 5-seed median from 5 December in its test top (4K-word RAM). Cells are counted as in results.txt.
+The system: the loader bitstream of 9 December at 81 MHz (today's is above), with the caches, the display (its pixel clock on the second PLL, 195 MHz estimated against 64.8 needed), the keyboard and the SD card; the fastest of 16 nextpnr seeds. The CPU alone: opc7hpcpu with mulstep, divstep, bext and bdep, -nowidelut, the 5-seed median from 5 December in its test top (4K-word RAM). Cells are counted as in results.txt.
 
 ## Notes
 
