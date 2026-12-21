@@ -4,6 +4,7 @@
 # and RAMs are constrained: their names come from their registers and memories, while LUTs are named after
 # arbitrary nets; the LUTs follow. At 81 MHz, 16 seeds (19/12/2026): a median of 86.4 MHz, the worst 82.7, all
 # 16 meeting 81, against 83.9, 79.4 and 14 unconstrained; the best seeds are much the same (88.9 and 88.6).
+# Since the delay mapping (20/12/2026) it makes no difference (README.md), so it is off by default: REGION=1 or both.
 # A box of columns 1-30 (20 sites) could not be placed. BOX=x0,y0,x1,y1 sets the box.
 import os
 box = tuple(int(v) for v in os.environ.get('BOX', '1,1,36,31').split(','))

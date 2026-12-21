@@ -8,7 +8,7 @@ The OPC7 system (`../../system`) on the Sipeed Tang Nano 20K (Gowin GW2AR-LV18QN
 | `tn20k_pll.v` | the 27 to 54 MHz PLL |
 | `build_sys.sh loader` | the bitstream to keep on the board: the boot loader in ROM, the RAM in SDRAM, the display (`build/loader/tn20k_sys.fs`; `VIDEO=0` without the display) |
 | `BRAM=1 build_sys.sh loader\|prog` | the block RAM system (16K words) as before, empty or with a program already in RAM: `build/<prog>.bram/tn20k_sys.fs` (run `../../system/sysrun.sh prog` first) |
-| `region.py` | build_sys.sh's placement box for the CPU and caches (`REGION`; see Placement, 19/12/2026, below) |
+| `region.py` | build_sys.sh's placement box for the CPU and caches (`REGION`, off by default; see Placement, 19/12/2026, below) |
 | `../seeds.py build/<prog>`, `../place.py build/<prog>/<run>.json` | the critical path of each nextpnr run (Fmax, logic and routing delays, length, ends), and where nextpnr placed each block RAM and hierarchy |
 | `sdram_test/` | the SDRAM bring-up test (see SDRAM below) |
 | `tangnano20k.cst` | pins for the CPU-only test tops in `../tops` (the `../Makefile` figures) |
@@ -461,9 +461,10 @@ is 6.7-7.2 ns, the routing 4.4-5.6 ns, and the seeds differ in the routing.
 `region.py` (`build_sys.sh`'s `REGION`) keeps the CPU's, the caches' and the memory system's flip-flops and
 RAMs in the box of columns 1-36 and rows 1-31, with block RAM rows 9 and 27 (24 sites, for the caches' 19;
 a box to column 30, 20 sites, could not be placed). With it: a median of 86.4 MHz, the best 88.9, the
-worst 82.7, all 16 meeting 81. The best seeds are no faster, but the slow ones are gone. By default
-`build_sys.sh` now runs each seed with and without the box (32 runs at once, about 4 GB) and keeps the
-fastest; `REGION=1` or `0` runs one kind.
+worst 82.7, all 16 meeting 81. The best seeds are no faster, but the slow ones are gone. `REGION=1`
+builds with the box, and `REGION=both` runs each seed both ways (32 runs at once, about 4 GB) and keeps the
+fastest. That was the default until 21/12/2026: the box no longer makes a difference (the end of this file's
+section on the multiply/divide unit).
 
 The 2-way data cache (`DC_WAYS` 2) was tried again, as on the ULX3S two ways of 4K did as well as 8K. In
 simulation it saves 4.2% of the cycles (the 59 programs' geometric mean; kperms 21%), but it builds at a
@@ -485,7 +486,7 @@ without it):
 | `-nowidelut -nodffe` (1250 more LUTs) | 84.0, 86.6 | 85.0, 87.1 |
 | `-nowidelut -noalu` | 49.4, 52.2 | 49.2, 52.6 |
 
-So `-nowidelut` with the box stays. A higher median needs less logic between the tag and EA's registers,
+So `-nowidelut` stays (and the box did, until 21/12/2026). A higher median needs less logic between the tag and EA's registers,
 and with the logic this close to the clock each change must be measured over all the seeds.
 
 
@@ -514,3 +515,16 @@ The last uses 6443 LUT4s (31%, against 5982 with yosys's own mapping) and 2511 D
 MHz. On the board, from the loader: 78 programs pass, `int2test` fails (it needs the simulation's GPIO
 loop), 15 skipped; BASIC's test session passes. Programs on the SD card built before 20/12/2026 use
 mulstep and divstep and must be rebuilt.
+
+**The box again (21/12/2026).** With those changes the slowest path no longer nearly always starts at a cache's
+tag: in many runs it is the write buffer's, to the SDRAM's pins. So the box was measured again, on this design
+and on two altered ones (worst, median, best, and the runs meeting 81 MHz):
+
+| design | seeds each way | with the box | without |
+|---|---|---|---|
+| this one | 48 | 81.8, 87.5, 92.1, 48 | 80.5, 88.0, 94.1, 46 |
+| an 8-word write buffer (`WB_DEPTH` 8) | 16 | 80.0, 85.8, 90.7, 15 | 79.6, 85.0, 89.0, 15 |
+| without the unit (`MDC` 0) | 16 | 82.0, 87.0, 92.2, 16 | 82.7, 87.5, 89.5, 16 |
+
+The differences are within the seeds' spread, so `build_sys.sh` now runs 16 seeds without the box
+(`REGION=0`). If a later design's median falls, try `REGION=both` again. The ULX3S's box wasn't measured again.

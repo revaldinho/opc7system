@@ -42,7 +42,7 @@ mhz=${MHZ:-81}; ratio=${RATIO:-2}; read idiv fbdiv odiv khz <<< "$(pll_params $m
 VIDEO=${VIDEO-1}; [ "$VIDEO" = 0 ] && VIDEO=          # the display unless VIDEO=0 (below, VIDEO set means in)
 [ -z "$VIDEO" ] && w=$w.novid; [ -n "$VMODE" ] && [ "$VMODE" != 1 ] && [ -n "$VIDEO" ] && w=$w.vid$VMODE   # (VMODE=3: 720 x 400, a trial)
 w=$w${TAG:+.$TAG}      # TAG: a build directory of its own; SYSPARAMS: opc7hsys parameters, as -set NAME VALUE ...
-# REGION: both (the default), 1 or 0: place with region.py's box for the CPU and caches, without, or both (below)
+# REGION: 0 (the default), 1 or both: place without region.py's box for the CPU and caches, with it, or both (below)
 cap=${CAP_T:-$(sdram_cap $mhz $ratio)}; [ -n "$BRAM" ] || [ -n "$cap" ] || exit 2; cap=${cap:-3}
 [ $p = loader ] || [ -n "$BRAM" ] || { echo "the SDRAM can't be loaded from a bitstream: build the loader, or use BRAM=1"; exit 2; }
 [ $p = loader ] || [ -e $sys/build/$p/$p.hex ] || { echo "run ../../system/sysrun.sh $p first"; exit 2; }
@@ -72,9 +72,9 @@ fmax() {
 }
 # place and route with SEEDS seeds at once (default 16), keeping the fastest that meets MHZ: the
 # cached system's paths are near the clock, and nextpnr's result varies with the seed. REGION (19/12/2026):
-# both (the default) runs each seed twice, without and with region.py's box for the CPU and caches (pnr_s<seed>
-# and pnr_r<seed>), 2 x SEEDS runs at once; 1 only with the box; 0 only without (the default with BRAM=1).
-region=${REGION:-both}; [ -n "$BRAM" ] && [ -z "$REGION" ] && region=0
+# 0 (the default since 21/12/2026: with the delay mapping the box makes no difference, README.md) runs without
+# region.py's box for the CPU and caches (pnr_s<seed>); 1 with it (pnr_r<seed>); both each way, 2 x SEEDS runs at once.
+region=${REGION:-0}
 runs=; [ "$region" = 1 ] || runs="$(seq -f s%g 1 ${SEEDS:-16})"; [ "$region" = 0 ] || runs="$runs $(seq -f r%g 1 ${SEEDS:-16})"
 best=; bestf=0; rm -f pnr_[sr]*.json pnr_[sr]*.log     # a seed that fails to route writes no json, and is ignored
 for s in $runs; do
