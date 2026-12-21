@@ -6,6 +6,7 @@ GET "basicglobals"
 MANIFEST { plat_reserve = 0 }
 LET plat_init() BE { LET s = findinput("basic.in"); IF s DO selectinput(s) }
 AND plat_memsize() = 400000
+AND plat_align(a, b) = 0                      // (no cache here)
 AND plat_time() = sys(Sys_cputime) / 10
 AND plat_hwreals() = FALSE                    // basic.b's own real arithmetic, not opc7sys.h's:
 AND realadd(a, b, r, neg) = 0

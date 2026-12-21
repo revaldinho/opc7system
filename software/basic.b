@@ -1709,7 +1709,21 @@ AND doassign() BE
   }
 }
 
+// Where BASIC's memory lies in the data cache (21/12/2026). It is direct mapped, so two places a multiple of
+// 4096 words apart (8192 on the ULX3S) share a line and push each other out of it. The statics, the stack and
+// the start of the program's memory are used all the time, and where they fall changes with BASIC's size: with
+// the stack on the statics, integer loops ran at half speed. So start() puts them apart, whatever the
+// addresses: the stack from 128 words after the statics (modulo 4096), the program from 768 after them.
 AND start() = VALOF                                  // (mid-file: the native build's Cintcode calls reach +-32K bytes)
+{ LET a = @page                                      // (the first static; about 110 words of them)
+  RESULTIS deeper(a + 128)
+}
+AND deeper(want) = VALOF                             // basicmain with its frames from want on, modulo 4096
+{ LET v = VEC 28                                     // (a frame is under 64 words, so none steps over the place)
+  LET k = plat_align(v, want)
+  RESULTIS 0 < k <= 4096 - 64 -> deeper(want), basicmain()
+}
+AND basicmain() = VALOF
 { LET mem, words = 0, 0
   plat_init()
   hwreals := plat_hwreals()
@@ -1739,6 +1753,9 @@ AND start() = VALOF                                  // (mid-file: the native bu
   words := plat_memsize()
   mem := getvec(words)
   UNLESS mem DO { writes("OPC7 BASIC: no memory*n"); RESULTIS 20 }
+  { LET k = plat_align(mem, @page + 768)             // (see start)
+    mem, words := mem + k, words - k
+  }
   page := mem * 4
   memstart := mem                                      // (PAGE= may move page)
   himem := mem + words

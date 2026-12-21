@@ -216,6 +216,13 @@ average 120 MHz-equivalent (60 times the BBC B); real loops 135-295, trig/log 16
 82-105, strings 106, procedure calls 84, `GOSUB` 54 (it searched the program each time; 162 with a cache of line numbers, average 131). With number literals read once (ncache) and the variable cache checked in factor: average 142 (procedure calls 84 -> 74: the instruction cache, as the code moved; 21 cs both ways with plain RAM). The
 targets for speeding BASIC up come from it.
 
+**Placement in the data cache (21/12/2026).** The data cache is direct mapped, so places a multiple of 4096
+words apart (8192 on the ULX3S) push each other out of it. When BASIC grew by 300 words its stack came to lie on
+its statics that way, and integer loops ran at half speed. `start()` now sets the stack 128 words after the
+statics and the program's memory 768 words after them, modulo 4096, whatever BASIC's size and address
+(`deeper`, `plat_align`). ClockSP5 on the boards with this and the real arithmetic on the multiply/divide
+unit: CG 211 on the Tang Nano and 179 on the ULX3S (SIAL 126 and 110).
+
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
 scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a wide ellipse). The
 drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET

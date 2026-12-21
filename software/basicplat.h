@@ -21,6 +21,7 @@ LET plat_init() BE
   plat_tramp!2 := #x1BFF0002                  // ld pc, pc, 2     (the code returns through r13 to JB_BCPL)
 }
 AND plat_memsize() = maxvec() - plat_reserve  // the words BASIC can have, after its other vectors
+AND plat_align(a, b) = (b - a) & 4095         // the words from a to the next place that shares b's cache line
 AND plat_time() = sys(Sys_cputime) / 10       // centiseconds
 AND plat_hwreals() = (inw(io_mdcst) >> 16) = #x4D44   // the multiply/divide unit there (for opc7sys.h's realadd...)?
 AND plat_escape() = sys(Sys_ext, KM_TEST_ESCAPE, 0) = 1
