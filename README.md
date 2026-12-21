@@ -18,6 +18,8 @@ such as the AgonLight. The BASIC interpreter itself is written in BCPL.
 Full system documentation and language and firmware reference guides are provided in the `docs/`
 folder.
 
+![opc7system on a Tang Nano 20K board running the file manager on start-up](docs/img/opc7system_tang20k.jpg)
+
 Also
 
 This work started in the OPC repository as `opc7hp/` and moved here on 23/11/2026, with its history.
