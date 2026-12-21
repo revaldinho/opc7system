@@ -228,7 +228,8 @@ of three lines a multiple of 2048 words apart that a loop needs, one is always b
 routines were spread over 20K words, and which of them clashed was luck. `software/basic.order` lists 45 routines to
 put first in memory, and `system/reorder.py` moves them there when BASIC is built (by either compiler), so
 `basic.b` keeps its own order. It also keeps the SIAL build's statics at one place whatever the order. The list came
-from a search on a model of both caches of both boards. In simulation, on 24 short programs: the Tang Nano 1.10
+from a search on a model of both caches of both boards (`system/order/search.py`, which says how to do it again after
+a large change). In simulation, on 24 short programs: the Tang Nano 1.10
 times as fast with SIAL (0.96 to 1.55) and 1.05 with CG; the ULX3S, whose 8K caches already avoid most of this,
 1.01. ClockSP5 on the boards: CG 220 on the Tang Nano and 182 on the ULX3S (SIAL 135 and 112). `ORDER=0
 ./sysrun.sh basic` builds without it.

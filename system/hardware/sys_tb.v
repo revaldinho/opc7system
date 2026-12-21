@@ -169,6 +169,14 @@ module sys_tb;
   integer pcs_n = 0, pcs_f = 0;
   initial if ($value$plusargs("pcsample=%d", pcs_n)) pcs_f = $fopen("pcs.txt", "w");
   always @(negedge clk) if (pcs_n > 0 && cycles % pcs_n == 0) $fwrite(pcs_f, "%h\n", sys.cpu.ex_pc_q - 20'd1);
+  // +fetches (21/12/2026): every address the CPU fetches from, those of jumps wrongly predicted too, to fetches.txt,
+  // and every address it reads data from to reads.txt (hex, a line each), for the cache model of order/search.py
+  integer ft_f = 0, rd_f = 0;
+  initial if ($test$plusargs("fetches")) begin ft_f = $fopen("fetches.txt", "w"); rd_f = $fopen("reads.txt", "w"); end
+  always @(negedge clk) if (ft_f != 0) begin
+    if (sys.i_take) $fwrite(ft_f, "%h\n", sys.iaddr);
+    if (!halted && sys.d_take && sys.vda && sys.rnw) $fwrite(rd_f, "%h\n", sys.address);
+  end
   // +memstats (06/12/2026): with SDRAM and caches, where the cycles go, at the end: the cycles each CPU
   // port waited, the line fills, the words written and the cycles a store waited for a full buffer
   integer ms_iw = 0, ms_dw = 0, ms_bw = 0, ms_if = 0, ms_df = 0, ms_wr = 0, ms_wf = 0, ms_rd = 0,
@@ -245,6 +253,7 @@ module sys_tb;
     else if ((halted && sys.uart.tx_empty && sys.uart.tx_bits == 0 && cycles > halt_cycle + 30 * DIV) || cycles >= maxcycles) begin
       $fclose(out_f);
       if (pcs_f != 0) $fclose(pcs_f);
+      if (ft_f != 0) begin $fclose(ft_f); $fclose(rd_f); end
       if (VIDEO && $test$plusargs("frame")) begin -> dump_frame; #1; end
       $display("");
       if ($test$plusargs("memstats"))

@@ -1,0 +1,5 @@
+10 PRINTFNf(9)
+20 END
+30 DEFFNf(N%)
+40 IFN%<2THEN=N%
+50 =FNf(N%-1)+FNf(N%-2)
