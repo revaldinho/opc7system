@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ULX3S VGA and PS/2 wiring</title>
-<meta name="claude:search" content="A printable bench sheet for wiring a Digilent Pmod VGA and a PS/2 keyboard socket to header J1 of a ULX3S FPGA board with Dupont leads. It shows the 40-pin header as a colour-coded pin map, then one table per connector with a box to tick off each lead. Black on white, sized for an A4 page.">
+<meta name="claude:search" content="A printable bench sheet for wiring a Digilent Pmod VGA and a Digilent Pmod PS/2 to header J1 of a ULX3S FPGA board with Dupont leads. It shows the 40-pin header as a colour-coded pin map, then one table per connector with a box to tick off each lead. Black on white, sized for an A4 page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Inter+Tight:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -83,13 +83,13 @@ tr.nc td{color:#999}tr.nc td.x::after{display:none}
 <div class="cols">
  <section><h2>Pmod VGA connector J1 (red, blue)</h2><table><thead><tr><th>Pmod</th><th>Signal</th><th>J1 pin</th><th></th></tr></thead><tbody id="t1"></tbody></table></section>
  <section><h2>Pmod VGA connector J2 (green, syncs)</h2><table><thead><tr><th>Pmod</th><th>Signal</th><th>J1 pin</th><th></th></tr></thead><tbody id="t2"></tbody></table></section>
- <section><h2>PS/2 socket (6-pin mini-DIN)</h2><table><thead><tr><th>Socket</th><th>Signal</th><th>J1 pin</th><th></th></tr></thead><tbody id="t3"></tbody></table></section>
+ <section><h2>Pmod PS/2 (Digilent)</h2><table><thead><tr><th>Pmod</th><th>Signal</th><th>J1 pin</th><th></th></tr></thead><tbody id="t3"></tbody></table></section>
 <div class="notes"><ul>
  <li>J1's power pins are 1-4, 19-22 and 37-40: take 3.3 V and GND from pins the silkscreen marks so (J2's are marked clearly). <span class="warn">Never a 5 V pin:</span> no FPGA pin is 5 V tolerant.</li>
  <li>The row along the board's edge is the odd pins (GP); the inner row the even pins (GN), as in emard's pin file. The silkscreen marks only pwr and the column numbers, 0-6 and 7-13, which are the GP/GN pair numbers: column 0 is pins 5 and 6.</li>
  <li>On each Pmod connector, pins 11 and 12 are GND and VCC like 5 and 6, as on the Tang Nano.</li>
  <li>Bit 3 of each colour is the most significant. If a colour is banded or the wrong brightness, its bits are reversed: that is fixed in the pin file, not the wiring.</li>
- <li>PS/2: a 3.3 V keyboard is wired straight in. With long leads, add 4.7 kΩ pull-ups from clock and data to 3.3 V. A keyboard that needs 5 V needs a bidirectional level shifter on clock and data.</li>
+ <li>PS/2: a 3.3 V keyboard is wired straight in. Pull-ups from clock and data to 3.3 V (4.7 kΩ) are safer with long leads. A keyboard that needs 5 V needs a bidirectional level shifter on clock and data. Without the Pmod, a mini-DIN socket: pin 1 data, 3 GND, 4 supply, 5 clock.</li>
  <li>Pins 31-36 are shared with the ESP32: leave them free.</li>
 </ul>
 <p class="foot">opc7system doc/wiring-ulx3s.html, from wiring-ulx3s.md. ULX3S v3.0.8; FPGA balls from emard's ulx3s_v20.lpf; Pmod VGA pinout as Digilent's.</p>
@@ -129,7 +129,7 @@ const t1=[[1,'R0 red','R',23],[2,'R1 red','R',25],[3,'R2 red','R',27],[4,'R3 red
  [7,'B0 blue','B',24],[8,'B1 blue','B',26],[9,'B2 blue','B',28],[10,'B3 blue (MSB)','B',30]];
 const t2=[[1,'G0 green','G',5],[2,'G1 green','G',7],[3,'G2 green','G',9],[4,'G3 green (MSB)','G',11],[5,'GND','','GND','pwr'],[6,'VCC','','3.3 V','pwr'],
  [7,'HS sync','S',6],[8,'VS sync','S',8],[9,'not connected','','–','nc'],[10,'not connected','','–','nc']];
-const t3=[[1,'data','K',14],[2,'not connected','','–','nc'],[3,'ground','','GND','pwr'],[4,'supply','','3.3 V','pwr'],[5,'clock','K',13],[6,'not connected','','–','nc']];
+const t3=[[1,'D1 data','K',14],[2,'D2','','–','nc'],[3,'C1 clock','K',13],[4,'C2','','–','nc'],[5,'GND','','GND','pwr'],[6,'VDD','','3.3 V','pwr']];
 document.getElementById('t1').innerHTML=t1.map(row).join('');
 document.getElementById('t2').innerHTML=t2.map(row).join('');
 document.getElementById('t3').innerHTML=t3.map(row).join('');

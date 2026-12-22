@@ -4,7 +4,8 @@ The ULX3S (v3.0.8) needs two things wired to it for the colour display: a VGA mo
 and a PS/2 keyboard. All sixteen signals are on header **J1**. The UART is the US1 USB port's serial bridge, at
 115200 baud. The microSD card goes in the board's slot, and button PWR (BTN0) is reset. The pins are set in
 `synthesis/ulx3s/ulx3s_sys.lpf`. The display was tried on the board on 22/12/2026, wired as below: the picture, every
-colour bit in order (ramps of grey, red, green and blue in 16 steps), and both signals, 1024 x 768 and 720 x 400.
+colour bit in order (ramps of grey, red, green and blue in 16 steps), and both signals, 1024 x 768 and 720 x 400;
+then the keyboard, the CLI typed at from it.
 
 ## The header pins
 
@@ -28,8 +29,8 @@ display checked again in both signals.
 | 8 | GN1 | A11 | VGA vertical sync | Pmod VGA J2 pin 8 (VS) |
 | 9 | GP2 | A9 | VGA green bit 2 | Pmod VGA J2 pin 3 (G2) |
 | 11 | GP3 | B9 | VGA green bit 3 (most significant) | Pmod VGA J2 pin 4 (G3) |
-| 13 | GP4 | A7 | PS/2 clock | socket pin 5 |
-| 14 | GN4 | A8 | PS/2 data | socket pin 1 |
+| 13 | GP4 | A7 | PS/2 clock | Pmod PS/2 pin 3 (C1); or a mini-DIN socket's pin 5 |
+| 14 | GN4 | A8 | PS/2 data | Pmod PS/2 pin 1 (D1); or a mini-DIN socket's pin 1 |
 | 23 | GP7 | A6 | VGA red bit 0 | Pmod VGA J1 pin 1 (R0) |
 | 24 | GN7 | B6 | VGA blue bit 0 | Pmod VGA J1 pin 7 (B0) |
 | 25 | GP8 | A4 | VGA red bit 1 | Pmod VGA J1 pin 2 (R1) |
@@ -38,8 +39,8 @@ display checked again in both signals.
 | 28 | GN9 | B1 | VGA blue bit 2 | Pmod VGA J1 pin 9 (B2) |
 | 29 | GP10 | C4 | VGA red bit 3 (most significant) | Pmod VGA J1 pin 4 (R3) |
 | 30 | GN10 | B4 | VGA blue bit 3 (most significant) | Pmod VGA J1 pin 10 (B3) |
-| 3.3 V | as marked (J2's are marked clearly: used here) | | supply | Pmod VGA J1 and J2 pins 6 and 12; PS/2 socket pin 4 |
-| GND | as marked (J2's) | | ground | Pmod VGA J1 and J2 pins 5 and 11; PS/2 socket pin 3 |
+| 3.3 V | as marked (J2's are marked clearly: used here) | | supply | Pmod VGA J1 and J2 pins 6 and 12; Pmod PS/2 pin 6 (VDD) |
+| GND | as marked (J2's) | | ground | Pmod VGA J1 and J2 pins 5 and 11; Pmod PS/2 pin 5 |
 
 J1 pins 10, 12 and 15-18 (GN2, GN3, GP5, GN5, GP6, GN6) are left free. The power pins are at the ends of the header
 and in the gap between pins 18 and 23. Take 3.3 V and GND from pins the board's silkscreen marks so. Never use a
@@ -60,7 +61,18 @@ The display is 12 bits a pixel, 4096 colours. Modes 0-4 are shown at 1024 x 768 
 
 ## PS/2 keyboard
 
-As on the Tang Nano (`wiring.md`): a 6-pin mini-DIN socket, pin 1 data, 3 ground, 4 supply, 5 clock, 2 and 6 not
-connected. The lines are open collector. The FPGA's pull-ups will be switched on, and 4.7 kOhm pull-ups to 3.3 V
-are safer with long leads. A keyboard that works at 3.3 V can be powered from 3.3 V and wired straight in. One that
-needs 5 V needs a bidirectional level shifter on clock and data.
+Through a Digilent Pmod PS/2 (22/12/2026), a 6-pin Pmod with the keyboard's mini-DIN socket on it:
+
+| Pmod PS/2 pin | Signal | To |
+|---|---|---|
+| 1 | D1, data | J1 pin 14 (GN4) |
+| 2 | D2 | not connected |
+| 3 | C1, clock | J1 pin 13 (GP4) |
+| 4 | C2 | not connected |
+| 5 | GND | GND |
+| 6 | VDD | 3.3 V |
+
+The lines are open collector. The FPGA's pull-ups are on, and here clock and data have pull-ups of their own to 3.3 V
+as well (4.7 kOhm is usual), safer with long leads. A keyboard that works at 3.3 V can be powered from 3.3 V and wired straight
+in. One that needs 5 V needs a bidirectional level shifter on clock and data. Without the Pmod, a 6-pin mini-DIN
+socket is wired as on the Tang Nano (`wiring.md`): pin 1 data, 3 ground, 4 supply, 5 clock.

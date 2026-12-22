@@ -59,8 +59,9 @@ second or two after each load.
   beside the caches' block RAMs, and the boot ROM, the I/O ROM and the frame buffers to its left. Only
   flip-flops and RAMs are constrained (their names are reliable in the flat netlist; LUTs are named after
   arbitrary nets), and the LUTs follow them.
-- **Not yet:** the display's pins (it is in the build, with its 65 MHz pixel clock, so programs that read
-  the frame pass) and PS/2. They wait for headers.
+- **Display and keyboard (22/12/2026):** the colour display (`VIDEO` 2) on a Pmod VGA and the PS/2 keyboard on a
+  Pmod PS/2, both on header J1 (`../../doc/wiring-ulx3s.md`); on the board, both signals on two monitors, and the
+  CLI typed at from the keyboard.
 
 ## Results (17/12/2026)
 
