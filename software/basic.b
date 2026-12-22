@@ -104,7 +104,7 @@ STATIC {
   gx = 0; gy = 0; gpx = 0; gpy = 0                         // the last point and the one before it
   fgcol = 1; fgact = 0; bgcol = 0; bgact = 0               // GCOL's colours and actions
   vduq = 0; vducode = 0; vduneed = 0; vdui = 0             // VDU: the code and its parameters so far
-  pal0 = 0; pal1 = 7                                       // VDU 19: the two colours (the system's 0-7)
+  ncol = 2; hwinks = 2                                     // the mode's logical colours, the display's inks
   hwreals = FALSE                                          // real arithmetic on the multiply/divide unit
   rm = 0; re = 0; rs = 0                                   // a real unpacked (phase 6): mantissa, exponent, sign
   dn = 0; dp = 0                                           // decimal's digits and exponent
@@ -3013,31 +3013,43 @@ AND execute() = VALOF
 // calls, devices.b's functions): the pen (GRA SET PEN) is GCOL's foreground colour and action, and
 // PLOT's k & 3 chooses the pen (1), invert (2), or the background colour and action (3).
 AND gfxinit() BE
-{ LET v = VEC 2
-  IF plat_modeinfo(plat_getmode(), v) DO gw, gh := v!0, v!1
+{ LET v = VEC 4
+  IF plat_modeinfo(plat_getmode(), v) DO gw, gh, hwinks, ncol := v!0, v!1, 1 << v!2, 1 << v!2
   gox, goy, gx, gy, gpx, gpy := 0, 0, 0, 0, 0, 0
-  fgcol, fgact, bgcol, bgact := 1, 0, 0, 0             // (the pen: reset by plat_init and MODE)
+  fgcol, fgact, bgcol, bgact := white(), 0, 0, 0       // (the pen: reset by plat_init and MODE)
 }
+AND white() = ncol = 16 -> 7, ncol - 1                 // the BBC's default foreground: white
 
 AND fdiv(a, b) = a >= 0 -> a / b, -((b - 1 - a) / b)    // rounded down (b > 0)
 AND pxx(x) = fdiv(x * gw, 1280)                        // a BBC x (the origin added) as a pixel's
 AND pxy(y) = gh - 1 - fdiv(y * gh, 1024)
 
-// MODE n: a mode the build doesn't have is mapped, so programs for other machines (the BBC's modes 1-7,
-// the Agon's) still run (11/12/2026; "Bad MODE" before): a shadow mode (128-135) to its own number,
-// else, or if the build hasn't that either, mode 0, which every build has
+// MODE n (22/12/2026, ../doc/colour.md): the BBC Micro's numbers, each the nearest of the display's (ROM)
+// modes, with the BBC's number of colours: 0 and 3 (80 columns, 2 colours) ROM mode 5, 1 (40 columns, 4)
+// ROM 2, 2 (20 columns, 16) ROM 4, 4, 6 and 7 ROM 2 with 2 colours, 5 ROM 4 with 4; 8-15 ROM modes 0-7
+// as they are (8: 512 x 256, 2 colours, BASIC's first). A shadow mode (128 up) as its number less 128;
+// any other, or one the build hasn't (all but 8 on the Tang Nano), ROM mode 0, which every build has
 AND domode(n) BE
-{ LET v = VEC 2
-  UNLESS plat_modeinfo(n, v) DO
-  { n := n & 127
-    UNLESS plat_modeinfo(n, v) DO { n := 0; UNLESS plat_modeinfo(n, v) DO error(25, "Bad MODE") }
-  }
-  plat_setmode(n)
+{ LET v = VEC 4
+  LET m, nc = 0, 0
+  n := n & 127
+  TEST n < 8 THEN m, nc := (TABLE 5, 2, 4, 5, 2, 4, 2, 2)!n, (TABLE 2, 4, 16, 2, 2, 4, 2, 2)!n
+  ELSE IF n < 16 DO m := n - 8
+  UNLESS plat_modeinfo(m, v) DO { m, nc := 0, 0; UNLESS plat_modeinfo(m, v) DO error(25, "Bad MODE") }
+  plat_setmode(m)
   plat_cursor(TRUE)                                     // as on the BBC Micro, a new mode shows the cursor
   count, prow, pcol := 0, 0, 0
   gfxinit()
-  gw, gh := v!0, v!1
+  IF 0 < nc < hwinks DO                                 // fewer colours than the display's: its inks
+  { ncol := nc                                          // show them in turn (see setink)
+    defpal()
+    fgcol := white(); plat_pen(fgcol, 0); plat_textpen(fgcol)
+  }
 }
+
+// the BBC's palette for the mode: black and white; black, red, yellow, white; or the 16 physical colours
+AND defpal() BE FOR l = 0 TO ncol - 1 DO
+  setink(l, ncol = 16 -> l, ncol = 4 -> (TABLE 0, 1, 3, 7)!l, l = 0 -> 0, 7)
 
 AND doclg() BE                                          // the screen in the background colour
 { plat_pen(bgcol, 0)
@@ -3054,8 +3066,8 @@ AND skiptint() BE                                      // TINT t after GCOL or C
   IF nextc() = 'T' & 0%(ptr + 1) = 'I' & 0%(ptr + 2) = 'N' & 0%(ptr + 3) = 'T' & ~isalnum(0%(ptr + 4)) DO
   { ptr := ptr + 4; intexpr() }                        // (BBC BASIC for Windows' and the Agon's)
 AND setgcol(a, c) BE
-  TEST (c & 128) ~= 0 THEN bgcol, bgact := c & 127, a
-  ELSE { fgcol, fgact := c, a; plat_pen(c, a) }
+  TEST (c & 128) ~= 0 THEN bgcol, bgact := c & (ncol - 1), a      // (a colour taken MOD the mode's
+  ELSE { fgcol, fgact := c & (ncol - 1), a; plat_pen(fgcol, a) }  // colours, as on the BBC Micro)
 
 // PLOT k, x, y: k & 4 absolute (else from the last point), k & 3 as above (0 a move), k >> 3 the
 // shape: 0-3 a line from the last point (dotted ones solid; 8-15, BBC BASIC's "without its last
@@ -3147,7 +3159,7 @@ AND isqrt(n) = VALOF                                   // the integer square roo
 AND gpoint(x, y) = VALOF                                // POINT: the pixel's colour, -1 off the screen
 { LET px, py = pxx(gox + x), pxy(goy + y)
   IF px < 0 | px >= gw | py < 0 | py >= gh RESULTIS -1
-  RESULTIS plat_point(px, py)
+  RESULTIS plat_point(px, py) & (ncol - 1)
 }
 
 // VDU: each item a byte (followed by ;, two: its low byte, then its high), to the VDU codes here: the
@@ -3189,7 +3201,9 @@ AND vducmd() BE SWITCHON vducode INTO
   CASE 17: textcol(vduq!0); ENDCASE
   CASE 18: setgcol(vduq!0, vduq!1); ENDCASE
   CASE 19: setpal(vduq!0, vduq!1, vduq!2, vduq!3, vduq!4); ENDCASE
-  CASE 20: plat_inverse(FALSE); ENDCASE
+  CASE 20: textcol(white()); textcol(128)               // the default colours and palette
+           fgcol, fgact, bgcol, bgact := white(), 0, 0, 0; plat_pen(fgcol, 0)
+           defpal(); ENDCASE
   CASE 22: domode(vduq!0); ENDCASE
   CASE 23: TEST vduq!0 = 1 THEN plat_cursor(vduq!1 ~= 0)      // VDU 23,1,n: the cursor
            ELSE IF vduq!0 >= 32 DO                             // VDU 23,c,r0...r7: character c's shape,
@@ -3205,22 +3219,27 @@ AND vducmd() BE SWITCHON vducode INTO
   DEFAULT: IF vducode >= 32 DO out(vducode); ENDCASE
 }
 
-// VDU 19, l, p, r, g, b: logical colour l (its low bit: the display's two) as BBC physical colour p (1
-// red, 2 green, 4 blue; 8-15, flashing, steady), or with p 16 (RISC OS, BBC BASIC for Windows) or 255
-// (the Agon) as r, g, b, each on from 128 (11/12/2026); other p (24 the border...) ignored
+// VDU 19, l, p, r, g, b: logical colour l (MOD the mode's colours) as BBC physical colour p (1 red, 2
+// green, 4 blue; 8-15 flashing between p - 8 and its opposite), or with p 16 (RISC OS, BBC BASIC for
+// Windows) or 255 (the Agon) as r, g, b (0-255; 11/12/2026); p 24 the border's colour, r, g, b (RISC
+// OS's); other p ignored. 4 bits of each of red, green and blue (22/12/2026); the Tang Nano's display
+// has the top one of each, and logical colours 0 and 1, its background and foreground
 AND setpal(l, p, r, g, b) BE
-{ TEST p = 16 | p = 255 THEN p := (r >= 128 -> 1, 0) | (g >= 128 -> 2, 0) | (b >= 128 -> 4, 0)
-  ELSE TEST 0 <= p <= 15 THEN p := p & 7
-  ELSE RETURN
-  p := (p & 1) << 2 | p & 2 | (p & 4) >> 2
-  TEST (l & 1) = 0 THEN pal0 := p ELSE pal1 := p
-  plat_colours(pal1, pal0)
+{ LET rgb = (r >> 4) << 8 | (g >> 4) << 4 | b >> 4
+  TEST p = 16 | p = 255 THEN plat_setink(l & (ncol - 1), rgb, rgb)
+  ELSE TEST p = 24 THEN plat_border(rgb)
+  ELSE IF 0 <= p <= 15 DO setink(l & (ncol - 1), p)
 }
+AND phys(p) = (p & 1) * #xF00 | (p >> 1 & 1) * #x0F0 | (p >> 2 & 1) * #x00F   // BBC colour 0-7 as 0xRGB
+AND setink(l, p) BE                                    // logical colour l as BBC physical colour p (0-15)
+{ LET c1, c2 = phys(p), p >= 8 -> phys(7 - (p & 7)), phys(p)
+  WHILE l < hwinks DO { plat_setink(l, c1, c2); l := l + ncol }   // each ink showing l (fewer colours than
+}                                                      // inks: ink i shows i MOD ncol, so invert and EOR show right)
 
-// COLOUR c, VDU 17, c (16/12/2026): the text's colours. The display has one pair, so a background (c from
-// 128) other than 0 (128) makes the text inverse, CLS and scrolling with it, and 128 as it was; the
-// foreground (c below 128) is ignored. MODE and VDU 20 put the background back to 0
-AND textcol(c) BE IF (c & 128) ~= 0 DO plat_inverse((c & 127) ~= 0)
+// COLOUR c, VDU 17, c (16/12/2026; 22/12/2026): the text's colour, c MOD the mode's colours, or from 128
+// its background's. The Tang Nano's display has one pair of colours for everything: there a background
+// other than 0 makes the text inverse (CLS and scrolling too) and the foreground is ignored
+AND textcol(c) BE TEST (c & 128) ~= 0 THEN plat_textpaper(c & (ncol - 1)) ELSE plat_textpen(c & (ncol - 1))
 
 // COLOUR c; COLOUR l, p as VDU 19, l, p,
 // 0, 0, 0 and COLOUR l, r, g, b as VDU 19, l, 16, r, g, b (BBC BASIC for Windows', the Agon's; 11/12/2026)

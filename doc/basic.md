@@ -235,16 +235,29 @@ times as fast with SIAL (0.96 to 1.55) and 1.05 with CG; the ULX3S, whose 8K cac
 ./sysrun.sh basic` builds without it.
 
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
-scaled to the mode's pixels (512 x 256 in mode 0, so a circle in BBC units is a wide ellipse). The
-drawing is the ROM's (`doc/jumpblock.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
-MODE, MODE INFO), so BCPL programs have the same.
-- `MODE n` (and `VDU 22,n`): a mode the build has (SCR MODE INFO; only 0 on the Tang Nano). Any
-  other is mapped (11/12/2026; "Bad MODE" before), so programs for the BBC Micro (modes 1-7) or the
-  Agon (8 and up) run: a shadow mode, 128-135, as its own number, else, or if the build hasn't that
-  either, mode 0, which every build has. It
-  clears the screen, shows the cursor, and resets the colours, the pen and the origin.
-- `GCOL a,c` (or `GCOL c`): c < 128 the foreground, else the background (c - 128); a BBC BASIC's
-  action (0 store, 1 OR, 2 AND, 3 EOR, 4 invert). With one bit a pixel, a colour's bit 0 is the pixel.
+scaled to the mode's pixels (512 x 256 in `MODE 8`, so a circle in BBC units is a wide ellipse). The
+drawing is the ROM's (`doc/firmware.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
+MODE, MODE INFO, SET INK; TXT SET PEN, SET PAPER), so BCPL programs have the same.
+- `MODE n` (and `VDU 22,n`; 22/12/2026, `doc/colour.md`): the BBC Micro's numbers, each the nearest of
+  the display's modes with the BBC's number of colours:
+
+  | `MODE` | pixels | colours | text | the ROM's mode |
+  |---|---|---|---|---|
+  | 0, 3 | 640 x 400 | 2 | 80 x 50 | 5 |
+  | 1 | 320 x 256 | 4 | 40 x 32 | 2 |
+  | 2 | 160 x 256 | 16 | 20 x 32 | 4 |
+  | 4, 6, 7 | 320 x 256 | 2 | 40 x 32 | 2, two of its colours used |
+  | 5 | 160 x 256 | 4 | 20 x 32 | 4, four of its colours used |
+  | 8-15 | as the ROM's | | | 0-7 |
+
+  `MODE 8` is 512 x 256 in 2 colours, the CLI's, and BASIC starts in it. A shadow mode (128 up) is its
+  number less 128. Any other mode, and any the build hasn't (all but `MODE 8` on the Tang Nano), is
+  `MODE 8`, so programs for other machines still run. It clears the screen, shows the cursor, and
+  resets the colours, the palette, the pen and the origin.
+- `GCOL a,c` (or `GCOL c`): c < 128 the foreground, else the background (c - 128), each taken MOD
+  the mode's colours, as on the BBC Micro; a BBC BASIC's action (0 store, 1 OR, 2 AND, 3 EOR, 4
+  invert). In a mode with fewer colours than the display's (`MODE 4`, `5`...), the display's other
+  inks repeat the mode's, so EOR and invert give the BBC's colours.
   `TINT t` after it (or after `COLOUR`), BBC BASIC for Windows' and the Agon's, is accepted and
   ignored (12/12/2026).
 - `PLOT k,x,y`: k & 4 absolute (else from the last point), k & 3 nothing (a move), the foreground,
@@ -256,19 +269,25 @@ MODE, MODE INFO), so BCPL programs have the same.
   point on it level with the centre, the point given its top, which slants it). Drawn row by row of
   pixels in BBC units, so a circle is round on the 4:3 screen. Tested with jgh's `Ellipse.BBC`
   (`sial/extras/BBC-BASIC-jgh`) in the video simulation. Other shapes only move. `MOVE` is `PLOT 4`, `DRAW` `PLOT 5`.
-- `POINT(x,y)`: the pixel's colour, -1 off the screen. `CLG`: the screen in the background colour.
+- `POINT(x,y)`: the pixel's logical colour, -1 off the screen. `CLG`: the screen in the background colour.
 - `VDU`: each item a byte (`;` after it: two, low first), to the codes here: characters are printed;
-  12 `CLS`, 16 `CLG`, 18 `GCOL`, 19 the palette (logical 0 or 1, BBC physical colour 0-7, 8-15
-  steady, as the display's two colours; physical 16, as RISC OS and BBC BASIC for Windows, or 255,
-  as the Agon, takes the red, green and blue after it, each on from 128; 11/12/2026), 22 `MODE`, 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
+  12 `CLS`, 16 `CLG`, 17 `COLOUR`, 18 `GCOL`, 19 the palette (below), 20 the default colours and palette, 22 `MODE`, 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
   `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
   taken with their parameters and ignored.
-- `COLOUR c` and `VDU 17,c` (16/12/2026): text has one pair of colours (`VDU 19`), so a background other
-  than 128 makes it inverse (the ROM's TXT SET INVERSE), and foregrounds are ignored. `PRINT`'s control
-  codes with parameters go through `VDU` (`out`), but not while saving. `COLOUR l,p` is
+- `VDU 19,l,p,r,g,b` (22/12/2026): logical colour l as BBC physical colour p, 0-7 (1 red, 2 green, 4
+  blue), or 8-15, flashing between p - 8 and its opposite; with p 16, as RISC OS and BBC BASIC for
+  Windows, or 255, as the Agon, as r, g, b (0-255; the display has 16 levels of each); with p 24, as
+  RISC OS, the border's colour. The Tang Nano's display has logical colours 0 and 1, the top bit of
+  each of red, green and blue, and no flashing.
+- `COLOUR c` and `VDU 17,c` (16/12/2026; 22/12/2026): the text's colour, or from 128 its background's,
+  MOD the mode's colours. The Tang Nano's display has one pair of colours for everything, so there a
+  background other than 128 makes text inverse (the ROM's TXT SET INVERSE), and foregrounds are
+  ignored. `PRINT`'s control codes with parameters go through `VDU` (`out`), but not while saving. `COLOUR l,p` is
   `VDU 19,l,p,0,0,0` and `COLOUR l,r,g,b` is `VDU 19,l,16,r,g,b`, as in BBC BASIC for Windows and on
   the Agon (11/12/2026; the Agon's `fireworks` uses it).
-- `software/basicdemos/shapes.bas` draws some of it.
+- `software/basicdemos/shapes.bas` draws some of it. `system/colbasic.sh` (22/12/2026; `CG=1` too) types
+  `software/colbasic.stdin` at BASIC on the colour display (`VIDEO=2`): every mode's pixel size and colours found by
+  `POINT`, the actions where a mode has fewer colours than the display, the palette and the text's colours.
 
 **The platform.** `software/basicplat.h` has the few things that differ between the OPC7 system and
 the native test build (`software/basictests/cint/basicplat.h`): memory size, time, Escape, the next
@@ -344,6 +363,8 @@ simulation (CG, 54 MHz) the loop, `FNfib(15)` and the sieve take 18, 11 and 16 c
 (`ours-*.txt` use what Brandy lacks, and aren't compared). `check.sh stdin` writes
 `software/basic.stdin`, all of the tests typed in turn, which `system/sysrun.sh basic` runs on the
 simulated system and compares with `software/basic.expected` (CG=1 too).
+`system/colbasic.sh` (CG=1 too) runs `software/colbasic.stdin` on the colour display (22/12/2026): the
+modes and colours, which the native build (one mode) and the suite's run (no display) can't show.
 
 The CLI's test (`system/sysrun.sh cli`, `BOOT=1`) also runs BASIC from the card: in a directory it
 saves a program there, and `basic name` runs it.

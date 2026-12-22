@@ -29,7 +29,11 @@ AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is 
 AND plat_cls() BE scrclear()
 AND plat_tab(x, y) BE scrgoto(x, y)
 AND plat_cursor(on) BE scrcursor(on)         // the text cursor shown or not (VDU 23,1,n)
-AND plat_inverse(on) BE callrom(TXT_SET_INVERSE, on -> 1, 0)  // text inverse (16/12/2026); MODE ends it
+// text's colours (22/12/2026): the colour display's pen and paper; the Tang Nano's display (one mode, so
+// 2 or more modes means colour) keeps the pen but doesn't use it, and has inverse text for a paper not 0
+AND plat_textpen(c) BE callrom(TXT_SET_PEN, c)
+AND plat_textpaper(c) BE TEST (inw(#x46) & 255) > 1 THEN callrom(TXT_SET_PAPER, c)
+                         ELSE callrom(TXT_SET_INVERSE, c ~= 0 -> 1, 0)
 AND plat_charset(c, w0, w1) BE callrom(TXT_SET_MATRIX, c, w0, w1)   // a character's shape (VDU 23,c,...)
 // INKEY with a negative number (14/12/2026): whether BBC key k (INKEY(-(k+1)), its internal key number,
 // 0-127) is held, from the ROM's KM TEST KEY (PS/2 key numbers: the set 2 code, 0x80 + it for an extended
@@ -43,7 +47,7 @@ AND plat_keydown(k) = VALOF
 }
 // graphics (05/12/2026): pixels, the ROM's calls (devices.b; ../doc/jumpblock.md)
 AND plat_getmode() = scrgetmode()
-AND plat_modeinfo(n, v) = scrmodeinfo(n, v)    // v!0, v!1: width, height
+AND plat_modeinfo(n, v) = scrmodeinfo(n, v)    // v!0, v!1, v!2: width, height, bits a pixel
 AND plat_setmode(n) BE scrsetmode(n)
 AND plat_pen(c, a) BE setpen(c, a)
 AND plat_plot(x, y, m) BE plot(x, y, m)
@@ -60,7 +64,8 @@ AND plat_call(a, v) = VALOF
   sys(Sys_ext, KL_FLUSH_CACHES, 1)
   RESULTIS callrom(plat_tramp, v!0, v!1, v!2, v!3, v!4)
 }
-AND plat_colours(fg, bg) BE scrcolours(fg, bg, bg)
+AND plat_setink(i, c1, c2) BE callrom(SCR_SET_INK, i, c1, c2)   // ink i's colours, 0xRGB (22/12/2026)
+AND plat_border(c) BE callrom(SCR_SET_BORDER, c)
 
 // files (05/12/2026): a name with a : is a stream's as it is (UART:, SD:path...); any other is a file on the
 // card, from the CLI's current directory (the root if BASIC wasn't run by the CLI), or from the root if it

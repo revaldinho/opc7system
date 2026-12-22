@@ -167,7 +167,8 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
    them). `software/colrom.b` tries text, pens, actions, lines, fills, triangles, screens, inks and scrolling in each
    mode; `software/coldemo.b` leaves a picture (`VIDEO=2 SIMARGS=+frame`, then `system/frame2png.py`, which now draws
    the colour display in its mode and inks). The present tests pass with both displays and with none.
-5. BASIC, then the documents.
+5. BASIC, then the documents. `MODE`, `COLOUR`, `GCOL`, `VDU 19` and `20` and `POINT`: **done 22/12/2026** in simulation
+   (`doc/basic.md`); `system/colbasic.sh` checks each mode's size and colours, the actions and the palette by `POINT`.
 
 Steps 2 and 4 don't need the header.
 

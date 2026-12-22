@@ -1,0 +1,45 @@
+OPC7 BASIC
+
+>REM colbasic: MODE, COLOUR, GCOL, VDU 19 and POINT on the colour display
+>10 FOR M%=0 TO 15:PROCw(M%):NEXT:PROCw(130):PROCw(99):END
+>20 REM the mode, a pixel's width and height in BBC units, the last colour (127 MOD the colours)
+>30 DEF PROCw(m%):LOCAL x%,y%:MODE m%:GCOL 0,1:PLOT 69,0,0
+>40 x%=1:REPEAT x%=x%+1:UNTIL POINT(x%,0)=0:y%=1:REPEAT y%=y%+1:UNTIL POINT(0,y%)=0
+>50 GCOL 0,127:PLOT 69,1270,1000:PRINT m%;" ";x%;" ";y%;" ";POINT(1270,1000):ENDPROC
+>RUN
+         0 2 3 1
+         1 4 4 3
+         2 8 4 15
+         3 2 3 1
+         4 4 4 1
+         5 8 4 3
+         6 4 4 1
+         7 4 4 1
+         8 3 4 1
+         9 3 4 15
+        10 4 4 3
+        11 4 4 15
+        12 8 4 15
+        13 2 3 1
+        14 2 3 3
+        15 2 6 15
+       130 8 4 15
+        99 3 4 1
+>NEW
+>MODE 1:GCOL 0,2:MOVE 0,0:PLOT 101,100,100:GCOL 4,0:PLOT 101,50,50:PRINT POINT(80,80);POINT(20,20)
+         12
+>GCOL 3,1:PLOT 101,0,0:PRINT POINT(80,80);POINT(20,20);POINT(500,500)
+         130
+>MODE 5:GCOL 0,1:PLOT 101,100,100:GCOL 4,0:PLOT 101,0,0:PRINT POINT(50,50)
+         2
+>MODE 2:GCOL 0,133:CLG:PRINT POINT(640,512):GCOL 2,6:CLG:PRINT POINT(640,512)
+         5
+         5
+>COLOUR 1,0,0,255:VDU 19,2,9,0,0,0:COLOUR 3,4:COLOUR 129:COLOUR 2:PRINT "colours":VDU 20:PRINT "VDU 20"
+colours
+VDU 20
+>VDU 19,0,24,255,255,255:COLOUR 135:CLS:COLOUR 0:PRINT "black on white"
+black on white
+>MODE 8:PRINT "mode 8"
+mode 8
+>QUIT

@@ -29,9 +29,11 @@ AND plat_line(x0, y0, x1, y1, m) BE writef("{line %n,%n %n,%n %n}*n", x0, y0, x1
 AND plat_rect(x, y, w, h, m) BE writef("{rect %n,%n %nx%n %n}*n", x, y, w, h, m)
 AND plat_tri(v, m) BE writef("{tri %n,%n %n,%n %n,%n %n}*n", v!0, v!1, v!2, v!3, v!4, v!5, m)
 AND plat_point(x, y) = VALOF { writef("{point %n,%n}*n", x, y); RESULTIS 0 }
-AND plat_colours(fg, bg) BE writef("{colours %n,%n}*n", fg, bg)
+AND plat_setink(i, c1, c2) BE writef("{ink %n %x3 %x3}*n", i, c1, c2)
+AND plat_border(c) BE writef("{border %x3}*n", c)
+AND plat_textpen(c) BE writef("{text pen %n}*n", c)
+AND plat_textpaper(c) BE writef("{text paper %n}*n", c)
 AND plat_cursor(on) BE RETURN                 // (no screen here)
-AND plat_inverse(on) BE writef("{inverse %n}*n", on -> 1, 0)
 AND plat_charset(c, w0, w1) BE RETURN
 AND plat_keydown(k) = FALSE                   // (no keyboard to scan here)
 AND plat_rdbyte() = binrdch()                 // (cintsys's rdch drops CRs)
