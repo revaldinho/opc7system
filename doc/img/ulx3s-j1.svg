@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1072 288" width="1072" height="288">
+<rect width="100%" height="100%" rx="8" fill="#ffffff"/>
+<defs><pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff"/><rect width="4" height="8" fill="#e4e4df"/></pattern></defs>
+<text x="16" y="30" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#111111" text-anchor="start">ULX3S header J1: Pmod VGA and PS/2</text>
+<text x="86" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c58" text-anchor="end">silkscreen</text>
+<rect x="96" y="50" width="92" height="22" rx="4" fill="#4d4d48"/>
+<text x="142.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">pwr</text>
+<rect x="528" y="50" width="92" height="22" rx="4" fill="#4d4d48"/>
+<text x="574.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">pwr</text>
+<rect x="960" y="50" width="92" height="22" rx="4" fill="#4d4d48"/>
+<text x="1006.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">pwr</text>
+<rect x="192" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="214.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">0</text>
+<rect x="240" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="262.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<rect x="288" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="310.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<rect x="336" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="358.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<rect x="384" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="406.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<rect x="432" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="454.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<rect x="480" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="502.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<rect x="624" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="646.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<rect x="672" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="694.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<rect x="720" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="742.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">9</text>
+<rect x="768" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="790.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">10</text>
+<rect x="816" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="838.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">11</text>
+<rect x="864" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="886.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">12</text>
+<rect x="912" y="50" width="44" height="22" rx="4" fill="#2f6b3a"/>
+<text x="934.0" y="66" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">13</text>
+<line x1="96" y1="80" x2="1052" y2="80" stroke="#c9c9c4" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="574.0" y="94" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c58" text-anchor="middle">away from the edge</text>
+<text x="86" y="122" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c58" text-anchor="end">inner row</text>
+<text x="86" y="137" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c58" text-anchor="end">even, GN</text>
+<rect x="97" y="103" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="118.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">2</text>
+<text x="118.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="145" y="103" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="166.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">4</text>
+<text x="166.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="193" y="103" width="42" height="44" rx="6" fill="#222222"/>
+<text x="214.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<text x="214.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">HS</text>
+<rect x="241" y="103" width="42" height="44" rx="6" fill="#222222"/>
+<text x="262.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<text x="262.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">VS</text>
+<rect x="289" y="103" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="310.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">10</text>
+<text x="310.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GN2</text>
+<rect x="337" y="103" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="358.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">12</text>
+<text x="358.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GN3</text>
+<rect x="385" y="103" width="42" height="44" rx="6" fill="#8a3ab8"/>
+<text x="406.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">14</text>
+<text x="406.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">DATA</text>
+<rect x="433" y="103" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="454.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">16</text>
+<text x="454.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GN5</text>
+<rect x="481" y="103" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="502.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">18</text>
+<text x="502.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GN6</text>
+<rect x="529" y="103" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="550.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">20</text>
+<text x="550.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="577" y="103" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="598.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">22</text>
+<text x="598.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="625" y="103" width="42" height="44" rx="6" fill="#1f4fd1"/>
+<text x="646.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">24</text>
+<text x="646.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">B0</text>
+<rect x="673" y="103" width="42" height="44" rx="6" fill="#1f4fd1"/>
+<text x="694.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">26</text>
+<text x="694.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">B1</text>
+<rect x="721" y="103" width="42" height="44" rx="6" fill="#1f4fd1"/>
+<text x="742.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">28</text>
+<text x="742.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">B2</text>
+<rect x="769" y="103" width="42" height="44" rx="6" fill="#1f4fd1"/>
+<text x="790.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">30</text>
+<text x="790.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">B3</text>
+<rect x="817" y="103" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="838.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">32</text>
+<text x="838.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GN11</text>
+<rect x="865" y="103" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="886.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">34</text>
+<text x="886.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GN12</text>
+<rect x="913" y="103" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="934.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">36</text>
+<text x="934.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GN13</text>
+<rect x="961" y="103" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="982.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">38</text>
+<text x="982.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="1009" y="103" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="1030.0" y="123" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">40</text>
+<text x="1030.0" y="139" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<text x="86" y="172" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c58" text-anchor="end">edge row</text>
+<text x="86" y="187" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c58" text-anchor="end">odd, GP</text>
+<rect x="97" y="153" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="118.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">1</text>
+<text x="118.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="145" y="153" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="166.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">3</text>
+<text x="166.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="193" y="153" width="42" height="44" rx="6" fill="#14873a"/>
+<text x="214.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<text x="214.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">G0</text>
+<rect x="241" y="153" width="42" height="44" rx="6" fill="#14873a"/>
+<text x="262.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<text x="262.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">G1</text>
+<rect x="289" y="153" width="42" height="44" rx="6" fill="#14873a"/>
+<text x="310.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">9</text>
+<text x="310.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">G2</text>
+<rect x="337" y="153" width="42" height="44" rx="6" fill="#14873a"/>
+<text x="358.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">11</text>
+<text x="358.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">G3</text>
+<rect x="385" y="153" width="42" height="44" rx="6" fill="#8a3ab8"/>
+<text x="406.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">13</text>
+<text x="406.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">CLK</text>
+<rect x="433" y="153" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="454.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">15</text>
+<text x="454.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GP5</text>
+<rect x="481" y="153" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="502.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">17</text>
+<text x="502.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GP6</text>
+<rect x="529" y="153" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="550.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">19</text>
+<text x="550.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="577" y="153" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="598.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">21</text>
+<text x="598.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="625" y="153" width="42" height="44" rx="6" fill="#d0201b"/>
+<text x="646.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">23</text>
+<text x="646.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">R0</text>
+<rect x="673" y="153" width="42" height="44" rx="6" fill="#d0201b"/>
+<text x="694.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">25</text>
+<text x="694.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">R1</text>
+<rect x="721" y="153" width="42" height="44" rx="6" fill="#d0201b"/>
+<text x="742.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">27</text>
+<text x="742.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">R2</text>
+<rect x="769" y="153" width="42" height="44" rx="6" fill="#d0201b"/>
+<text x="790.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">29</text>
+<text x="790.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#fff" text-anchor="middle">R3</text>
+<rect x="817" y="153" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="838.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">31</text>
+<text x="838.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GP11</text>
+<rect x="865" y="153" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="886.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">33</text>
+<text x="886.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GP12</text>
+<rect x="913" y="153" width="42" height="44" rx="6" fill="#fff" stroke="#e5e5e1" stroke-width="2"/>
+<text x="934.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#aaaaaa" text-anchor="middle">35</text>
+<text x="934.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="400" fill="#aaaaaa" text-anchor="middle">GP13</text>
+<rect x="961" y="153" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="982.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">37</text>
+<text x="982.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="1009" y="153" width="42" height="44" rx="6" fill="url(#h)" stroke="#9a9a94" stroke-width="2"/>
+<text x="1030.0" y="173" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="700" fill="#111111" text-anchor="middle">39</text>
+<text x="1030.0" y="189" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle">pwr</text>
+<rect x="96" y="202" width="956" height="28" rx="6" fill="#1d5c2c"/>
+<text x="574.0" y="221" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="600" fill="#fff" text-anchor="middle">board edge</text>
+<rect x="96" y="237" width="12" height="12" rx="3" fill="#d0201b"/>
+<text x="114" y="248" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c58" text-anchor="start">red</text>
+<rect x="149.2" y="237" width="12" height="12" rx="3" fill="#14873a"/>
+<text x="167.2" y="248" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c58" text-anchor="start">green</text>
+<rect x="215.2" y="237" width="12" height="12" rx="3" fill="#1f4fd1"/>
+<text x="233.2" y="248" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c58" text-anchor="start">blue</text>
+<rect x="274.8" y="237" width="12" height="12" rx="3" fill="#222222"/>
+<text x="292.8" y="248" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c58" text-anchor="start">syncs</text>
+<rect x="340.8" y="237" width="12" height="12" rx="3" fill="#8a3ab8"/>
+<text x="358.8" y="248" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c58" text-anchor="start">PS/2</text>
+<rect x="400.40000000000003" y="237" width="12" height="12" rx="3" fill="#9a9a94"/>
+<text x="418.40000000000003" y="248" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c58" text-anchor="start">power: 3.3 V and GND as the silkscreen marks them, never 5 V</text>
+<rect x="818.4000000000001" y="237" width="12" height="12" rx="3" fill="#e5e5e1"/>
+<text x="836.4000000000001" y="248" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c58" text-anchor="start">free (grey: the board label)</text>
+<text x="16" y="272" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c58" text-anchor="start">Coloured pins carry the signal named; the leads go to the Pmod VGA and the PS/2 socket as in wiring-ulx3s.md. Pins 31-36 are shared with the ESP32.</text>
+</svg>

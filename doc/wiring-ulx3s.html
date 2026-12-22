@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ULX3S VGA and PS/2 wiring</title>
+<meta name="claude:search" content="A printable bench sheet for wiring a Digilent Pmod VGA and a PS/2 keyboard socket to header J1 of a ULX3S FPGA board with Dupont leads. It shows the 40-pin header as a colour-coded pin map, then one table per connector with a box to tick off each lead. Black on white, sized for an A4 page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Inter+Tight:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9e9e6,#1b1c1e);--paper:#fff;--ink:#111;--rule:#c9c9c4;--mute:#5c5c58;
+--r:#d0201b;--g:#14873a;--b:#1f4fd1;--s:#222;--k:#8a3ab8;--p:#9a9a94}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{background:var(--paper);color:var(--ink);max-width:1000px;margin:24px auto;padding:clamp(18px,4vw,40px)}
+h1{font:600 clamp(28px,4.5vw,40px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px}
+h2{font-size:19px;margin:0 0 8px}
+p{margin:0}
+.sub{color:var(--mute);font-size:15px;margin-bottom:22px}
+.scroll{overflow-x:auto}
+.hdr{display:grid;grid-template-columns:4.6em repeat(20,minmax(38px,1fr));gap:3px;min-width:860px}
+.hdr .rl{font-size:13px;color:var(--mute);align-self:center;line-height:1.2}
+.silk{text-align:center;font-size:14px;font-weight:700;color:#fff;background:#2f6b3a;border-radius:4px;padding:2px 0;align-self:end}
+.silk.pw{background:#4d4d48;font-weight:600}
+.edge{grid-column:2/-1;background:#1d5c2c;color:#fff;font-size:14px;font-weight:600;text-align:center;padding:5px 0 6px;border-radius:0 0 8px 8px;margin-top:3px}
+.inner{grid-column:2/-1;text-align:center;font-size:13px;color:var(--mute);border-top:2px dashed var(--rule);margin-bottom:2px;padding-top:2px}
+.pin{border:2px solid var(--c,var(--rule));border-radius:6px;text-align:center;padding:3px 0 4px;background:var(--f,#fff);color:var(--t,var(--ink))}
+.pin b{display:block;font-size:17px;line-height:1.15}
+.pin i{display:block;font-style:normal;font-size:13px;line-height:1.1}
+.pin.u{--f:var(--c);--t:#fff}
+.pin.pw{--c:var(--p);background:repeating-linear-gradient(135deg,#fff 0 4px,#e4e4df 4px 8px)}
+.pin.no{--c:#e5e5e1;color:#aaa}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:10px 0 26px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 28px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th{font-size:13px;font-weight:600;color:var(--mute);text-align:left;padding:4px 6px;border-bottom:2px solid var(--ink)}
+td{padding:5px 6px;border-bottom:1px solid var(--rule);vertical-align:middle}
+td.n{font-weight:700;font-size:19px;text-align:center;width:2.6em}
+td.j{font-weight:700;font-size:19px}
+td.j small{font-weight:400;font-size:13px;color:var(--mute);margin-left:5px}
+td.x{width:30px}td.x::after{content:"";display:block;width:18px;height:18px;border:2px solid var(--ink);border-radius:3px}
+td.d{color:var(--c,var(--ink));font-weight:600}
+tr.pwr td{background:#f3f3f0}
+tr.nc td{color:#999}tr.nc td.x::after{display:none}
+.notes{grid-column:1/-1;margin-top:8px;border-top:2px solid var(--ink);padding-top:12px}
+.notes ul{margin:0;padding-left:20px;font-size:15px}
+.notes li{margin:3px 0}
+.warn{color:var(--r);font-weight:700}
+.foot{margin-top:14px;font-size:13px;color:var(--mute)}
+@media print{
+ @page{size:A4 portrait;margin:10mm}
+ body{background:#fff}
+ main{margin:0;padding:0;max-width:none}
+ .scroll{overflow:visible}
+ .hdr{min-width:0;grid-template-columns:3.4em repeat(20,minmax(0,1fr));gap:2px}
+ .pin b{font-size:13px}.pin i{font-size:10px}
+ .hdr .rl{font-size:10px}.silk{font-size:11px}.edge{font-size:11px;padding:3px 0}.inner{font-size:10px}
+ h1{font-size:26px}.sub{margin-bottom:12px;font-size:12px}
+ .key{margin:5px 0 10px;font-size:11px}
+ table{font-size:13.5px}td{padding:2px 6px}td.n,td.j{font-size:16px}
+ .cols{grid-template-columns:1fr 1fr;gap:16px 28px}
+ h2{font-size:15px}
+ .notes{grid-column:auto;margin-top:0;padding-top:6px}.notes ul{font-size:11.5px}.foot{font-size:10px}
+ tr,.pin{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>ULX3S J1: Pmod VGA and PS/2</h1>
+<p class="sub">OPC7 colour display · all signals on header J1 · male vertical headers, female Dupont leads · tested on the board 22/12/2026</p>
+
+<div class="scroll"><div class="hdr" id="hdr"></div></div>
+<div class="key">
+ <span style="--c:var(--r)">red</span><span style="--c:var(--g)">green</span><span style="--c:var(--b)">blue</span>
+ <span style="--c:var(--s)">syncs</span><span style="--c:var(--k)">PS/2</span><span style="--c:var(--p)">power: as marked on the silkscreen</span>
+ <span style="--c:#e5e5e1">not used</span>
+</div>
+
+<div class="cols">
+ <section><h2>Pmod VGA connector J1 (red, blue)</h2><table><thead><tr><th>Pmod</th><th>Signal</th><th>J1 pin</th><th></th></tr></thead><tbody id="t1"></tbody></table></section>
+ <section><h2>Pmod VGA connector J2 (green, syncs)</h2><table><thead><tr><th>Pmod</th><th>Signal</th><th>J1 pin</th><th></th></tr></thead><tbody id="t2"></tbody></table></section>
+ <section><h2>PS/2 socket (6-pin mini-DIN)</h2><table><thead><tr><th>Socket</th><th>Signal</th><th>J1 pin</th><th></th></tr></thead><tbody id="t3"></tbody></table></section>
+<div class="notes"><ul>
+ <li>J1's power pins are 1-4, 19-22 and 37-40: take 3.3 V and GND from pins the silkscreen marks so (J2's are marked clearly). <span class="warn">Never a 5 V pin:</span> no FPGA pin is 5 V tolerant.</li>
+ <li>The row along the board's edge is the odd pins (GP); the inner row the even pins (GN), as in emard's pin file. The silkscreen marks only pwr and the column numbers, 0-6 and 7-13, which are the GP/GN pair numbers: column 0 is pins 5 and 6.</li>
+ <li>On each Pmod connector, pins 11 and 12 are GND and VCC like 5 and 6, as on the Tang Nano.</li>
+ <li>Bit 3 of each colour is the most significant. If a colour is banded or the wrong brightness, its bits are reversed: that is fixed in the pin file, not the wiring.</li>
+ <li>PS/2: a 3.3 V keyboard is wired straight in. With long leads, add 4.7 kΩ pull-ups from clock and data to 3.3 V. A keyboard that needs 5 V needs a bidirectional level shifter on clock and data.</li>
+ <li>Pins 31-36 are shared with the ESP32: leave them free.</li>
+</ul>
+<p class="foot">opc7system doc/wiring-ulx3s.html, from wiring-ulx3s.md. ULX3S v3.0.8; FPGA balls from emard's ulx3s_v20.lpf; Pmod VGA pinout as Digilent's.</p>
+</div>
+</div>
+
+</main>
+<script>
+{
+const C={R:'var(--r)',G:'var(--g)',B:'var(--b)',S:'var(--s)',K:'var(--k)'};
+// J1 pin -> [label, short signal, colour key]
+const used={5:['GP0','G0','G'],6:['GN0','HS','S'],7:['GP1','G1','G'],8:['GN1','VS','S'],9:['GP2','G2','G'],11:['GP3','G3','G'],
+ 13:['GP4','CLK','K'],14:['GN4','DATA','K'],23:['GP7','R0','R'],24:['GN7','B0','B'],25:['GP8','R1','R'],26:['GN8','B1','B'],
+ 27:['GP9','R2','R'],28:['GN9','B2','B'],29:['GP10','R3','R'],30:['GN10','B3','B']};
+const pw=n=>n<=4||(n>=19&&n<=22)||n>=37;
+const cell=n=>{
+ if(used[n]){const [l,s,k]=used[n];return `<div class="pin u" style="--c:${C[k]}"><b>${n}</b><i>${s}</i></div>`}
+ if(pw(n))return `<div class="pin pw"><b>${n}</b><i>pwr</i></div>`;
+ return `<div class="pin no"><b>${n}</b><i>&nbsp;</i></div>`;
+};
+const odd=[],even=[];for(let i=0;i<20;i++){odd.push(2*i+1);even.push(2*i+2)}
+// the silkscreen: pwr over columns 0-1, 9-10 and 18-19; the pair numbers 0-6 and 7-13 between
+const silk='<div class="rl">silk-<br>screen</div><div class="silk pw" style="grid-column:span 2">pwr</div>'
+ +[0,1,2,3,4,5,6].map(k=>`<div class="silk">${k}</div>`).join('')+'<div class="silk pw" style="grid-column:span 2">pwr</div>'
+ +[7,8,9,10,11,12,13].map(k=>`<div class="silk">${k}</div>`).join('')+'<div class="silk pw" style="grid-column:span 2">pwr</div>';
+document.getElementById('hdr').innerHTML=silk+'<div></div><div class="inner">away from the edge</div>'
+ +'<div class="rl">inner row<br>even, GN</div>'+even.map(cell).join('')
+ +'<div class="rl">edge row<br>odd, GP</div>'+odd.map(cell).join('')
+ +'<div></div><div class="edge">board edge</div>';
+
+// [connector pin, signal, colour key or '', J1 pin or text, row class]
+const row=([p,s,k,j,c])=>{
+ const jp=typeof j==='number'?`${j}<small>${used[j][0]}</small>`:j;
+ return `<tr class="${c||''}"><td class="n">${p}</td><td class="d"${k?` style="--c:${C[k]}"`:''}>${s}</td><td class="j">${jp}</td><td class="x"></td></tr>`;
+};
+const t1=[[1,'R0 red','R',23],[2,'R1 red','R',25],[3,'R2 red','R',27],[4,'R3 red (MSB)','R',29],[5,'GND','','GND','pwr'],[6,'VCC','','3.3 V','pwr'],
+ [7,'B0 blue','B',24],[8,'B1 blue','B',26],[9,'B2 blue','B',28],[10,'B3 blue (MSB)','B',30]];
+const t2=[[1,'G0 green','G',5],[2,'G1 green','G',7],[3,'G2 green','G',9],[4,'G3 green (MSB)','G',11],[5,'GND','','GND','pwr'],[6,'VCC','','3.3 V','pwr'],
+ [7,'HS sync','S',6],[8,'VS sync','S',8],[9,'not connected','','–','nc'],[10,'not connected','','–','nc']];
+const t3=[[1,'data','K',14],[2,'not connected','','–','nc'],[3,'ground','','GND','pwr'],[4,'supply','','3.3 V','pwr'],[5,'clock','K',13],[6,'not connected','','–','nc']];
+document.getElementById('t1').innerHTML=t1.map(row).join('');
+document.getElementById('t2').innerHTML=t2.map(row).join('');
+document.getElementById('t3').innerHTML=t3.map(row).join('');
+}
+</script>
+</body>
+</html>

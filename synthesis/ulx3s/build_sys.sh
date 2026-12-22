@@ -36,7 +36,7 @@ h=$sys/hardware
 # meeting 81 MHz, +8% LUTs; ULX3S: median 64.9 -> 66.4 MHz, +29%). ABC_SCRIPT= (empty) keeps synth_ecp5's own mapping.
 synth="synth_ecp5 -top ulx3s_sys -json sys.json"
 [ -n "$abc" ] && synth="synth_ecp5 -top ulx3s_sys -run :map_luts; techmap -map +/lattice/latches_map.v; abc9 -script $abc; clean; synth_ecp5 -top ulx3s_sys -run map_cells: -json sys.json"
-yosys -q -l synth.log -p "read_verilog -DECP5 ${BRAM:+-DBRAM_ONLY} ${SD:+-DSD_CARD} $d/ulx3s_sys.v $d/ulx3s_pll.v $h/opc7hsys.v $h/opc7_uart.v $h/sdram_ctrl.v $h/opc7_cache.v $h/opc7_memsys.v $h/opc7_video.v $h/opc7_int.v $h/opc7_ps2.v $h/opc7_spi.v $h/opc7_mdc.v $r/cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RAM_AW $aw -set PLL_CLKI $ci -set PLL_FB $fb -set PLL_OP $op ${TOPPARAMS} ulx3s_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} $synth" > /dev/null || { tail synth.log; exit 1; }
+yosys -q -l synth.log -p "read_verilog -DECP5 ${BRAM:+-DBRAM_ONLY} ${SD:+-DSD_CARD} $d/ulx3s_sys.v $d/ulx3s_pll.v $h/opc7hsys.v $h/opc7_uart.v $h/sdram_ctrl.v $h/opc7_cache.v $h/opc7_memsys.v $h/opc7_video.v $h/opc7_video_col.v $h/opc7_int.v $h/opc7_ps2.v $h/opc7_spi.v $h/opc7_mdc.v $r/cpu/opc7hpcpu.v; chparam -set CLK_KHZ $khz -set RAM_AW $aw -set PLL_CLKI $ci -set PLL_FB $fb -set PLL_OP $op ${TOPPARAMS} ulx3s_sys; ${SYSPARAMS:+chparam $SYSPARAMS opc7hsys;} $synth" > /dev/null || { tail synth.log; exit 1; }
 rm -f pnr_s*; cat $d/ulx3s_sys.lpf $d/ulx3s_sdram.lpf > sys.lpf
 pre=; [ "${REGION:-${BRAM:+0}}" = 0 ] || pre=$d/region.py
 for s in $(seq 1 ${SEEDS:-16}); do

@@ -7,9 +7,9 @@ port, a microSD slot), first brought up on 17/12/2026.
 
 | | |
 |---|---|
-| `ulx3s_sys.v` | the board's top: the system (`../../system/hardware/opc7hsys.v`) with its clocks, reset, LEDs and buttons |
+| `ulx3s_sys.v` | the board's top: the system (`../../system/hardware/opc7hsys.v`) with its clocks, reset, LEDs and buttons, and the colour display (`VIDEO` 2, two pixel clocks through a DCSC) and PS/2 on header J1 |
 | `ulx3s_pll.v` | a clock from the 25 MHz oscillator |
-| `ulx3s_sys.lpf`, `ulx3s_sdram.lpf` | the pins (from emard's `ulx3s_v20.lpf`) |
+| `ulx3s_sys.lpf`, `ulx3s_sdram.lpf` | the pins (from emard's `ulx3s_v20.lpf`; J1's wiring in `../../doc/wiring-ulx3s.md`) |
 | `build_sys.sh` | builds the system's bitstream (below) |
 | `region.py` | build_sys.sh's placement constraints for nextpnr (below) |
 | `../seeds.py build/<prog>`, `../place.py build/<prog>/<run>.json` | the critical path of each nextpnr run (Fmax, logic and routing delays, length, ends), and where nextpnr placed each block RAM and hierarchy |

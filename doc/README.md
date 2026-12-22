@@ -11,7 +11,7 @@ Documents:
 - [basic-reference.md](basic-reference.md): the OPC7 BASIC reference guide, every keyword
 - [basic.md](basic.md): OPC7 BASIC's design, how it works, and its tests
 - [storage.md](storage.md): the SD card, FAT, boot and CLI
-- [wiring.md](wiring.md): wiring the VGA and PS/2
+- [wiring.md](wiring.md): wiring the VGA and PS/2 on the Tang Nano 20K; [wiring-ulx3s.md](wiring-ulx3s.md): on the ULX3S
 - [opc-next.md](opc-next.md): design notes for a successor to OPC7 (ideas only)
 - [jumpblock.md](jumpblock.md): the jump block's design
 - [colour.md](colour.md): colour modes for the ULX3S, the design
@@ -77,7 +77,7 @@ Other I/O addresses read as 0 and ignore writes.
 | 4c | Beyond 81 MHz: the CPU takes a miss a cycle later (a registered freeze), and jumps to an ALU result a cycle later. Timing mock-ups (6 Dec) gave too little on the Tang Nano to be worth it there, so this waits for the ECP5 boards. | parked |
 | 4d | A 2-way set associative instruction cache (same 4K words, two ways of 2K), and the boot ROM doubled to 8K words, with programs now starting at 0x2000. | done 5 Dec |
 | 4e | An open-page SDRAM controller with back-to-back writes from the write buffer: about 28% of all cycles had been stores waiting for it. ClockSP5 141.6 to 170.1 (with an 8-word buffer; 4 words kept for Fmax). | done 6 Dec |
-| 5 | The ULX3S ([its README](../synthesis/ulx3s/README.md)): its SDRAM, 16 bits wide, two transfers a word; 60 MHz, 8K-word caches, an 8-word write buffer; the CLI and BASIC from its SD card. Its display and keyboard wait for headers. | done 17-19 Dec |
+| 5 | The ULX3S ([its README](../synthesis/ulx3s/README.md)): its SDRAM, 16 bits wide, two transfers a word; 60 MHz, 8K-word caches, an 8-word write buffer; the CLI and BASIC from its SD card. Its colour display on a Pmod VGA ([wiring-ulx3s.md](wiring-ulx3s.md)) on the board 22 Dec; the keyboard's pins are in, not yet wired. | done 17-22 Dec |
 | 5a | Display: 512 x 256 monochrome, VGA through a Pmod, in I/O space. Hardware, text routines, font, BCPL streams, a blinking cursor and the loader on the screen, all on the board. | done 25 Nov |
 | 5b | The system's own interface, free of the BBC MOS layout (PiTubeDirect's): one jump table for every ROM call (UART, screen, I/O, later the keyboard), like the Amstrad CPC's firmware jump block, in one header (design: [jumpblock.md](jumpblock.md)); and the syslib split: the OPC library's opc7_syslib.s common, each platform's calls in a file of its own (opc7_plat_tube.s for PiTubeDirect, system/opc7sys_plat.s here, on the tick: sys_cputime and sys_delay now work; the tests whose output shows the platform or a time are checked against system/expected/). The split done 27 Nov; the jump block 28 Nov: 40 calls in 7 packs, the keyboard's pack to come (simulation; the board next). | done 28 Nov |
 | 5c | Interrupts: a controller for four sources (UART RX data, two timers, UART TX room) on the CPU's int_b[0], a cycle counter and two timers, and the ROM's 1 kHz tick (sys_ticks, milliseconds) with its handler. The UART's FIFOs at 64 entries. | done 26 Nov |
@@ -150,7 +150,7 @@ The system: the loader bitstream of 9 December at 81 MHz (today's is above), wit
 
 - **Program layout.** Programs start at 0x2000, above the 8K-word ROM, and reach the firmware only through the jump block, so the ROM can change without rebuilding them. Program files on the card can be loaded at any address.
 - **One ROM for every program.** The boot ROM is the loader, the boot and the firmware, as code only: its tables (the font, the keyboard's, the strings) are in a small table ROM in I/O space, copied to RAM from 0 at reset, so a program can change the font. A program's image only gives the RAM, so one bitstream runs anything, and a program can still be built into a bitstream's RAM and started with `g`.
-- **Wiring.** The display and the keyboard are the only things to wire: see [wiring.md](wiring.md). The card, the UART (through the USB-C port) and reset (S1) are on the board.
+- **Wiring.** The display and the keyboard are the only things to wire: see [wiring.md](wiring.md) (the ULX3S: [wiring-ulx3s.md](wiring-ulx3s.md)). The card, the UART (through the USB-C port) and reset (S1) are on the board.
 - **Breaks through the Tang Nano's USB bridge.** The bridge (a BL616) doesn't pass on a real break, so sysload.py sends a zero byte at 9600 baud, which holds the line low for 0.94 ms, over 100 bit times at 115200.
 - **Memory layout.** The BCPL start-up code puts the heap at 0xFEFFF and the stack frames 4K words above the global vector, for a large memory: with the SDRAM's 1M words every program gets the layout it has in the emulator. With 16K words of block RAM, repeated through the space, they can collide. The CLI is the exception: it sits at 0x2000 with its own heap below 0x20000, and the programs it runs from the card are loaded from 0x20000 up, so it stays resident.
 - **SDRAM clock.** The SDRAM clock is the system clock inverted, from an ODDR in the pin's I/O cell. Through general routing (nextpnr can't reach the pin with dedicated clock routing) its delay moved the read data a cycle later than expected; with the ODDR the data is valid from 37-49 ns after a READ, measured at 54 and 40.5 MHz. The capture point is set per SDRAM clock: 3 cycles at 54 MHz, 2.5 at 40.5.

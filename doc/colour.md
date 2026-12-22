@@ -144,9 +144,13 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
 
 - **Clocks:** one PLL gives 65.0 MHz (1024 x 768 at 60 Hz) and 28.26 MHz (720 x 400 at 69.9 Hz; the standard is 28.322
   and 70.1). The ECP5's glitch-free clock switch (DCSC) chooses between them. yosys, nextpnr and ecppack accept both
-  and the 32 block RAM frame in a trial design; it has not been on the board.
-- **Pins:** 14 on the ULX3S's headers (four each of red, green and blue, and the two syncs), 3.3 V and ground, to the
-  Pmod VGA's two connectors. The choice of pins waits for the header; PS/2 can share it.
+  and the 32 block RAM frame in a trial design. On the board (22/12/2026) both signals work, and the switch between
+  them, on one monitor.
+- **Pins:** 14 on the ULX3S's header J1 (four each of red, green and blue, and the two syncs), 3.3 V and ground, to the
+  Pmod VGA's two connectors, and PS/2's two beside them: `wiring-ulx3s.md` (22/12/2026). The silkscreen doesn't say which
+  row is which. Wired with the rows the other way round, the first build gave no picture; of three builds with the pins
+  moved for each other reading of the header, the one with each pair swapped did, and the leads were then swapped
+  to match emard's pin file instead: the odd pins (GP) are the row along the board's edge.
 - **The system's clock:** the frame isn't on the CPU's slow paths, but the new window's address (an addition) gets a
   register of its own, and a build's 16 seeds decide.
 - The new display is a module of its own, `opc7_video_col.v`, chosen by a parameter (`VIDEO` 2). The Tang Nano's module is
@@ -163,11 +167,14 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
 
 ## Steps
 
-1. The ULX3S's present mode 0 on VGA: the header, the pins, a picture.
+1. The ULX3S's present mode 0 on VGA: the header, the pins, a picture. **Done 22/12/2026**, with the colour display
+   itself (`VIDEO` 2) rather than the present one: 60 MHz met by all 16 seeds (61.7-65.2), the pixel clock 98 MHz.
 2. The new module in simulation: **done 21/12/2026.** `system/hardware/video_col_tb.v` checks every pixel of each mode, the
    window, the actions, the starts, the inks and the cursor against a model, for 64 and 128 KB; `software/coltest.s`
    checks the ports from the CPU, and the present display programs pass on it in mode 0.
-3. On the board: both signals and the switch between them, on both monitors.
+3. On the board: both signals and the switch between them, on both monitors. **Done on one monitor 22/12/2026:** a
+   test card in `MODE 9` and `MODE 15` (16 bars; ramps of grey, red, green and blue, then the eight colours), every
+   ramp smooth and the colours right in both. The second monitor is still to try.
 4. The ROM's calls, then the CLI at 80 columns. The calls: **done 21/12/2026** in simulation (`doc/firmware.md` describes
    them). `software/colrom.b` tries text, pens, actions, lines, fills, triangles, screens, inks and scrolling in each
    mode; `software/coldemo.b` leaves a picture (`VIDEO=2 SIMARGS=+frame`, then `system/frame2png.py`, which now draws
