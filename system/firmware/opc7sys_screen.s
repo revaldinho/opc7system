@@ -34,7 +34,7 @@ txt_output:
         mov     r14, r14, 8
         mov     pc, r13
         # TXT OUTPUT RAW: r1 a character: 8 backspace, 9 tab, 10 new line, 12 clear, 13 return; other
-        # codes below 32 nothing; the rest drawn, wrapping and scrolling. Uses r1-r6 (BCPL's SCREEN: calls
+        # codes below 32 nothing; the rest drawn, wrapping and scrolling. Uses r1-r7 (BCPL's SCREEN: calls
         # this one, keeping nothing itself; TXT OUTPUT until 09/12/2026)
 txt_output_raw:
         lld     r7, SCR_COL                     # the colour display: opc7sys_colour.s's
@@ -304,7 +304,7 @@ txt_get_pen:                                    # r1 the pen, r2 the paper
 
         # ---------------------------------------------------------------- GRA: graphics
         # GRA PLOT: r1 x (0-511), r2 y (0-255), r3 the mode: 0 clear, 2 invert, 4 the pen (GRA SET PEN), 5
-        # nothing, else set (so BCPL's TRUE sets); a point off the frame is left out. Uses r1-r5.
+        # nothing, else set (so BCPL's TRUE sets); a point off the frame is left out. Uses r1-r5, r7.
 gra_plot:
         lld     r7, SCR_COL
         nz.mov  pc, r0, c_plot

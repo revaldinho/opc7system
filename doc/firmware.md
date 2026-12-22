@@ -361,25 +361,25 @@ Write a character, obeying control codes.
 #### TXT CLEAR (0x0821)
 Clear the screen.
 - **Action:** clears the whole frame (text and graphics) and puts the cursor at the top left.
-- **Registers:** changes r1, r3-r4 and the flags; keeps the rest.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 
 #### TXT DRAW CHAR (0x0822)
 Draw a character anywhere.
 - **Entry:** r1 the character (0-255; control codes are drawn as their glyphs), r2 the column
   (taken mod 64), r3 the row (mod 32).
 - **Exit:** the cursor is not moved.
-- **Registers:** changes r1-r6 and the flags; keeps the rest.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 - **Related:** TXT OUTPUT.
 
 #### TXT SCROLL (0x0823)
 Scroll the screen up a line.
 - **Action:** moves the frame up 8 pixel rows and clears the bottom text line. The cursor stays.
-- **Registers:** changes r1-r5 and the flags; keeps the rest.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 
 #### TXT SET CURSOR (0x0824)
 Move the cursor.
 - **Entry:** r1 the column (0-63), r2 the row (0-31); taken mod 64 and mod 32.
-- **Registers:** changes r1-r2 and the flags; keeps the rest.
+- **Registers:** changes r1-r2, r7 and the flags; keeps the rest.
 - **Related:** TXT GET CURSOR.
 
 #### TXT GET CURSOR (0x0825)
@@ -413,7 +413,7 @@ Set the display's colours.
 TXT OUTPUT's work without its saving of the registers (09/12/2026): for callers that keep nothing in
 r1-r7 across a call anyway, as compiled BCPL doesn't (BCPL's `SCREEN:` stream uses it).
 - **Entry:** r1 the character, as TXT OUTPUT.
-- **Registers:** changes r1-r6 and the flags; keeps the rest.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 - **Related:** TXT OUTPUT.
 
 #### TXT SET MATRIX (0x082B)
@@ -421,7 +421,7 @@ Define a character's shape (14/12/2026), as BASIC's `VDU 23`.
 - **Entry:** r1 the character (0-255), r2 its rows 0-3, r3 its rows 4-7: a byte a row, the first row
   in the top byte, the leftmost pixel in each byte's top bit (the font's form, section 2).
 - **Exit:** C set; C clear, r1 0, for r1 above 255.
-- **Registers:** changes r1-r4 and the flags; keeps the rest.
+- **Registers:** changes r1, r4 and the flags; keeps the rest.
 - **Notes:** the font is in the tables' RAM, which is write protected (section 2): this call clears
   the protection for its two stores, with interrupts off, and puts it back as it was. Characters
   already on the screen keep their old shape. The next reset or `g` restores the font.
@@ -465,14 +465,14 @@ nothing, any other value set it (so BCPL's TRUE, -1, sets).
 #### GRA PLOT (0x0840)
 Plot a point.
 - **Entry:** r1 x, r2 y, r3 the mode.
-- **Registers:** changes r1-r5 and the flags; keeps the rest.
+- **Registers:** changes r1-r5, r7 and the flags; keeps the rest.
 - **Related:** GRA TEST, GRA LINE.
 
 #### GRA TEST (0x0841)
 Read a pixel.
 - **Entry:** r1 x, r2 y.
 - **Exit:** r1 1 if the pixel is set, 0 if clear or off the frame.
-- **Registers:** changes r1-r2, r4 and the flags; keeps the rest.
+- **Registers:** changes r1-r7 and the flags; keeps the rest.
 - **Notes:** BASIC's `POINT`.
 
 #### GRA LINE (0x0842)
@@ -567,19 +567,25 @@ Choose the screen shown and the screen drawn, for double buffering (21/12/2026).
 - **Exit:** r1 the screen shown, r2 the screen drawn, r3 how many the mode has.
 - **Registers:** changes r1-r7 and the flags; keeps the rest.
 
-#### SCR SET INK (0x0869), SCR GET INK (0x086A)
-Set or read an ink's colours (21/12/2026), as the CPC's SCR SET INK.
-- **Entry:** r1 the ink (0-15); for SET, r2 its first colour and r3 its second, each 0xRGB (4 bits each).
-- **Exit:** C set (SET: r1 1; GET: r1 the first colour, r2 the second); an ink the display hasn't: C
-  clear, r1 0.
-- **Registers:** changes r1-r7 and the flags; keeps the rest.
+#### SCR SET INK (0x0869)
+Set an ink's colours (21/12/2026), as the CPC's SCR SET INK.
+- **Entry:** r1 the ink (0-15), r2 its first colour and r3 its second, each 0xRGB (4 bits each).
+- **Exit:** C set and r1 1; an ink the display hasn't: C clear, r1 0.
+- **Registers:** changes r1, r4-r7 and the flags; keeps the rest.
 - **Notes:** an ink with two colours flashes between them (SCR SET FLASHING); give the same twice
   for a steady one. The Tang Nano's display has inks 0 and 1, its background and foreground (TXT SET
   COLOURS), each colour's top bits; the second colour is ignored.
 
+#### SCR GET INK (0x086A)
+Read an ink's colours (21/12/2026).
+- **Entry:** r1 the ink (0-15).
+- **Exit:** C set, r1 its first colour and r2 its second (0xRGB); an ink the display hasn't: C clear,
+  r1 0.
+- **Registers:** changes r1-r2, r4-r6 and the flags; keeps the rest.
+
 #### SCR SET BORDER (0x086B)
 - **Entry:** r1 the border's colour, 0xRGB (the Tang Nano's display: each colour's top bit).
-- **Registers:** changes r1-r7 and the flags; keeps the rest.
+- **Registers:** changes r1, r4-r6 and the flags; keeps the rest.
 
 #### SCR SET FLASHING (0x086C)
 - **Entry:** r1, r2: the frames (1-255) each of a flashing ink's two colours is shown; 25 and 25 at reset.
