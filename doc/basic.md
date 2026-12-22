@@ -234,10 +234,14 @@ times as fast with SIAL (0.96 to 1.55) and 1.05 with CG; the ULX3S, whose 8K cac
 1.01. ClockSP5 on the boards: CG 220 on the Tang Nano and 182 on the ULX3S (SIAL 135 and 112). `ORDER=0
 ./sysrun.sh basic` builds without it.
 
-*Noted for later (22/12/2026):* the colour display's `MODE` and `COLOUR` left ClockSP5 as it was on the Tang Nano (SIAL
+*Searched again (22/12/2026):* the colour display's `MODE` and `COLOUR` left ClockSP5 as it was on the Tang Nano (SIAL
 134.6 to 134.0, CG 219.0 to 219.6), but `VDU 23,0` and `*FX 19` after them cost about 4% (SIAL 134.0 to 128.4, CG 219.6 to
 209.7), nearly all in its Variant loops (CG's FOR 172 to 117, REPEAT 157 to 130), which run none of the new code: the
-layout again, not chased for now. Running the search again (`system/order/search.py`) is the likely cure.
+layout. `system/order/search.py` run again (trace, then search, 8 starts of 300 s) found an order of the same 45 routines
+scoring 35.8 (the old 45.2; the worst program's fills on the Tang Nano with CG 42.8% of its cycles to 23.6%). In
+simulation, the Tang Nano 1.020 times as fast with SIAL and 1.039 with CG (the Variant loops 1.16 and 1.36 with CG; the
+worst 0.97), the ULX3S 1.005. ClockSP5 on the boards: the Tang Nano SIAL 130.7 to 136.2, CG 208.4 to 217.8; the ULX3S
+SIAL 111.5 to 113.1, CG 182.5 to 183.1.
 
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
 scaled to the mode's pixels (512 x 256 in `MODE 8`, so a circle in BBC units is a wide ellipse). The

@@ -4,7 +4,9 @@
 # reads of 21 short programs and both compilers: it isn't meant to be read as an order of importance. It affects
 # speed only. A routine renamed in basic.b must be renamed here; after large changes to the busy routines a new
 # search may be worth while (system/order/search.py).
-dogoto tokenise doprint numcell edline radd nextline intval varref varvalue substr poplocals matchkw
-expr parsenum compare rv rint mkreal intexpr donext scrch binop out rhorn rmul factor pushsub doif
-rcmp expect execute nextc doassign ed_show realstr element newtmp exprp escchk rk store getname
-clearvars callproc
+# Searched again 22/12/2026 (score 35.8, was 45.2), after the colour display's VDU 23,0 and *FX 19 had moved
+# routines: in simulation 1.02 (SIAL) and 1.04 (CG) on the Tang Nano, the Variant loops 1.16 and 1.36 with CG.
+tokenise doprint dogoto radd edline pushsub varref matchkw substr parsenum poplocals varvalue doif
+expr rint mkreal nextline rv donext scrch binop out element rhorn rcmp compare expect execute exprp
+intval doassign rmul nextc factor ed_show realstr rk escchk intexpr newtmp store numcell callproc
+clearvars getname
