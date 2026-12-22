@@ -145,7 +145,7 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
 - **Clocks:** one PLL gives 65.0 MHz (1024 x 768 at 60 Hz) and 28.26 MHz (720 x 400 at 69.9 Hz; the standard is 28.322
   and 70.1). The ECP5's glitch-free clock switch (DCSC) chooses between them. yosys, nextpnr and ecppack accept both
   and the 32 block RAM frame in a trial design. On the board (22/12/2026) both signals work, and the switch between
-  them, on one monitor.
+  them, on both monitors.
 - **Pins:** 14 on the ULX3S's header J1 (four each of red, green and blue, and the two syncs), 3.3 V and ground, to the
   Pmod VGA's two connectors, and PS/2's two beside them: `wiring-ulx3s.md` (22/12/2026). The silkscreen doesn't say which
   row is which. Wired with the rows the other way round, the first build gave no picture; of three builds with the pins
@@ -172,9 +172,12 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
 2. The new module in simulation: **done 21/12/2026.** `system/hardware/video_col_tb.v` checks every pixel of each mode, the
    window, the actions, the starts, the inks and the cursor against a model, for 64 and 128 KB; `software/coltest.s`
    checks the ports from the CPU, and the present display programs pass on it in mode 0.
-3. On the board: both signals and the switch between them, on both monitors. **Done on one monitor 22/12/2026:** a
-   test card in `MODE 9` and `MODE 15` (16 bars; ramps of grey, red, green and blue, then the eight colours), every
-   ramp smooth and the colours right in both. The second monitor is still to try.
+3. On the board: both signals and the switch between them, on both monitors. **Done 22/12/2026:** a test card in
+   `MODE 9` and `MODE 15` (16 bars; ramps of grey, red, green and blue, then the eight colours), every ramp smooth and
+   the colours right, on the Siemens and the Hanns-G; and a 1-pixel border round each of modes 8-15, all four sides
+   seen. The Hanns-G at first lost the last line of the 720 x 400 signal (the bottom of the border in `MODE 13` and `14`,
+   whose pixel rows are one line each) until its picture was moved by hand; the signal is the standard's (VESA's
+   porches), as `video_col_tb.v` checks by finding the picture from the syncs as a monitor does.
 4. The ROM's calls, then the CLI at 80 columns. The calls: **done 21/12/2026** in simulation (`doc/firmware.md` describes
    them). `software/colrom.b` tries text, pens, actions, lines, fills, triangles, screens, inks and scrolling in each
    mode; `software/coldemo.b` leaves a picture (`VIDEO=2 SIMARGS=+frame`, then `system/frame2png.py`, which now draws
