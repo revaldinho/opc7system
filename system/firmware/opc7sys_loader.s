@@ -190,15 +190,34 @@ range:                                 # (link r10: gethex and eol use r11)
         cmp     r9, r0
         nz.mov  pc, r0, bad
         mov     pc, r10
-zero:
+zero:                                   # (22/12/2026: eight words a pass, the n MOD 8 others first)
         jsr     r10, r0, range
-        cmp     r7, r0
-        z.mov   pc, r0, prompt
+        mov     r8, r7
+        and     r8, r0, 7
+        z.mov   pc, r0, zr_eights
 zr_word:
         sto     r0, r6
         add     r6, r0, 1
-        sub     r7, r0, 1
+        sub     r8, r0, 1
         nz.mov  pc, r0, zr_word
+zr_eights:
+        lsr     r7, r7
+        lsr     r7, r7
+        lsr     r7, r7
+        cmp     r7, r0
+        z.mov   pc, r0, prompt
+zr_eight:
+        sto     r0, r6
+        sto     r0, r6, 1
+        sto     r0, r6, 2
+        sto     r0, r6, 3
+        sto     r0, r6, 4
+        sto     r0, r6, 5
+        sto     r0, r6, 6
+        sto     r0, r6, 7
+        add     r6, r0, 8
+        sub     r7, r0, 1
+        nz.mov  pc, r0, zr_eight
         mov     pc, r0, prompt
 csum:
         jsr     r10, r0, range
