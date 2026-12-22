@@ -159,12 +159,12 @@ sio_flush:                             # empty both FIFOs
         mov     pc, r13
 
         # ---------------------------------------------------------------- CON: the console
-        # CON WRCH: r1 to the outputs CON_OUT has (CON SET OUTPUT; the UART alone at reset and at each g),
+        # CON WRCH: r1 to the outputs CON_OUT has (CON SET OUTPUT; at reset and at each g the UART and any screen),
         # through their slots; uses r2
 con_wrch:
         lld     r2, CON_OUT
         cmp     r2, r0, 1
-        z.lmov  pc, SIO_WRITE_CHAR     # the usual case: the UART alone
+        z.lmov  pc, SIO_WRITE_CHAR     # the UART alone (no display)
         and     r2, r0, 2
         z.mov   pc, r0, cw_uart
         PUSH    (r13)                  # the screen too: TXT OUTPUT keeps r1-r7 (09/12/2026)
@@ -192,6 +192,43 @@ con_set_output:                        # r1 the outputs (bit 0 the UART, bit 1 t
         lsto    r1, CON_OUT
         mov     r1, r2
         mov     pc, r13
+        # CON TEST ESCAPE (22/12/2026): r1 1, C set if Esc came since the last call, from the keyboard or the UART, else
+        # 0, C clear. The UART has no interrupt, so its waiting bytes are taken into the keyboard's buffer first, while it
+        # has room (CON READ CHAR reads that first, so they stay in order; the rest wait in the UART's FIFO), an Esc among
+        # them setting KM_ESC as the keyboard's does; then KM TEST ESCAPE's flag, read and cleared. Interrupts are off
+        # while the buffer grows (the keyboard's handler adds to it too). Changes r1-r2; keeps r3-r7, as the
+        # other CON calls do (for the syslib).
+con_test_escape:
+        PUSH    (r3)
+        PUSH    (r4)
+        PUSH    (r5)
+        getpsr  r3, psr
+        putpsr  psr, r0
+ct_l:   lld     r1, KM_HEAD
+        mov     r2, r1
+        add     r2, r0, 1
+        and     r2, r0, 15
+        lld     r4, KM_TAIL
+        cmp     r2, r4
+        z.mov   pc, r0, ct_t           # full
+        in      r4, r0, UART_ST
+        and     r4, r0, 0x02
+        z.mov   pc, r0, ct_t           # nothing waiting
+        in      r4, r0, UART_DATA
+        lmov    r5, KM_BUF
+        add     r5, r1
+        sto     r4, r5
+        lsto    r2, KM_HEAD
+        cmp     r4, r0, 27
+        nz.mov  pc, r0, ct_l
+        mov     r4, r0, 1
+        lsto    r4, KM_ESC
+        mov     pc, r0, ct_l
+ct_t:   putpsr  psr, r3
+        POP     (r5)
+        POP     (r4)
+        POP     (r3)
+        mov     pc, r0, km_test_escape
 
         # ---------------------------------------------------------------- reset and g
         # sys_init (link r13), called by the loader at reset: the jump block (jb_init), then the 1 kHz tick
@@ -210,10 +247,10 @@ sys_init:
         mov     pc, r13
 
         # jb_init (link r13), at reset and at the loader's g: the tables in RAM, every vector to its routine, CON WRCH to the
-        # UART alone, no programs' interrupt handlers (only the tick and the keyboard enabled), the
-        # keyboard's buffer empty, CLI_RUN clear (a program halts at its end), and whether there is a
-        # display (SCR_FLAG): all of the system space a program relies on, so that it is right however
-        # RAM was left (30/11/2026: a z of all RAM had cleared SCR_FLAG). Uses r1-r3.
+        # UART and, with a display, the screen (22/12/2026; the UART alone before), no programs' interrupt handlers
+        # (only the tick and the keyboard enabled), the keyboard's buffer empty, CLI_RUN clear (a program halts
+        # at its end), and whether there is a display (SCR_FLAG): all of the system space a program relies on,
+        # so that it is right however RAM was left (30/11/2026: a z of all RAM had cleared SCR_FLAG). Uses r1-r3.
 jb_init:
         mov     r1, r0, 2              # the write protection off (and its dropped flag cleared) for the copy
         out     r1, r0, MEM_PROT
@@ -237,7 +274,9 @@ ji_v:   ld      r3, r1, jb_defaults - TBL   # (the copy in RAM)
         add     r1, r0, 1
         cmp     r1, r0, JB_N
         nz.mov  pc, r0, ji_v
-        mov     r1, r0, 1
+        lld     r1, SCR_FLAG           # the console: the UART, and the screen if there is one (as the boot's was
+        add     r1, r1                 # before 22/12/2026, when g's was the UART alone)
+        add     r1, r0, 1
         lsto    r1, CON_OUT
         lsto    r0, CLI_RUN            # no CLI: a program's end halts
         mov     r1, r0, 0x12           # the tick and the keyboard alone, before the handlers go

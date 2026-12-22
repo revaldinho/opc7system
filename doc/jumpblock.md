@@ -47,7 +47,7 @@ each call in the CPC Firmware Guide's style with examples for BASIC's assembler,
 | 0xFFF36-3F | free, for more variables |
 | 0xFFF40-0xFFF7F | unused: the vectors until 21/12/2026 (an older CLI.BIN saves and restores them, harmlessly) |
 | 0xFFF80-0xFFFFF | the loader's stack (128 words, from 0xFFFFF down) |
-| 0xFFE00-0xFFE7F | the vectors (128: 70 calls now; at 0xFFF40, 64 of them, until 21/12/2026) |
+| 0xFFE00-0xFFE7F | the vectors (128: 71 calls now; at 0xFFF40, 64 of them, until 21/12/2026) |
 | 0xFFE80 | SCR_COL: 1 if the colour display's routines are in use (21/12/2026) |
 | 0xFFE81-84 | SCR_COLS, SCR_ROWS, SCR_H, SCR_BPP: the mode's text columns and rows, height, bits a pixel |
 | 0xFFE85-86 | TXT_PEN, TXT_PAPER: text's inks (TXT SET PEN, TXT SET PAPER) |
@@ -200,7 +200,8 @@ joins them. BCPL's wrch and rdch use these (the syslib's platform file).
 | 0 | CON WRCH | r1 char | | to the outputs in CON_OUT, through their slots |
 | 1 | CON RDCH | | r1 char | waits on CON READ CHAR |
 | 2 | CON READ CHAR | | r1 char, C set; none: r1 -1, C clear | the keyboard's (KM READ CHAR), else the UART's |
-| 3 | CON SET OUTPUT | r1 bits: 1 UART, 2 screen | r1 the old ones | the UART alone at reset and at each g |
+| 3 | CON SET OUTPUT | r1 bits: 1 UART, 2 screen | r1 the old ones | the UART and any screen at reset and at each g (22/12/2026; the UART alone at g before) |
+| 4 | CON TEST ESCAPE | | r1 1, C set if Esc came from the keyboard or the UART since the last call, else 0 | the UART's waiting bytes taken into the keyboard's buffer first, while it has room (22/12/2026) |
 
 The loader keeps its own output to the screen (CON_ON), apart from CON_OUT, and calls the screen's
 routine directly rather than through TXT OUTPUT's slot: the loader must work whatever RAM holds, the

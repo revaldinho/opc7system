@@ -39,8 +39,8 @@ AND scrmodeinfo(mode, v)       = VALOF
 }
 
 // the devices (04/12/2026): CON: is the console, the syslib's sawrch and sardch (CON WRCH, to what
-// CON_OUT has: the UART after the loader's g, the UART and the screen under the CLI booted from the
-// card; CON RDCH, the keyboard or the UART). UART:, SCREEN: and BOTH: write those outputs themselves,
+// CON_OUT has: the UART and any screen, after the loader's g (since 22/12/2026; the UART alone before)
+// as under the CLI booted from the card; CON RDCH, the keyboard or the UART). UART:, SCREEN: and BOTH: write those outputs themselves,
 // whatever CON_OUT has (through CON WRCH, BOTH: had put each character on the screen twice under the
 // CLI). Reading, every device but NIL: is the console's input.
 AND con_wr(scb, ch)    = sawrch(ch)

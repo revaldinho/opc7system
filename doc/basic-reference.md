@@ -32,8 +32,9 @@ BASIC has the memory from 0x20000 up.
 number; a number alone deletes that line. A line without a number runs at once. Lines are edited
 with the CLI's line editor: Left and Right move, typing inserts, Backspace and Delete delete, and
 Up and Down bring back the last 8 lines typed. The keys, with their Ctrl equivalents, are in
-[storage.md](storage.md), section 5. Esc stops a running program ("Escape") and, at the prompt,
-starts a new line.
+[storage.md](storage.md), section 5. Esc stops a running program ("Escape"), from the keyboard or a
+terminal on the UART (22/12/2026; a terminal's cursor keys send Esc too), and, at the prompt, starts a
+new line. The keys typed ahead are dropped with it, as on the BBC Micro.
 
 Abbreviations as on the BBC Micro work when typing: `P.` for `PRINT`, `L.` for `LIST` and the
 like. They are stored as the full keyword.

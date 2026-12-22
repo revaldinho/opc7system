@@ -27,7 +27,7 @@ TABLE = [   # (pack number, pack, [calls])
                 'SET_SCREENS', 'GET_SCREENS', 'SET_INK', 'GET_INK', 'SET_BORDER', 'SET_FLASHING']),   # (modes: 05/12/2026; colour: 21/12)
     (4, 'KM',  ['READ_CHAR', 'WAIT_CHAR', 'TEST_ESCAPE', 'GET_SHIFT', 'FLUSH', 'TEST_KEY']),   # the keyboard (30/11/2026; TEST_KEY 14/12)
     (5, 'SIO', ['READ_CHAR', 'WAIT_CHAR', 'WRITE_CHAR', 'TEST', 'FLUSH']),
-    (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT']),
+    (6, 'CON', ['WRCH', 'RDCH', 'READ_CHAR', 'SET_OUTPUT', 'TEST_ESCAPE']),   # (TEST_ESCAPE: 22/12/2026)
     (7, 'IO',  ['IN', 'OUT', 'IN_BLOCK', 'OUT_BLOCK', 'FILL']),
     (8, 'SD',  ['INIT', 'READ_BLOCK', 'STATUS', 'WRITE_BLOCK']),   # the SD card (03/12/2026, opc7sys_sd.s; write 04/12)
 ]

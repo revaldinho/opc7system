@@ -24,8 +24,9 @@ AND plat_memsize() = maxvec() - plat_reserve  // the words BASIC can have, after
 AND plat_align(a, b) = (b - a) & 4095         // the words from a to the next place that shares b's cache line
 AND plat_time() = sys(Sys_cputime) / 10       // centiseconds
 AND plat_hwreals() = (inw(io_mdcst) >> 16) = #x4D44   // the multiply/divide unit there (for opc7sys.h's realadd...)?
-AND plat_escape() = sys(Sys_ext, KM_TEST_ESCAPE, 0) = 1
+AND plat_escape() = sys(Sys_ext, CON_TEST_ESCAPE, 0) = 1   // the keyboard's Esc or the UART's (22/12/2026)
 AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is waiting
+AND plat_flushkeys() BE sys(Sys_ext, KM_FLUSH, 0)    // the keys waiting dropped (an Escape's 27 among them)
 AND plat_cls() BE scrclear()
 AND plat_tab(x, y) BE scrgoto(x, y)
 AND plat_cursor(on) BE scrcursor(on)         // the text cursor shown or not (VDU 23,1,n)

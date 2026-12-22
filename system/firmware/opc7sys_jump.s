@@ -64,6 +64,7 @@ jb_defaults:
         WORD    con_rdch
         WORD    con_read_char
         WORD    con_set_output
+        WORD    con_test_escape
         WORD    io_in
         WORD    io_out
         WORD    io_in_block
@@ -82,9 +83,9 @@ jb_packs:
         WORD    0x000D0021           # SCR
         WORD    0x0006002E           # KM
         WORD    0x00050034           # SIO
-        WORD    0x00040039           # CON
-        WORD    0x0005003D           # IO
-        WORD    0x00040042           # SD
+        WORD    0x00050039           # CON
+        WORD    0x0005003E           # IO
+        WORD    0x00040043           # SD
         WORD    0x00000000           # -
         WORD    0x00000000           # -
         WORD    0x00000000           # -
@@ -167,19 +168,20 @@ jb_packs:
         lld     pc, JV + 58             # CON RDCH
         lld     pc, JV + 59             # CON READ CHAR
         lld     pc, JV + 60             # CON SET OUTPUT
+        lld     pc, JV + 61             # CON TEST ESCAPE
 
         ORG     0x08E0                 # IO
-        lld     pc, JV + 61             # IO IN
-        lld     pc, JV + 62             # IO OUT
-        lld     pc, JV + 63             # IO IN BLOCK
-        lld     pc, JV + 64             # IO OUT BLOCK
-        lld     pc, JV + 65             # IO FILL
+        lld     pc, JV + 62             # IO IN
+        lld     pc, JV + 63             # IO OUT
+        lld     pc, JV + 64             # IO IN BLOCK
+        lld     pc, JV + 65             # IO OUT BLOCK
+        lld     pc, JV + 66             # IO FILL
 
         ORG     0x0900                 # SD
-        lld     pc, JV + 66             # SD INIT
-        lld     pc, JV + 67             # SD READ BLOCK
-        lld     pc, JV + 68             # SD STATUS
-        lld     pc, JV + 69             # SD WRITE BLOCK
+        lld     pc, JV + 67             # SD INIT
+        lld     pc, JV + 68             # SD READ BLOCK
+        lld     pc, JV + 69             # SD STATUS
+        lld     pc, JV + 70             # SD WRITE BLOCK
 
         ORG     0x09E0
         lmov    pc, jb_bcpl            # JB_BCPL

@@ -97,6 +97,7 @@ AND start() = VALOF
   check("sio test", sys(Sys_ext, SIO_TEST, 0) & 3, 1)
   check("sio read", sys(Sys_ext, SIO_READ_CHAR, 0), -1)
   check("con read", sys(Sys_ext, CON_READ_CHAR, 0), -1)
+  check("con escape", sys(Sys_ext, CON_TEST_ESCAPE, 0), 0)   // (22/12/2026)
 
   // TXT SET MATRIX and TXT GET MATRIX (14/12/2026): the font in the tables' RAM, write protected
   { LET w0, w1 = callrom(TXT_GET_MATRIX, 224), callr2()   // (224's own, to put back)
@@ -125,7 +126,7 @@ AND start() = VALOF
   check("present", scr, inw(io_vidctl) = 0 -> 0, 1)
   TEST scr THEN
   { scrclear()
-    check("con output", callrom(CON_SET_OUTPUT, 3), 1)
+    check("con output", callrom(CON_SET_OUTPUT, 3), 3)        // (the UART and the screen at g, 22/12/2026)
     writes("ab")                                    // to both
     check("con screen", inw(io_cursor), 2)
     newline()

@@ -38,6 +38,8 @@ LET start() = VALOF
 { LET v = VEC 5
   LET colour = (inw(#x46) & 255) > 1
   initstreams()
+  sys(Sys_ext, CON_SET_OUTPUT, 1)                    // its report to the UART alone: the screen is what it
+                                                     // counts pixels on (22/12/2026: g gives both now)
   check("mode info 0", scrmodeinfo(0, v), TRUE)
   check("width", v!0, 512); check("height", v!1, 256); check("bits", v!2, 1)
   check("mode info 1", scrmodeinfo(1, v), colour)                 // (the ULX3S's colour display has it: colrom.b)

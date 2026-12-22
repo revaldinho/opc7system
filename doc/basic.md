@@ -309,6 +309,9 @@ MODE, MODE INFO, SET INK; TXT SET PEN, SET PAPER), so BCPL programs have the sam
 **The platform.** `software/basicplat.h` has the few things that differ between the OPC7 system and
 the native test build (`software/basictests/cint/basicplat.h`): memory size, time, Escape, the next
 key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and `POINT` gives 0), and opening, measuring, deleting and listing files. Escape is tested every 256 lines and jumps back.
+Escape is the ROM's CON TEST ESCAPE (22/12/2026; KM TEST ESCAPE before, the keyboard's alone), so Esc from
+the UART stops a program too; on an Escape found while running, the keys waiting are dropped
+(`plat_flushkeys`, KM FLUSH), the Esc's own 27 among them, which the prompt read before as a second Escape.
 
 ## Differences from BBC BASIC so far
 

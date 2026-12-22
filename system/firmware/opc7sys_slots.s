@@ -61,6 +61,7 @@
         EQU     CON_RDCH,          0x08C1
         EQU     CON_READ_CHAR,     0x08C2
         EQU     CON_SET_OUTPUT,    0x08C3
+        EQU     CON_TEST_ESCAPE,   0x08C4
         EQU     IO_IN,             0x08E0
         EQU     IO_OUT,            0x08E1
         EQU     IO_IN_BLOCK,       0x08E2
@@ -71,4 +72,4 @@
         EQU     SD_STATUS,         0x0902
         EQU     SD_WRITE_BLOCK,    0x0903
         EQU     JB_BCPL,           0x09E0    # for BCPL: sys(Sys_ext, JB_BCPL, slot, a1, ... a5)
-        EQU     JB_N,              70          # the number of vectors
+        EQU     JB_N,              71          # the number of vectors

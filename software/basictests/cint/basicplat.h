@@ -17,6 +17,7 @@ AND realsqr(a, r) = 0
 AND plat_escape() = FALSE
 AND plat_call(a, v) = VALOF { writef("(CALL %n)*n", a); RESULTIS 0 }   // no machine code to run here
 AND plat_readkey() = -1
+AND plat_flushkeys() BE RETURN
 AND plat_cls() BE RETURN
 AND plat_tab(x, y) BE RETURN
 // graphics: each call written out (the tests check what BASIC asks for); no pixels, so POINT gives 0

@@ -135,7 +135,8 @@ Programs normally reach these through calls; those a program may read directly a
 | 0xFFE88-89 | SCR_SHOWN, SCR_DRAWN | the screens shown and drawn: SCR GET SCREENS |
 
 At reset and at each `g` the ROM sets everything here a program relies on: the vectors to the
-ROM's routines, CON WRCH to the UART alone, no interrupt handlers, the keyboard buffer empty, mode
+ROM's routines, CON WRCH to the UART and, with a display, the screen (22/12/2026; the UART alone at `g`
+before), no interrupt handlers, the keyboard buffer empty, mode
 0 and the pen colour 1, action 0. With the colour display, a mode, screens or scrolling a program
 left are undone at `g`, and the screen cleared if there were any. The SD card's state is kept at `g`.
 
@@ -609,7 +610,9 @@ Wait for a character.
 Ask whether Esc has been pressed.
 - **Exit:** C set and r1 1 if Esc was pressed since the last call, else C clear, r1 0.
 - **Registers:** changes r1-r2 and the flags; keeps the rest.
-- **Notes:** clears the flag. Esc also goes into the buffer as 27. BASIC polls this for Escape.
+- **Notes:** clears the flag. Esc also goes into the buffer as 27. The keyboard's alone: CON TEST
+  ESCAPE adds the UART's Esc, and BASIC polls that (22/12/2026). The CLI's `recv` polls this one, so
+  that its bytes from the UART aren't taken.
 
 #### KM GET SHIFT (0x0883)
 Ask which modifiers are held.
@@ -686,8 +689,22 @@ Choose the console's outputs.
 - **Entry:** r1 bits: 1 the UART, 2 the screen (3 both).
 - **Exit:** r1 the old bits.
 - **Registers:** changes r1-r2 and the flags; keeps the rest.
-- **Notes:** the UART alone at reset and at each `g`; booted from the card (the CLI), the screen
-  and the UART both. The CLI restores them after each program it runs.
+- **Notes:** the UART and, with a display, the screen, at reset and at each `g` and so for the CLI
+  booted from the card (22/12/2026: the UART alone at `g` before, so a program sent by the loader
+  printed nothing on the screen). The CLI restores them after each program it runs.
+
+#### CON TEST ESCAPE (0x08C4)
+Ask whether Esc has come to the console, from the keyboard or the UART (22/12/2026).
+- **Exit:** C set and r1 1 if Esc came since the last call, else C clear, r1 0.
+- **Action:** the UART has no interrupt, so the bytes waiting in its FIFO are taken into the
+  keyboard's buffer first, while that has room: CON READ CHAR reads it first, so they stay in order,
+  and the rest wait in the FIFO. An Esc among them sets the keyboard's Escape flag, as the key does.
+  Then KM TEST ESCAPE: the flag, read and cleared.
+- **Registers:** changes r1-r2 and the flags; keeps the rest.
+- **Notes:** BASIC polls this while a program runs, so Esc from a terminal on the UART stops it as
+  the keyboard's does. A serial terminal's cursor keys send Esc sequences, which also count. A
+  program that reads the UART itself (the CLI's `recv`) should use KM TEST ESCAPE, which leaves the
+  UART alone.
 
 ### IO: input and output (pack 7, 0x08E0)
 
@@ -784,17 +801,17 @@ Write a block.
 | 0x082D | TXT SET INVERSE | | 0x08C1 | CON RDCH |
 | 0x082E | TXT SET PEN | | 0x08C2 | CON READ CHAR |
 | 0x082F | TXT SET PAPER | | 0x08C3 | CON SET OUTPUT |
-| 0x0830 | TXT GET PEN | | 0x08E0 | IO IN |
-| 0x0840 | GRA PLOT | | 0x08E1 | IO OUT |
-| 0x0841 | GRA TEST | | 0x08E2 | IO IN BLOCK |
-| 0x0842 | GRA LINE | | 0x08E3 | IO OUT BLOCK |
-| 0x0843 | GRA FILL RECT | | 0x08E4 | IO FILL |
-| 0x0844 | GRA FILL TRIANGLE | | 0x0900 | SD INIT |
-| 0x0845 | GRA SET PEN | | 0x0901 | SD READ BLOCK |
-| 0x0846 | GRA GET PEN | | 0x0902 | SD STATUS |
-| 0x0860 | SCR PRESENT | | 0x0903 | SD WRITE BLOCK |
-| 0x0861 | SCR ON | | 0x09E0 | JB_BCPL (for BCPL) |
-| 0x0862 | SCR OFF | |  |  |
+| 0x0830 | TXT GET PEN | | 0x08C4 | CON TEST ESCAPE |
+| 0x0840 | GRA PLOT | | 0x08E0 | IO IN |
+| 0x0841 | GRA TEST | | 0x08E1 | IO OUT |
+| 0x0842 | GRA LINE | | 0x08E2 | IO IN BLOCK |
+| 0x0843 | GRA FILL RECT | | 0x08E3 | IO OUT BLOCK |
+| 0x0844 | GRA FILL TRIANGLE | | 0x08E4 | IO FILL |
+| 0x0845 | GRA SET PEN | | 0x0900 | SD INIT |
+| 0x0846 | GRA GET PEN | | 0x0901 | SD READ BLOCK |
+| 0x0860 | SCR PRESENT | | 0x0902 | SD STATUS |
+| 0x0861 | SCR ON | | 0x0903 | SD WRITE BLOCK |
+| 0x0862 | SCR OFF | | 0x09E0 | JB_BCPL (for BCPL) |
 
 For BASIC, the same as variables (lower case, BASIC's hex):
 
@@ -813,7 +830,7 @@ scr_set_ink=&869:scr_get_ink=&86A:scr_set_border=&86B:scr_set_flashing=&86C
 km_read_char=&880:km_wait_char=&881:km_test_escape=&882:km_get_shift=&883:km_flush=&884
 km_test_key=&885
 sio_read_char=&8A0:sio_wait_char=&8A1:sio_write_char=&8A2:sio_test=&8A3:sio_flush=&8A4
-con_wrch=&8C0:con_rdch=&8C1:con_read_char=&8C2:con_set_output=&8C3
+con_wrch=&8C0:con_rdch=&8C1:con_read_char=&8C2:con_set_output=&8C3:con_test_escape=&8C4
 io_in=&8E0:io_out=&8E1:io_in_block=&8E2:io_out_block=&8E3:io_fill=&8E4
 sd_init=&900:sd_read_block=&901:sd_status=&902:sd_write_block=&903
 ```

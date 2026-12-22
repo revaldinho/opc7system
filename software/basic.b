@@ -291,9 +291,11 @@ AND error(n, msg) BE
   longjump(errlev, errlab)
 }
 
+// Escape while running: as the BBC Micro acknowledges it, the keys waiting are dropped, the Esc's own 27 among
+// them, which would otherwise be read at the prompt as a second Escape (22/12/2026)
 AND escchk() BE
 { escount := escount + 1
-  IF (escount & 255) = 0 & plat_escape() DO error(17, "Escape")
+  IF (escount & 255) = 0 & plat_escape() DO { plat_flushkeys(); error(17, "Escape") }
 }
 
 // ---------------------------------------------------------------- temporary strings

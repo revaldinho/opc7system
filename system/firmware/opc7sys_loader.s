@@ -20,11 +20,11 @@
         # With a display (opc7_video.v; read back from its control register) it is also the loader's screen:
         # cleared at reset, the cursor shown, and everything the loader prints or echoes goes to it as
         # well as to the UART, except records (they would fill it). Programs' output goes only where they
-        # send it (CON WRCH: the UART). The loader's stack and variables are in the system's space, the top
-        # 256 words of memory (0xFFF00-0xFFFFF), and a program's stack starts below that. Registers: r1
-        # character, r2 scratch, r3 string (and gethex's scratch), r4 value, r5 digit count, r6 address,
-        # r7 count, r8 sum, r9 error flag; r13 links putc and hexval, r12 getc, r11 the other subroutines,
-        # r10 range.
+        # send it (CON WRCH: the UART and the screen, as the boot's; the UART alone before 22/12/2026).
+        # The loader's stack and variables are in the system's space, the top 256 words of memory
+        # (0xFFF00-0xFFFFF), and a program's stack starts below that. Registers: r1 character, r2 scratch,
+        # r3 string (and gethex's scratch), r4 value, r5 digit count, r6 address, r7 count, r8 sum, r9 error
+        # flag; r13 links putc and hexval, r12 getc, r11 the other subroutines, r10 range.
 
         # (The I/O ports and the system space are in opc7sys_defs.s.)
 
