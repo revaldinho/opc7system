@@ -105,6 +105,7 @@ STATIC {
   fgcol = 1; fgact = 0; bgcol = 0; bgact = 0               // GCOL's colours and actions
   vduq = 0; vducode = 0; vduneed = 0; vdui = 0             // VDU: the code and its parameters so far
   ncol = 2; hwinks = 2                                     // the mode's logical colours, the display's inks
+  crtcbase = 0; crtcmod = 0; crtc12 = 0; crtc13 = 0        // VDU 23,0: the BBC's screen start, its registers
   hwreals = FALSE                                          // real arithmetic on the multiply/divide unit
   rm = 0; re = 0; rs = 0                                   // a real unpacked (phase 6): mantissa, exponent, sign
   dn = 0; dp = 0                                           // decimal's digits and exponent
@@ -3037,6 +3038,10 @@ AND domode(n) BE
   ELSE IF n < 16 DO m := n - 8
   UNLESS plat_modeinfo(m, v) DO { m, nc := 0, 0; UNLESS plat_modeinfo(m, v) DO error(25, "Bad MODE") }
   plat_setmode(m)
+  TEST nc = 0 THEN crtcbase, crtcmod := 0, 0            // (the screen start: the BBC's, for VDU 23,0)
+  ELSE crtcbase, crtcmod := (TABLE #x600, #x600, #x600, #x800, #xB00, #xB00, #xC00, #xF80)!n,
+                            (TABLE 2560, 2560, 2560, 2048, 1280, 1280, 1024, 128)!n
+  crtc12, crtc13 := crtcbase >> 8, crtcbase & 255
   plat_cursor(TRUE)                                     // as on the BBC Micro, a new mode shows the cursor
   count, prow, pcol := 0, 0, 0
   gfxinit()
@@ -3205,7 +3210,8 @@ AND vducmd() BE SWITCHON vducode INTO
            fgcol, fgact, bgcol, bgact := white(), 0, 0, 0; plat_pen(fgcol, 0)
            defpal(); ENDCASE
   CASE 22: domode(vduq!0); ENDCASE
-  CASE 23: TEST vduq!0 = 1 THEN plat_cursor(vduq!1 ~= 0)      // VDU 23,1,n: the cursor
+  CASE 23: TEST vduq!0 = 0 THEN crtc(vduq!1, vduq!2)         // VDU 23,0,r,v: the 6845's register r
+           ELSE TEST vduq!0 = 1 THEN plat_cursor(vduq!1 ~= 0)  // VDU 23,1,n: the cursor
            ELSE IF vduq!0 >= 32 DO                             // VDU 23,c,r0...r7: character c's shape,
              plat_charset(vduq!0, vduq!1 << 24 | vduq!2 << 16 | vduq!3 << 8 | vduq!4,   // a byte a row,
                           vduq!5 << 24 | vduq!6 << 16 | vduq!7 << 8 | vduq!8)       // top first
@@ -3217,6 +3223,27 @@ AND vducmd() BE SWITCHON vducode INTO
   CASE 31: plat_tab(vduq!0, vduq!1); count, pcol := vduq!0, vduq!0; ENDCASE
   CASE 8: CASE 9: CASE 10: CASE 11: CASE 13: out(vducode); ENDCASE
   DEFAULT: IF vducode >= 32 DO out(vducode); ENDCASE
+}
+
+// VDU 23,0,r,v,0;0;0; (22/12/2026): the BBC Micro's write of v to its 6845's register r; registers 12 (the high
+// six bits) and 13 (the low eight), the screen's start, are kept, the others ignored. The start counts the BBC's
+// character cells: a byte of a line (8 / bits a pixel of the mode's colours: 2 pixels in MODE 2, 8 in MODE 0) by 8
+// lines, from the mode's screen (&3000 / 8 in MODE 0-2, &4000 in 3, &5800 in 4 and 5, &6000 in 6, &7C00 in 7), and
+// wraps in the BBC's screen size. Modes 8-15 count from the frame's start, without the wrap. It is the display's
+// start (port &44, with the fine scroll for less than 8 pixels), taken at the next vertical blanking; MODE resets it.
+// Memory past the screen's end is the next screen's (SCR SET SCREENS), not the screen's start as on the BBC
+AND crtc(r, v) BE
+{ LET o, cw, p = 0, 8, 0
+  TEST r = 12 THEN crtc12 := crtcmod -> v & 63, v
+  ELSE TEST r = 13 THEN crtc13 := v
+  ELSE RETURN
+  IF ncol = 4 DO cw := 4                               // a cell: a byte, its pixels (8 / bits a pixel)
+  IF ncol = 16 DO cw := 2
+  o := (crtc12 << 8 | crtc13) - crtcbase
+  IF crtcmod DO { o := o REM crtcmod; IF o < 0 DO o := o + crtcmod }
+  IF o < 0 DO o := 0
+  p := o REM (gw / cw) * cw + o / (gw / cw) * 8 * gw   // the pixel at the top left, counting along the lines
+  plat_dstart(p >> 3, p & 7)
 }
 
 // VDU 19, l, p, r, g, b: logical colour l (MOD the mode's colours) as BBC physical colour p (1 red, 2
@@ -3758,8 +3785,12 @@ AND star(s) BE
   { IF arg%0 = 0 DO error(220, "Syntax")
     UNLESS plat_mkdir(arg) DO fileerror()
   }
-  ELSE TEST compstring(w, "FX") = 0 | compstring(w, "REFRESH") = 0 THEN RETURN   // the BBC Micro's OS
-                                                       // settings, Russell's screen updates: none here
+  ELSE TEST compstring(w, "FX") = 0 THEN               // the BBC Micro's OS settings: *FX 19 waits for
+  { LET n, k = 0, 1                                    // the vertical blanking (22/12/2026), the rest
+    WHILE k <= arg%0 & isdigit(arg%k) DO { n := 10 * n + arg%k - '0'; k := k + 1 }   // do nothing here
+    IF n = 19 DO plat_flyback()
+  }
+  ELSE TEST compstring(w, "REFRESH") = 0 THEN RETURN   // Russell's screen updates: none here
   ELSE error(254, "Bad command")
 }
 

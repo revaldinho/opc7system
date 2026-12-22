@@ -11,7 +11,8 @@
 //   0x43  drawing: bits 3-0 pen, 11-8 paper, 17-16 kind, 22-20 action
 //         kind 0 pixels: the value written is the eight pixels; 1 both: bits 7-0, a 1 the pen, a 0 the paper; 2 the pen
 //         only: a 1 the pen by the action (0 store, 1 OR, 2 AND, 3 EOR, 4 invert, else nothing), a 0 left alone
-//   0x44  display start, in eights of pixels: taken at the start of the vertical blanking
+//   0x44  display start: bits 16-0 in eights of pixels, 22-20 the pixel within the eight (fine scroll, 22/12/2026),
+//         both taken together at the start of the vertical blanking
 //   0x45  border colour, 0xRGB
 //   0x46  (read only) bits 31-16 the frame's KB, 7-0 the modes
 //   0x47  drawing start, in eights of pixels: added to a window address
@@ -47,7 +48,8 @@ module opc7_video_col #(parameter AW = 14, BLINK = 4) (
   reg  [3:0]  pen = 1, paper = 0;
   reg  [1:0]  kind = 0;
   reg  [2:0]  act = 0;
-  reg  [16:0] dstart = 0, wstart = 0;
+  reg  [16:0] wstart = 0;
+  reg  [19:0] dstart = 0;                      // {the pixel within the eight, the eight}
   reg  [11:0] border = 0;
   reg  [15:0] flash = 16'h1919;
   reg         need2 = 1'b0;                    // the pen's action reads first
@@ -79,7 +81,7 @@ module opc7_video_col #(parameter AW = 14, BLINK = 4) (
           {act, kind, paper, pen} <= {io_wd[22:20], io_wd[17:16], io_wd[11:8], io_wd[3:0]};
           need2 <= io_wd[17:16] == 2'd2 && (io_wd[22:20] == 3'd3 || io_wd[22:20] == 3'd4);
         end
-        4'h4: dstart <= io_wd[16:0];
+        4'h4: dstart <= {io_wd[22:20], io_wd[16:0]};
         4'h5: border <= io_wd[11:0];
         4'h7: wstart <= io_wd[16:0];
         4'h8: flash <= io_wd[15:0];
@@ -100,7 +102,7 @@ module opc7_video_col #(parameter AW = 14, BLINK = 4) (
   wire [31:0] rq = a_pal ? {20'h0, pal[io_a[4:0]]} :
                    io_a[3:0] == 4'h0 ? {vb_s[1], 16'h0, ctl} : io_a[3:0] == 4'h1 ? {18'h0, cur} :
                    io_a[3:0] == 4'h2 ? {29'h0, mode} : io_a[3:0] == 4'h3 ? {9'h0, act, 2'b0, kind, 4'h0, paper, 4'h0, pen} :
-                   io_a[3:0] == 4'h4 ? {15'h0, dstart} : io_a[3:0] == 4'h5 ? {20'h0, border} :
+                   io_a[3:0] == 4'h4 ? {9'h0, dstart[19:17], 3'h0, dstart[16:0]} : io_a[3:0] == 4'h5 ? {20'h0, border} :
                    io_a[3:0] == 4'h6 ? (32'h1 << (AW + 8)) + 32'd8 : io_a[3:0] == 4'h7 ? {15'h0, wstart} : {16'h0, flash};
   always @(posedge clk) begin
     v1    <= io_v && a_frame && !rst;
@@ -168,7 +170,7 @@ module opc7_video_col #(parameter AW = 14, BLINK = 4) (
   // ---------------------------------------------------------------- the display side
   // what crosses from clk: each value is used once it has been sampled the same twice
   reg  [2:0]  m0 = 0, m1 = 0, m = 0;
-  reg  [16:0] s0 = 0, s1 = 0, st = 0;
+  reg  [19:0] s0 = 0, s1 = 0, st = 0;          // the display start: st's bits 19-17 the fine scroll
   reg  [13:0] u0 = 0, u = 0;
   reg  [1:0]  on0 = 0, on = 0;
   reg  [11:0] bd0 = 0, bd = 0;
@@ -183,16 +185,22 @@ module opc7_video_col #(parameter AW = 14, BLINK = 4) (
   wire [1:0]  dm = dep(m);
   reg  [10:0] hc = 0;
   reg  [9:0]  vc = 0;
-  // in step: 1 the place in the frame; 2 the frame's word; 3 the shift register; 4 the ink's colour; 5 the outputs
+  // in step: 1 the place in the frame; 2 the frame's word; 2b it registered (22/12/2026: the load's shift, with the fine
+  // scroll, from a register rather than the block RAM, for the pixel clock's Fmax); 3 the shift register; 4 the ink's
+  // colour; 5 the outputs
   reg         hs1 = 0, vs1 = 0, de1 = 0, wi1 = 0, hs2 = 0, vs2 = 0, de2 = 0, wi2 = 0, hs3 = 0, vs3 = 0, de3 = 0, wi3 = 0;
   reg         hs4 = 0, vs4 = 0, de4 = 0, wi4 = 0;
   reg  [16:0] lb = 0, gx = 0;                  // the line's first eight pixels; the present eight
   reg  [2:0]  xs = 0, px = 0;
+  reg         lf = 0;                          // the line's first pixel: its eight loaded at once, px pixels in
   reg  [1:0]  ys = 0;
   reg  [8:0]  ln = 0;
   reg  [6:0]  cx = 0;
   reg         ld2 = 0, sf2 = 0, cm2 = 0, cm3 = 0;
-  reg  [1:0]  l2d = 0;
+  reg         hsb = 0, vsb = 0, deb = 0, wib = 0, cmb = 0, ldb = 0, sfb = 0;
+  reg  [4:0]  sab = 0;
+  reg  [31:0] dqb = 0;
+  reg  [4:0]  sa2 = 0;                         // the load's shift: the eight's place in the word, and the fine scroll
   reg  [31:0] sh = 0;
   reg  [BLINK:0] fcnt = 0;
   reg  [7:0]  fl = 0;
@@ -230,27 +238,29 @@ module opc7_video_col #(parameter AW = 14, BLINK = 4) (
     if (hc == HS0) vs1 <= vc >= VS0 && vc < VS1;
     de1 <= hc < HA && vc < VA;
     wi1 <= hc >= X0 && hc < X1 && vc < VA;
-    if (hc == X0) begin xs <= 0; px <= 0; cx <= 0; gx <= lb; end
+    if (hc == X0) begin xs <= 0; px <= st[19:17]; lf <= 1'b1; cx <= 0; gx <= lb; end
     else if (xs == SX) begin
-      xs <= 0; px <= px + 3'd1;
+      xs <= 0; px <= px + 3'd1; lf <= 1'b0;
       if (px == 3'd7) begin gx <= gx + 17'd1; cx <= cx + 7'd1; end
     end else xs <= xs + 3'd1;
-    if (m1 == m0 && m1 != m) begin ys <= 0; ln <= 0; lb <= s0; end
+    if (m1 == m0 && m1 != m) begin ys <= 0; ln <= 0; lb <= s0[16:0]; end
     else if (eol) begin
-      if (vc >= VA) begin ys <= 0; ln <= 0; lb <= st; end
+      if (vc >= VA) begin ys <= 0; ln <= 0; lb <= st[16:0]; end
       else if (ys == SY) begin ys <= 0; ln <= ln + 9'd1; lb <= lb + {10'd0, WG}; end
       else ys <= ys + 2'd1;
     end
     // 2
     {hs2, vs2, de2, wi2} <= {hs1, vs1, de1, wi1};
-    ld2 <= xs == 0 && px == 0;
+    ld2 <= xs == 0 && (px == 0 || lf);
     sf2 <= xs == 0;
-    l2d <= gx[1:0];
+    sa2 <= dm == 2'd0 ? {gx[1:0], px} : dm == 2'd1 ? {gx[0], px, 1'b0} : {px, 2'b0};   // (px 0 but for a line's first)
     cm2 <= on[1] && !fcnt[BLINK] && ln[8:3] == u[13:8] && cx == (u[6:0] >= WG ? WG - 7'd1 : u[6:0]);
+    // 2b
+    {hsb, vsb, deb, wib, cmb, ldb, sfb, sab, dqb} <= {hs2, vs2, de2, wi2, cm2, ld2, sf2, sa2, dq};
     // 3
-    {hs3, vs3, de3, wi3, cm3} <= {hs2, vs2, de2, wi2, cm2};
-    if (ld2) sh <= dm == 2'd0 ? dq << {l2d, 3'b0} : dm == 2'd1 ? dq << {l2d[0], 4'b0} : dq;
-    else if (sf2) sh <= dm == 2'd0 ? sh << 1 : dm == 2'd1 ? sh << 2 : sh << 4;
+    {hs3, vs3, de3, wi3, cm3} <= {hsb, vsb, deb, wib, cmb};
+    if (ldb) sh <= dqb << sab;
+    else if (sfb) sh <= dm == 2'd0 ? sh << 1 : dm == 2'd1 ? sh << 2 : sh << 4;
     // 4
     {hs4, vs4, de4, wi4} <= {hs3, vs3, de3, wi3};
     col <= pal[{ph, ink}];

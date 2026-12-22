@@ -66,6 +66,10 @@ AND plat_call(a, v) = VALOF
 }
 AND plat_setink(i, c1, c2) BE callrom(SCR_SET_INK, i, c1, c2)   // ink i's colours, 0xRGB (22/12/2026)
 AND plat_border(c) BE callrom(SCR_SET_BORDER, c)
+// the display's start (22/12/2026): e eights of pixels and f pixels into the frame, the colour display's port &44
+// (the Tang Nano's display hasn't one); and the wait for the vertical blanking
+AND plat_dstart(e, f) BE IF (inw(#x46) & 255) > 1 DO outw(#x44, e | f << 20)
+AND plat_flyback() BE sys(Sys_ext, SCR_WAIT_FLYBACK, 0)
 
 // files (05/12/2026): a name with a : is a stream's as it is (UART:, SD:path...); any other is a file on the
 // card, from the CLI's current directory (the root if BASIC wasn't run by the CLI), or from the root if it

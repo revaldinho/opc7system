@@ -23,7 +23,7 @@ if len(words) > 4096:                                    # the colour display's
     x0 = (sw - w * sx) // 2
     bits = 32 * 16384
     def pixel(x, y):
-        b = ((start + y * (w // 8)) * 8 + x) * bpp % bits
+        b = ((start & 0x1FFFF) * 8 + (start >> 17) + y * w + x) * bpp % bits   # (bits 19-17: the fine scroll)
         v = 0
         for i in range(bpp):
             v = v * 2 + (words[(b + i) // 32] >> (31 - (b + i) % 32) & 1)

@@ -33,6 +33,8 @@ AND plat_setink(i, c1, c2) BE writef("{ink %n %x3 %x3}*n", i, c1, c2)
 AND plat_border(c) BE writef("{border %x3}*n", c)
 AND plat_textpen(c) BE writef("{text pen %n}*n", c)
 AND plat_textpaper(c) BE writef("{text paper %n}*n", c)
+AND plat_dstart(e, f) BE writef("{start %n+%n}*n", e, f)
+AND plat_flyback() BE writef("{flyback}*n")
 AND plat_cursor(on) BE RETURN                 // (no screen here)
 AND plat_charset(c, w0, w1) BE RETURN
 AND plat_keydown(k) = FALSE                   // (no keyboard to scan here)

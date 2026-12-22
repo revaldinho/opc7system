@@ -97,7 +97,7 @@ hardware too. EOR and invert need the old pixels, so an OUT takes a cycle more w
 |---|---|
 | 0x42 | mode |
 | 0x43 | pen (bits 3-0), paper (11-8), write kind and action |
-| 0x44 | display start: which eight pixels are at the top left of the screen; taken at the next vertical blanking |
+| 0x44 | display start: bits 16-0 which eight pixels are at the top left of the screen, 22-20 the pixel within them (the fine scroll, 22/12/2026); both taken at the next vertical blanking |
 | 0x45 | border colour |
 | 0x46 | what the display can do; 0 on the Tang Nano, as for any port not decoded |
 | 0x47 | drawing start: the same for the CPU's window, taken at once |
@@ -155,6 +155,11 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
 - **A trial build** for the ULX3S (21/12/2026; the colour outputs folded on to an LED, for want of pins): 84 block RAMs, 11022
   logic cells (8120 before), and 60.2 to 66.3 MHz over 6 seeds, all meeting 60 (62.0 to 69.3 over 16 before). The pixel
   clock reached 78.5 MHz or more, for the 65 it needs.
+- **The fine scroll** (22/12/2026): a line starts with its first eight shifted left by the fine scroll, so the load
+  into the shift register became a 5-bit barrel shifter. Straight from the block RAM it took the pixel clock from
+  87.7-94.0 MHz to 67.2-74.2 (seeds 1-8, the same trial top); with the frame's word registered first (one more step,
+  everything delayed alike) it is 98.9-115.7. The system's clock is unchanged (61.4-63.8 against 60.1-65.6 MHz, all
+  meeting 60): the CPU's side only gains three bits of the register.
 
 ## Steps
 

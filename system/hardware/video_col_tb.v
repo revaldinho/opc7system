@@ -36,7 +36,7 @@ module video_col_tb;
   // ---- the model
   localparam FB = 32 << AW;                             // the frame's bits
   reg fm [0:FB-1];
-  integer mode = 0, wd8 = 64, lines = 256, bpp = 1, dst = 0, dshown = 0, wst = 0, pen = 1, paper = 0, kind = 0, act = 0;
+  integer mode = 0, wd8 = 64, lines = 256, bpp = 1, dst = 0, dshown = 0, dfine = 0, dfshown = 0, wst = 0, pen = 1, paper = 0, kind = 0, act = 0;
   integer cur = 0, fl = 16'h1919, bord = 0; reg [14:0] ctl = 15'h0071; reg [11:0] pal [0:31];
   integer HA, HF, HSW, HB, VA, VF, VSW, VB, HT, VT, X0, SX, SY, VPOL;
   task setmode(input integer n); begin
@@ -83,7 +83,7 @@ module video_col_tb;
       end
       16'h41: cur = v & 14'h3fff;
       16'h43: begin pen = v[3:0]; paper = v[11:8]; kind = v[17:16]; act = v[22:20]; end
-      16'h44: dst = v[16:0];  16'h45: bord = v[11:0];  16'h47: wst = v[16:0];  16'h48: fl = v[15:0];
+      16'h44: begin dst = v[16:0]; dfine = v[22:20]; end  16'h45: bord = v[11:0];  16'h47: wst = v[16:0];  16'h48: fl = v[15:0];
       default: ;
     endcase
   end endtask
@@ -96,7 +96,7 @@ module video_col_tb;
     else case (a)
       16'h40: m_read = ctl;  16'h41: m_read = cur;  16'h42: m_read = mode;
       16'h43: m_read = pen | paper << 8 | kind << 16 | act << 20;
-      16'h44: m_read = dst;  16'h45: m_read = bord;  16'h46: m_read = (FB / 8192) * 65536 + 8;  16'h47: m_read = wst;  16'h48: m_read = fl;
+      16'h44: m_read = dfine * 1048576 + dst;  16'h45: m_read = bord;  16'h46: m_read = (FB / 8192) * 65536 + 8;  16'h47: m_read = wst;  16'h48: m_read = fl;
     endcase
   end endfunction
 
@@ -146,7 +146,7 @@ module video_col_tb;
     if (vsa && !vsa_q) begin
       if (check && pt != hs_t) fail("vsync not at an hsync", 0, pt, hs_t);
       if (check && seen > 0 && pt - vs_t != HT * VT) fail("frame length", 0, pt - vs_t, HT * VT);
-      vs_t = pt; seen = seen + 1; dshown = dst;             // the display start, taken in the blanking before this
+      vs_t = pt; seen = seen + 1; dshown = dst; dfshown = dfine;   // the display start, taken in the blanking before this
     end
     if (!vsa && vsa_q) begin
       if (check && pt - vs_t != HT * VSW) fail("vsync width", 0, pt - vs_t, HT * VSW);
@@ -164,8 +164,8 @@ module video_col_tb;
       if (x >= 0 && x < HA && y >= 0 && y < VA && ctl[0]) begin
         want = bord; fx = (x - X0) / SX; fy = y / SY;
         if (x >= X0 && fx < 8 * wd8) begin
-          ink = getpx(dshown + fy * wd8 + fx / 8, fx % 8);
-          if (ctl[1] && vis && fy / 8 == cur[13:8] && fx / 8 == (cur[6:0] >= wd8 ? wd8 - 1 : cur[6:0]))
+          ink = getpx(dshown + fy * wd8 + (fx + dfshown) / 8, (fx + dfshown) % 8);   // (fine scroll: further along)
+          if (ctl[1] && vis && fy / 8 == cur[13:8] && (fx + dfshown) / 8 == (cur[6:0] >= wd8 ? wd8 - 1 : cur[6:0]))
             ink = ink ^ (bpp == 1 ? 1 : bpp == 2 ? 3 : 7);
           want = pal[ink + (ph ? 16 : 0)];
         end

@@ -1,4 +1,4 @@
-# OPC7 BASIC: reference guide (12/12/2026)
+# OPC7 BASIC: reference guide (12/12/2026; colours and modes 22/12/2026)
 
 OPC7 BASIC is a BBC BASIC II -like language with additions from later BBC BASICs, so that many programs
 written for the BBC Micro, the Master, RISC OS, BBC BASIC for Windows, the Z80 under CP/M and the Agon Light run on it.
@@ -82,7 +82,8 @@ reaches one.
 | `*CDIR name` | make a directory |
 | `*DELETE name` | delete a file or an empty directory |
 | `*RENAME from to` | rename a file or directory, or move it to another directory |
-| `*FX ...`, `*REFRESH` | accepted, do nothing |
+| `*FX 19` | wait for the start of the next vertical blanking (the frame's flyback), as on the BBC Micro |
+| `*FX ...` (others), `*REFRESH` | accepted, do nothing |
 
 A name with spaces goes in double quotes. Other star commands give "Bad command": the CLI does the
 rest.
@@ -148,7 +149,7 @@ joins strings, and strings compare as their characters do.
 | `CLOSE#c` | close channel `c`; `CLOSE#0` closes all | |
 | `CLS` | clear the screen | |
 | `COLOUR l,p` / `COLOUR l,r,g,b` | set logical colour `l` to physical colour `p`, or to red, green and blue (0-255) | R |
-| `COLOUR c` | text colours: the display has one pair, so a background (`c` from 128) other than 128 makes text inverse, with `CLS` and scrolling to match; `COLOUR 128` puts it back, as `MODE` does. Foregrounds (`c` below 128) are ignored | |
+| `COLOUR c` | the text's colour, or with `c` from 128 its background's (`CLS` and scrolling use it), each MOD the mode's colours. The Tang Nano's display has one pair of colours for everything: there a background other than 128 makes text inverse and `COLOUR 128` puts it back, and foregrounds are ignored | |
 | `DATA a, b, ...` | values for `READ` | |
 | `DEF FNname(params)` ... `=value` | define a function; it returns with `=` | |
 | `DEF PROCname(params)` ... `ENDPROC` | define a procedure | |
@@ -297,14 +298,34 @@ give 0 and "". PS/2 keyboards only (the ROM's KM TEST KEY).
 **Coordinates** are the BBC Micro's: 0 to 1279 across and 0 to 1023 up the screen, whatever the
 mode. They are scaled to the screen's pixels, so a circle is round.
 
-**Modes.** `MODE n` (or `VDU 22,n`) uses mode `n` if the system has it. The Tang Nano 20K has only
-mode 0: 512 x 256 pixels, 64 x 32 characters, two colours. Any other mode is mapped (O): a shadow
-mode (128-135) as its own number, else mode 0. So programs written for the BBC Micro's modes 1-7 or
-the Agon's modes run unchanged. `MODE` clears the screen, shows the cursor, makes text not inverse, and resets the colours,
-the graphics origin and the pen.
+**Modes.** `MODE n` (or `VDU 22,n`) takes the BBC Micro's mode numbers, each the nearest mode of the
+ULX3S's colour display, with the BBC's number of colours:
 
-**Colours.** With two colours, a colour's lowest bit decides the pixel. `GCOL a,c` sets the
-foreground colour `c` (`c` + 128: the background) and the action `a`:
+| `MODE` | Pixels | Colours | Text | From |
+|---|---|---|---|---|
+| 0, 3 | 640 x 400 | 2 | 80 x 50 | |
+| 1 | 320 x 256 | 4 | 40 x 32 | |
+| 2 | 160 x 256 | 16 | 20 x 32 | |
+| 4, 6, 7 | 320 x 256 | 2 | 40 x 32 | |
+| 5 | 160 x 256 | 4 | 20 x 32 | |
+| 8 | 512 x 256 | 2 | 64 x 32 | O |
+| 9 | 512 x 256 | 16 | 64 x 32 | O |
+| 10 | 320 x 256 | 4 | 40 x 32 | O |
+| 11 | 320 x 256 | 16 | 40 x 32 | O |
+| 12 | 160 x 256 | 16 | 20 x 32 | O |
+| 13 | 640 x 400 | 2 | 80 x 50 | O |
+| 14 | 640 x 400 | 4 | 80 x 50 | O |
+| 15 | 640 x 200 | 16 | 80 x 25 | O |
+
+BASIC starts in `MODE 8`, the CLI's screen. The Tang Nano 20K has only `MODE 8`. A shadow mode (128 up) is its
+number less 128 (M); any other mode, and any the system hasn't, is `MODE 8`. So programs written for the BBC
+Micro or the Agon run unchanged, in fewer colours if need be. `MODE` clears the screen, shows the cursor, and
+resets the colours, the palette, the graphics origin, the pen and the screen's start (`VDU 23,0`).
+
+**Colours.** Colour numbers are taken MOD the mode's colours, as on the BBC Micro. Where a mode has fewer
+colours than the display's (`MODE 4` to `7`), the display's other colours repeat the mode's, so EOR and
+invert give the BBC's results. `GCOL a,c` sets the foreground colour `c` (`c` + 128: the background) and
+the action `a`:
 
 | `a` | Action |
 |---|---|
@@ -314,7 +335,9 @@ foreground colour `c` (`c` + 128: the background) and the action `a`:
 | 3 | EOR |
 | 4 | invert |
 
-What logical colours 0 and 1 look like is set by `VDU 19` or `COLOUR`, below.
+What each logical colour looks like is set by `VDU 19` or `COLOUR l,...`, below. The defaults are the BBC's:
+black and white; black, red, yellow and white; or the 16 colours (8-15 flashing). On the Tang Nano's display
+logical colours 0 and 1 are the background and the foreground of everything on the screen.
 
 **`PLOT k,x,y`.** `k AND 4` means absolute coordinates (otherwise relative to the last point).
 `k AND 3` picks how to draw:
@@ -349,11 +372,12 @@ parameters works from `PRINT` too (`PRINT CHR$31+CHR$10+CHR$5`), as on the BBC M
 | 12 | `CLS` |
 | 14, 15 | page mode on, off (section 1) |
 | 16 | `CLG` |
-| 17,c | `COLOUR c` (`PRINT CHR$17+CHR$129`: inverse) |
+| 17,c | `COLOUR c` |
 | 18,a,c | `GCOL a,c` |
-| 19,l,p,r,g,b | the palette: logical colour `l` (0 or 1) shows as physical colour `p` (0-7; 8-15 as 0-7, steady), or with `p` 16 (V, R) or 255 (the Agon) as the red, green and blue that follow (each on from 128) |
-| 20 | text not inverse |
+| 19,l,p,r,g,b | the palette: logical colour `l` shows as the BBC's physical colour `p` (0-7: 1 red, 2 green, 4 blue; 8-15 flashing between `p`-8 and its opposite), or with `p` 16 (V, R) or 255 (the Agon) as the red, green and blue that follow (0-255; the display has 16 levels of each, the Tang Nano's two, and no flashing); `p` 24 sets the border's colour to `r`, `g`, `b` (V) |
+| 20 | the default text and graphics colours and palette |
 | 22,n | `MODE n` |
+| 23,0,r,v,0,0,0,0,0,0 | the BBC Micro's 6845 register `r` set to `v`. Registers 12 and 13 (the high and low parts) are the screen's start, for hardware scrolling: in the BBC's units (a character cell, one byte of a line by 8 lines: 2 pixels across in `MODE 2`, 4 in `MODE 1` and `5`, 8 in the two-colour modes), from the BBC's screen address for the mode (`&3000` in `MODE 0`-`2`, so `&600` in the registers; `&4000` in 3, `&5800` in 4 and 5, `&6000` in 6, `&7C00` in 7), wrapping within the BBC's screen size. Modes 8-15 count from 0. Taken at the next vertical blanking. Other registers are ignored, as is all of it on the Tang Nano |
 | 23,1,n | the text cursor: `n` 0 hides it, other values show it |
 | 23,c,r0,...,r7 | character `c` (32-255) defined: eight bytes, the top row first, the leftmost pixel in each byte's top bit, as on the BBC Micro (14/12/2026). Characters already on the screen keep their old shape; the next reset or `g` restores the font. The other VDU 23 commands are ignored |
 | 25,k,x;y; | `PLOT k,x,y` |
@@ -482,9 +506,12 @@ An error stops the program and prints its message and line, unless `ON ERROR` is
 ## 11. Not supported, or different
 
 - No sound: `SOUND` and `ENVELOPE` are checked, then ignored.
-- `TRACE`, and `COLOUR c` with `c` below 128, are ignored. `VPOS` is always 0, and `INKEY` with a number below -128 always 0.
+- `TRACE` is ignored, and on the Tang Nano so is `COLOUR c` with `c` below 128. `VPOS` is always 0, and `INKEY` with a number below -128 always 0.
 - `CALL` takes no parameter list after the address.
 - No `$` or `|` indirection. `LEFT$` and `RIGHT$` need their second argument.
-- A BBC program's 6502 or Z80 assembler, its MOS calls, and its `?&FE..` hardware accesses won't work.
+- A BBC program's 6502 or Z80 assembler, its MOS calls, and its `?&FE..` hardware accesses won't work. The
+  6845's screen start (`?&FE00`, `?&FE01`) can be set with `VDU 23,0` instead. The display doesn't wrap at the
+  screen's end as the BBC's does: below it is the next screen's memory, which a program that moves the screen
+  can clear first.
 - `PRINT` prints numbers as BBC BASIC II does (`0.05` as `5E-2`). Matrix Brandy, which uses 64-bit
   doubles, can differ in the ninth digit.

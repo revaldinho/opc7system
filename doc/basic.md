@@ -234,6 +234,11 @@ times as fast with SIAL (0.96 to 1.55) and 1.05 with CG; the ULX3S, whose 8K cac
 1.01. ClockSP5 on the boards: CG 220 on the Tang Nano and 182 on the ULX3S (SIAL 135 and 112). `ORDER=0
 ./sysrun.sh basic` builds without it.
 
+*Noted for later (22/12/2026):* the colour display's `MODE` and `COLOUR` left ClockSP5 as it was on the Tang Nano (SIAL
+134.6 to 134.0, CG 219.0 to 219.6), but `VDU 23,0` and `*FX 19` after them cost about 4% (SIAL 134.0 to 128.4, CG 219.6 to
+209.7), nearly all in its Variant loops (CG's FOR 172 to 117, REPEAT 157 to 130), which run none of the new code: the
+layout again, not chased for now. Running the search again (`system/order/search.py`) is the likely cure.
+
 **Graphics.** BBC BASIC's coordinates, 0-1279 across and 0-1023 up, whatever the mode, are
 scaled to the mode's pixels (512 x 256 in `MODE 8`, so a circle in BBC units is a wide ellipse). The
 drawing is the ROM's (`doc/firmware.md`: GRA PLOT, LINE, FILL RECT, FILL TRIANGLE, SET PEN; SCR SET
@@ -271,9 +276,20 @@ MODE, MODE INFO, SET INK; TXT SET PEN, SET PAPER), so BCPL programs have the sam
   (`sial/extras/BBC-BASIC-jgh`) in the video simulation. Other shapes only move. `MOVE` is `PLOT 4`, `DRAW` `PLOT 5`.
 - `POINT(x,y)`: the pixel's logical colour, -1 off the screen. `CLG`: the screen in the background colour.
 - `VDU`: each item a byte (`;` after it: two, low first), to the codes here: characters are printed;
-  12 `CLS`, 16 `CLG`, 17 `COLOUR`, 18 `GCOL`, 19 the palette (below), 20 the default colours and palette, 22 `MODE`, 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
+  12 `CLS`, 16 `CLG`, 17 `COLOUR`, 18 `GCOL`, 19 the palette (below), 20 the default colours and palette, 22 `MODE`, 23,0,r,v the BBC Micro's 6845 register r (below), 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
   `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
   taken with their parameters and ignored.
+- `VDU 23,0,r,v,0,0,0,0,0,0` (22/12/2026): as on the BBC Micro, registers 12 and 13 (the high six bits and the low
+  eight) are the screen's start, for hardware scrolling and panning; the other registers are ignored. The start
+  counts the BBC's character cells, a byte of a line (2 pixels in `MODE 2`, 4 in `MODE 1` and `5`, 8 in the
+  two-colour modes) by 8 lines, from the BBC's screen address for the mode (`&3000` in `MODE 0`-`2`: `&600` in the
+  registers; `&4000` in 3, `&5800` in 4 and 5, `&6000` in 6, `&7C00` in 7) and wraps within the BBC's screen size,
+  so BBC programs that move the screen work as they are. `MODE 8`-`15` count cells from the frame's start. It is
+  the colour display's start (port `&44`, with its fine scroll for steps under 8 pixels), taken at the next vertical
+  blanking; `MODE` resets it, and the Tang Nano's display ignores it. Unlike the BBC's, the display doesn't wrap at
+  the screen's end: below it is the next screen's memory (SCR SET SCREENS), which a program can clear first.
+  `sial/extras/Examples/beachball-opc7.bas` (outside the repository) is the BBC demo with its writes to the 6845
+  made `VDU 23,0`.
 - `VDU 19,l,p,r,g,b` (22/12/2026): logical colour l as BBC physical colour p, 0-7 (1 red, 2 green, 4
   blue), or 8-15, flashing between p - 8 and its opposite; with p 16, as RISC OS and BBC BASIC for
   Windows, or 255, as the Agon, as r, g, b (0-255; the display has 16 levels of each); with p 24, as
@@ -308,7 +324,8 @@ key, `CLS` and `TAB(x,y)`, the graphics (natively each call is written out, and 
   256 bytes) and must be in BASIC's memory, else "Bad PAGE" (a BBC Micro's `&1900` isn't). The
   variables are left as they are. Test: `ours-page.txt`.
 - `LOMEM=` moves the variables (and clears them), `HIMEM=` lowers the top of memory; `*FX` is
-  accepted and does nothing.
+  accepted and does nothing, but `*FX 19`, which waits for the vertical blanking (SCR WAIT FLYBACK;
+  22/12/2026).
 - Files: `OPENUP` (07/12/2026) opens an existing file to read and write (0 if there is none): `PTR#`
   moves anywhere, past `EXT#` making the file longer with zeros (as Brandy; it stopped at `EXT#` until
   11/12/2026), `BPUT#` and `PRINT#` overwrite or extend, `EOF#` is `PTR#>=EXT#`. `OPENOUT` makes the
