@@ -1,13 +1,14 @@
-// fm.h - the CLI's file manager, fm (08/12/2026): two panels of directory entries on the 64 x 32 text
-// screen, in the style of Norton Commander. GET by cli.b, whose path, command and program code it uses.
-//
+// fm.h - the CLI's file manager, fm (08/12/2026): two panels of directory entries on the text screen, in
+// the style of Norton Commander. GET by cli.b, whose path, command and program code it uses. Its size is the
+// mode's (22/12/2026): C columns by R rows, 64 x 32 in mode 0 and 80 x 50 in the CLI's mode 5; each panel C / 2
+// columns, the entries' names all but 9 of them:
 //   row 0       each panel's directory (the active one's inverted)
-//   rows 1-26   its entries, directories first, then by name: * marked, the selected one inverted
-//   row 27      a line
-//   row 28      the selected entry's whole name and size, and the directory's counts (or the marked ones')
-//   row 29      messages and questions
-//   row 30      the command line: what is typed goes there, and Enter runs it as a CLI command
-//   row 31      the function keys
+//   rows 1-R-6  its entries, directories first, then by name: * marked, the selected one inverted
+//   row R-5     a line
+//   row R-4     the selected entry's whole name and size, and the directory's counts (or the marked ones')
+//   row R-3     messages and questions
+//   row R-2     the command line: what is typed goes there, and Enter runs it as a CLI command
+//   row R-1     the function keys
 //
 // Every key has a Ctrl one too, for a keyboard without function keys or a page and arrow keys (the MAX
 // II, or a terminal on the UART):
@@ -30,7 +31,6 @@
 //                                ^L                   draw it all again
 //   Esc                                               clear the command line; no, at a question
 MANIFEST {
-  fm_rows = 26; fm_w = 31                               // entry rows (1-26), a panel's columns
   fm_maxent = 1000; fm_poolw = 12000                    // a panel's entries, and words for them
   // a panel: its directory (a string, the CLI's form: "" the root, "a/b"), then
   pn_n = 65; pn_top = 66; pn_sel = 67; pn_ents = 68; pn_pool = 69; pn_used = 70; pn_files = 71
@@ -44,7 +44,9 @@ MANIFEST {
   fm_cmdmax = 160
 }
 GLOBAL { fmp: ug2 + 10; fmact: ug2 + 11; fmcur: ug2 + 12; fmcmd: ug2 + 13; fmbuf: ug2 + 14; fmmsg: ug2 + 15
-         fmdone: ug2 + 16; fmerr: ug2 + 17 }
+         fmdone: ug2 + 16; fmerr: ug2 + 17
+         fm_cols: ug2 + 18; fm_trows: ug2 + 19                // the screen's text columns and rows (C, R)
+         fm_rows: ug2 + 20; fm_w: ug2 + 21; fm_nw: ug2 + 22 } // entry rows (1 to R-6), a panel's columns, a name's
 
 // ---------------------------------------------------------------- drawing
 // s in w columns from (col, row): cut, or padded with spaces
@@ -65,19 +67,19 @@ AND fm_isdots(e) = (e + en_name)%0 = 2 & (e + en_name)%1 = '.' & (e + en_name)%2
 // panel pn's entry i in row r
 AND fm_entry(pn, i, r) BE
 { LET p = fmp!pn
-  LET x = pn * 32
+  LET x = pn * (fm_cols / 2)
   LET e, s = 0, 0
   IF i >= p!pn_n DO { fm_str("", x, r, fm_w); RETURN }
   e := (p!pn_ents)!i
   s := e + en_name
   scrdraw((e!en_mark -> '**', ' '), x, r)
-  TEST s%0 <= 21 THEN fm_str(s, x + 1, r, 22)
-  ELSE { FOR k = 1 TO 20 DO scrdraw(s%k, x + k, r); scrdraw('~', x + 21, r); scrdraw(' ', x + 22, r) }
-  TEST fm_isdir(e) THEN fm_str("   <DIR>", x + 23, r, 8)
+  TEST s%0 < fm_nw THEN fm_str(s, x + 1, r, fm_nw)
+  ELSE { FOR k = 1 TO fm_nw - 2 DO scrdraw(s%k, x + k, r); scrdraw('~', x + fm_nw - 1, r); scrdraw(' ', x + fm_nw, r) }
+  TEST fm_isdir(e) THEN fm_str("   <DIR>", x + fm_nw + 1, r, 8)
   ELSE { LET l = 0
          fm_clr(); fm_putn(e!en_size); l := fmbuf%0
          FOR k = 1 TO 8 DO { LET d = k - 8 + l
-                              scrdraw((d >= 1 -> fmbuf%d, ' '), x + 22 + k, r)
+                              scrdraw((d >= 1 -> fmbuf%d, ' '), x + fm_nw + k, r)
                             }
        }
   IF pn = fmact & i = p!pn_sel DO fm_inv(x, r, fm_w)
@@ -86,7 +88,7 @@ AND fm_entry(pn, i, r) BE
 // panel pn: its directory and entries
 AND fm_panel(pn) BE
 { LET p = fmp!pn
-  LET x = pn * 32
+  LET x = pn * (fm_cols / 2)
   fm_clr(); fm_putch('/')
   TEST p%0 <= fm_w - 1 THEN fm_put(p)
   ELSE { fm_put("..."); FOR k = p%0 - fm_w + 5 TO p%0 DO fm_putch(p%k) }
@@ -95,7 +97,7 @@ AND fm_panel(pn) BE
   FOR r = 1 TO fm_rows DO fm_entry(pn, p!pn_top + r - 1, r)
 }
 
-// row 28: the selected entry, or the marked ones; the counts
+// row R-4: the selected entry, or the marked ones; the counts
 AND fm_info() BE
 { LET p = fmp!fmact
   fm_clr()
@@ -104,15 +106,15 @@ AND fm_info() BE
   ELSE IF p!pn_sel < p!pn_n DO
   { LET e = (p!pn_ents)!(p!pn_sel)
     LET s = e + en_name
-    FOR k = 1 TO (s%0 < 43 -> s%0, 42) DO fm_putch(s%k)
-    IF s%0 > 42 DO fm_putch('~')
+    FOR k = 1 TO (s%0 <= fm_cols - 22 -> s%0, fm_cols - 22) DO fm_putch(s%k)
+    IF s%0 > fm_cols - 22 DO fm_putch('~')
     fm_putch(' ')
     TEST fm_isdir(e) THEN fm_put("<DIR>") ELSE { fm_putn(e!en_size); fm_put(" bytes") }
   }
-  WHILE fmbuf%0 < 44 DO fm_putch(' ')
+  WHILE fmbuf%0 < fm_cols - 20 DO fm_putch(' ')
   fm_putn(p!pn_files); fm_put((p!pn_files = 1 -> " file ", " files ")); fm_putn(p!pn_dirs)
   fm_put((p!pn_dirs = 1 -> " dir", " dirs"))
-  fm_str(fmbuf, 0, 28, 64)
+  fm_str(fmbuf, 0, fm_trows - 4, fm_cols)
 }
 
 // why the last FAT call failed, for name, kept in fmerr to show (fm_say(fmerr, "")) after the panels
@@ -123,44 +125,44 @@ AND fm_err(name) BE
   FOR k = 0 TO fmbuf%0 DO fmerr%k := fmbuf%k
 }
 
-// row 29: a message (until the next key)
+// row R-3: a message (until the next key)
 AND fm_say(a, b) BE
 { fm_clr(); fm_put(a); fm_put(b)
-  fm_str(fmbuf, 0, 29, 64)
+  fm_str(fmbuf, 0, fm_trows - 3, fm_cols)
   fmmsg := TRUE
 }
 
-// row 30: the command line, and the text cursor at its end
+// row R-2: the command line, and the text cursor at its end
 AND fm_cmdline() BE
 { LET n = fmcmd%0
-  LET f = n > 61 -> n - 60, 1                         // its end, if it is long
+  LET f = n > fm_cols - 3 -> n - fm_cols + 4, 1        // its end, if it is long
   fm_clr(); fm_put("> ")
   FOR k = f TO n DO fm_putch(fmcmd%k)
-  fm_str(fmbuf, 0, 30, 64)
-  scrgoto(fmbuf%0, 30)
+  fm_str(fmbuf, 0, fm_trows - 2, fm_cols)
+  scrgoto(fmbuf%0, fm_trows - 2)
 }
 
 // a function key's number and its label, inverted with a space before it (the font's letters start in
 // a cell's first column): from column x, the next one's column
 AND fm_fkey(n, s, x) = VALOF
-{ fm_str(n, x, 31, n%0)
-  fm_str(s, x + n%0 + 1, 31, s%0); fm_inv(x + n%0, 31, s%0 + 1)
+{ fm_str(n, x, fm_trows - 1, n%0)
+  fm_str(s, x + n%0 + 1, fm_trows - 1, s%0); fm_inv(x + n%0, fm_trows - 1, s%0 + 1)
   RESULTIS x + n%0 + s%0 + 2
 }
 
 AND fm_keys() BE
 { LET x = 0
-  fm_str("", 0, 31, 64)
+  fm_str("", 0, fm_trows - 1, fm_cols)
   x := fm_fkey("1", "Help", x); x := fm_fkey("2", "Name", x); x := fm_fkey("3", "View", x)
   x := fm_fkey("5", "Copy", x); x := fm_fkey("6", "Move", x); x := fm_fkey("7", "Mkdir", x)
   x := fm_fkey("8", "Del", x); x := fm_fkey("10", "Quit", x)
-  fm_str("? help", 58, 31, 6)
+  fm_str("? help", fm_cols - 6, fm_trows - 1, 6)
 }
 
 AND fm_draw() BE
 { sys(Sys_ext, TXT_CLEAR, 0)
-  drawline(31 * 8 + 3, 0, 31 * 8 + 3, 27 * 8 + 3, TRUE)
-  drawline(0, 27 * 8 + 3, scr_w - 1, 27 * 8 + 3, TRUE)
+  drawline((fm_w * 8) + 3, 0, (fm_w * 8) + 3, (fm_trows - 5) * 8 + 3, TRUE)
+  drawline(0, (fm_trows - 5) * 8 + 3, fm_cols * 8 - 1, (fm_trows - 5) * 8 + 3, TRUE)
   fm_panel(0); fm_panel(1); fm_info(); fm_keys()
   fmmsg := FALSE
   fm_cmdline()
@@ -268,26 +270,26 @@ AND fm_enter(name) BE
 AND fm_key() = VALOF
 { LET ch = rdch()
   IF ch = endstreamch DO fmdone := TRUE
-  IF fmmsg DO { fm_str("", 0, 29, 64); fmmsg := FALSE }
+  IF fmmsg DO { fm_str("", 0, fm_trows - 3, fm_cols); fmmsg := FALSE }
   RESULTIS ch
 }
 
-// a line edited in row 29 after the prompt, starting as s (s changed): TRUE at Enter, FALSE at Esc
+// a line edited in row R-3 after the prompt, starting as s (s changed): TRUE at Enter, FALSE at Esc
 AND fm_ask(prompt, s) = VALOF
 { LET ch = 0
   { LET n = s%0
-    LET w = 63 - prompt%0
+    LET w = fm_cols - 1 - prompt%0
     fm_clr(); fm_put(prompt)
     FOR k = (n > w -> n - w + 1, 1) TO n DO fm_putch(s%k)
-    fm_str(fmbuf, 0, 29, 64)
-    scrgoto(fmbuf%0, 29)
+    fm_str(fmbuf, 0, fm_trows - 3, fm_cols)
+    scrgoto(fmbuf%0, fm_trows - 3)
     ch := fm_key()
-    IF fmdone | ch = 27 | ch = 17 DO { fm_str("", 0, 29, 64); fm_cmdline(); RESULTIS FALSE }
+    IF fmdone | ch = 27 | ch = 17 DO { fm_str("", 0, fm_trows - 3, fm_cols); fm_cmdline(); RESULTIS FALSE }
     IF ch = 13 | ch = 10 BREAK
     TEST (ch = 8 | ch = 127) THEN { IF n > 0 DO s%0 := n - 1 }
     ELSE IF 32 <= ch < 127 & n < 250 DO { s%0 := n + 1; s%(n + 1) := ch }
   } REPEAT
-  fm_str("", 0, 29, 64)
+  fm_str("", 0, fm_trows - 3, fm_cols)
   fm_cmdline()
   RESULTIS TRUE
 }
@@ -296,7 +298,7 @@ AND fm_ask(prompt, s) = VALOF
 AND fm_yes(a, b) = VALOF
 { LET ch = 0
   fm_say(a, b)
-  scrgoto(fmbuf%0, 29)
+  scrgoto(fmbuf%0, fm_trows - 3)
   ch := fm_key()
   fm_cmdline()
   RESULTIS ch = 'y' | ch = 'Y'
@@ -376,7 +378,7 @@ AND fm_delete() BE
   TEST n = 1 THEN fm_put(first + en_name) ELSE { fm_putn(n); fm_put(" entries") }
   fm_put("? (Y/N) ")
   FOR k = 0 TO fmbuf%0 DO q%k := fmbuf%k
-  UNLESS fm_yes(q, "") DO { fm_str("", 0, 29, 64); RETURN }
+  UNLESS fm_yes(q, "") DO { fm_str("", 0, fm_trows - 3, fm_cols); RETURN }
   FOR i = 0 TO p!pn_n - 1 DO
   { LET e = (p!pn_ents)!i
     UNLESS p!pn_marks > 0 -> e!en_mark, e = first LOOP
@@ -408,12 +410,12 @@ AND fm_view(e) BE
   { ch := fatrdch(h)
     IF ch = endstreamch BREAK
     IF ch = '*c' LOOP
-    TEST ch = '*n' THEN col := 64
+    TEST ch = '*n' THEN col := fm_cols
     ELSE TEST ch = '*t' THEN col := (col + 8) & -8
     ELSE { scrdraw(ch, col, row); col := col + 1 }
-    IF col >= 64 DO { col := 0; row := row + 1 }
-    IF row = 31 DO
-    { fm_str("-- more: a key, Esc back", 0, 31, 64); fm_inv(0, 31, 24)
+    IF col >= fm_cols DO { col := 0; row := row + 1 }
+    IF row = fm_trows - 1 DO
+    { fm_str("-- more: a key, Esc back", 0, row, fm_cols); fm_inv(0, row, 24)
       ch := rdch()
       IF ch = 27 | ch = 17 | ch = endstreamch BREAK
       sys(Sys_ext, TXT_CLEAR, 0)
@@ -421,7 +423,7 @@ AND fm_view(e) BE
     }
   } REPEAT
   IF ch = endstreamch DO
-  { fm_str("-- the end: a key", 0, 31, 64); fm_inv(0, 31, 17)
+  { fm_str("-- the end: a key", 0, fm_trows - 1, fm_cols); fm_inv(0, fm_trows - 1, 17)
     rdch()
   }
   fatclose(h)
@@ -524,9 +526,15 @@ LET fm() BE
   AND b = VEC 64
   AND pv = VEC 1
   AND m = VEC 64
+  AND mi = VEC 2
   LET ch = 0
   fmp, fmcmd, fmbuf, fmerr := pv, c, b, m
   fmcmd%0, fmact, fmdone, fmmsg := 0, 0, FALSE, FALSE
+  // the size from the mode (8 x 8 cells): 64 x 32 if it can't be had
+  fm_cols, fm_trows := txt_w, txt_h
+  IF scrmodeinfo(scrgetmode(), mi) DO fm_cols, fm_trows := mi!0 / 8, mi!1 / 8
+  fm_rows, fm_w := fm_trows - 6, fm_cols / 2 - 1
+  fm_nw := fm_w - 9
   FOR i = 0 TO 1 DO
   { LET p = getvec(pn_size)
     LET v, w = getvec(fm_maxent), getvec(fm_poolw)

@@ -47,7 +47,8 @@ the same program runs on both boards:
 | `MODE 5` | 20 columns, 4 colours | 4, with four colours used | 0 |
 | `MODE 8` to `15` | - | ROM modes 0 to 7 as they are | 0 |
 
-So `MODE 8` is the 64 column screen on both boards, and BASIC starts in it, as now.
+So `MODE 8` is the 64 column screen on both boards. BASIC starts in the CLI's mode: `MODE 8` on the Tang Nano, and
+the CLI's 80 x 50 (ROM mode 5, `MODE 13`) on the ULX3S (22/12/2026).
 
 ## Memory
 
@@ -179,7 +180,7 @@ and the eight flashing). In mode 0, TXT SET COLOURS works as it does now.
    whose pixel rows are one line each) until its picture was moved by hand; the signal is the standard's (VESA's
    porches), as `video_col_tb.v` checks by finding the picture from the syncs as a monitor does.
 4. The ROM's calls, then the CLI at 80 columns. The calls: **done 21/12/2026** in simulation (`doc/firmware.md` describes
-   them). `software/colrom.b` tries text, pens, actions, lines, fills, triangles, screens, inks and scrolling in each
+   them). The CLI: **done 22/12/2026**, in mode 5 (80 x 50) where the build has it, its file manager sized from the mode. `software/colrom.b` tries text, pens, actions, lines, fills, triangles, screens, inks and scrolling in each
    mode; `software/coldemo.b` leaves a picture (`VIDEO=2 SIMARGS=+frame`, then `system/frame2png.py`, which now draws
    the colour display in its mode and inks). The present tests pass with both displays and with none.
 5. BASIC, then the documents. `MODE`, `COLOUR`, `GCOL`, `VDU 19` and `20` and `POINT`: **done 22/12/2026** in simulation
@@ -190,10 +191,11 @@ Steps 2 and 4 don't need the header.
 ## Decided (21/12/2026)
 
 - All eight modes, mode 4 included: the BBC's 20-column programs need it, and it has room for three screens.
-- BASIC's `MODE` keeps the BBC's numbers, as in the table above; `MODE 8` is 512 x 256 on both boards, and BASIC starts in it.
+- BASIC's `MODE` keeps the BBC's numbers, as in the table above; `MODE 8` is 512 x 256 on both boards. BASIC starts in
+  the CLI's mode (22/12/2026: 80 x 50 on the ULX3S).
 - The frame is 64 KB, its size a build parameter.
-- The CLI stays at 64 columns for now. Its file manager (`software/fm.h`) is written for 64 x 32, so it would have to
-  take its size from the mode before a move to 80 x 50.
+- The CLI at 80 x 50 in 2 colours (ROM mode 5) where the build has it, 64 x 32 on the Tang Nano (22/12/2026); its file
+  manager (`software/fm.h`) takes its size from the mode.
 - Flashing inks are in the hardware.
 
 Still open: teletext, the BBC's `MODE 7`. It is the only one of its modes with a hardware character generator (40 x 25

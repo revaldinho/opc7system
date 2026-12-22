@@ -317,7 +317,8 @@ ULX3S's colour display, with the BBC's number of colours:
 | 14 | 640 x 400 | 4 | 80 x 50 | O |
 | 15 | 640 x 200 | 16 | 80 x 25 | O |
 
-BASIC starts in `MODE 8`, the CLI's screen. The Tang Nano 20K has only `MODE 8`. A shadow mode (128 up) is its
+BASIC starts in the CLI's screen: `MODE 8` on the Tang Nano 20K, which has only `MODE 8`, and the 80 x 50 of
+`MODE 13` on the ULX3S. A shadow mode (128 up) is its
 number less 128 (M); any other mode, and any the system hasn't, is `MODE 8`. So programs written for the BBC
 Micro or the Agon run unchanged, in fewer colours if need be. `MODE` clears the screen, shows the cursor, and
 resets the colours, the palette, the graphics origin, the pen and the screen's start (`VDU 23,0`).

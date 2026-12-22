@@ -3028,8 +3028,9 @@ AND pxy(y) = gh - 1 - fdiv(y * gh, 1024)
 // MODE n (22/12/2026, ../doc/colour.md): the BBC Micro's numbers, each the nearest of the display's (ROM)
 // modes, with the BBC's number of colours: 0 and 3 (80 columns, 2 colours) ROM mode 5, 1 (40 columns, 4)
 // ROM 2, 2 (20 columns, 16) ROM 4, 4, 6 and 7 ROM 2 with 2 colours, 5 ROM 4 with 4; 8-15 ROM modes 0-7
-// as they are (8: 512 x 256, 2 colours, BASIC's first). A shadow mode (128 up) as its number less 128;
-// any other, or one the build hasn't (all but 8 on the Tang Nano), ROM mode 0, which every build has
+// as they are (8: 512 x 256, 2 colours; BASIC starts in the CLI's mode, 13's on the ULX3S). A shadow mode
+// (128 up) as its number less 128; any other, or one the build hasn't (all but 8 on the Tang Nano), ROM
+// mode 0, which every build has
 AND domode(n) BE
 { LET v = VEC 4
   LET m, nc = 0, 0

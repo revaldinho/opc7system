@@ -12,6 +12,8 @@
 //   mkdir path, md     a new directory                del path, rm   delete a file or an empty directory
 //   ren from to, mv    rename, or move to another directory          copy from to, cp   copy a file
 // A word in double quotes may have spaces: type "A long file name.txt" (07/12/2026).
+// It sets mode 5, 80 x 50 text, where the build has it (the ULX3S's colour display; 22/12/2026), else stays in
+// mode 0's 64 x 32; a program that changes the mode has the CLI's back when it ends.
 //   name               run name or name.BIN, from the current directory or the root
 //   fm                 the two-panel file manager (08/12/2026, fm.h)
 //   recv name          a file received over the UART to the card (08/12/2026; system/sendfile.py sends it)
@@ -38,6 +40,7 @@ MANIFEST {
   app_lo = #x20000; app_hi = #xFE000                    // a program's words; its heap and stack above
   bin_magic = #x3743504F
   maxline = 160
+  cli_mode = 5                                          // 640 x 400, 2 colours: 80 x 50 text
   rx_ack = 6; rx_nak = 21; rx_can = 24; rx_block = 1024    // recv's protocol
   rx_wait = 5000                                        // ms a byte may take before recv gives up
 }
@@ -431,6 +434,7 @@ AND start() = VALOF
   cwd%0, quitting := 0, FALSE
   history := edhistory()
   initstreams()
+  scrsetmode(cli_mode)                                  // (FALSE, nothing changed, where the build hasn't it)
   writes("OPC7 CLI*n")
   UNLESS fatmount() DO fail("SD:")
   { writef("/%s> ", cwd)

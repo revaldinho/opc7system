@@ -255,7 +255,8 @@ MODE, MODE INFO, SET INK; TXT SET PEN, SET PAPER), so BCPL programs have the sam
   | 5 | 160 x 256 | 4 | 20 x 32 | 4, four of its colours used |
   | 8-15 | as the ROM's | | | 0-7 |
 
-  `MODE 8` is 512 x 256 in 2 colours, the CLI's, and BASIC starts in it. A shadow mode (128 up) is its
+  `MODE 8` is 512 x 256 in 2 colours. BASIC starts in the CLI's mode (22/12/2026): `MODE 8` on the Tang Nano and
+  loaded through the loader, 80 x 50 (ROM mode 5, as `MODE 13`) from the ULX3S's CLI. A shadow mode (128 up) is its
   number less 128. Any other mode, and any the build hasn't (all but `MODE 8` on the Tang Nano), is
   `MODE 8`, so programs for other machines still run. It clears the screen, shows the cursor, and
   resets the colours, the palette, the pen and the origin.

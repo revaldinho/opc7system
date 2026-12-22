@@ -331,8 +331,9 @@ Give an interrupt source a handler.
 
 ### TXT: the text screen (pack 1, 0x0820)
 
-The text screen is 64 columns by 32 rows of 8 x 8 characters, on the 512 x 256 display. The
-cursor is (column, row) from (0, 0) at the top left. Column 64 means "a line just filled": the new
+The text screen is 64 columns by 32 rows of 8 x 8 characters, on the 512 x 256 display; with the colour
+display, the mode's pixels in 8 x 8 cells (80 x 50 in mode 5, the CLI's). The cursor is (column, row) from
+(0, 0) at the top left. Column 64 (the width) means "a line just filled": the new
 line is taken with the next character, so a full line followed by a new line makes one new line.
 
 #### TXT OUTPUT (0x0820)

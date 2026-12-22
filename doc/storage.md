@@ -191,7 +191,9 @@ the registers and the stack as they were.
 
 **The CLI itself (done 04/12/2026).** `software/cli.b`, built for 0x2000 with its heap below
 0x20000 (`cli.heapstart`, which `sysrun.sh` reads as `HEAPSTART`; its stack is the system's, at
-0xFFDFF down, shared with the programs it runs). It prints `OPC7 CLI`, mounts the card and reads
+0xFFDFF down, shared with the programs it runs). It sets mode 5, 80 x 50 text, where the build has it (the
+ULX3S's colour display; 22/12/2026), else stays in mode 0's 64 x 32 (the Tang Nano); a program that changes the
+mode has the CLI's back when it ends. It prints `OPC7 CLI`, mounts the card and reads
 lines from the console (the keyboard or the UART), edited with the line editor (10/12/2026,
 `software/edit.h`, shared with BASIC: the keys below; Esc abandons the line). A word in double quotes
 may have spaces (`type "A long file name.txt"`).
@@ -253,7 +255,8 @@ For a real card, `system/mkcard.sh` makes `build/card/`: `CLI.BIN` and a set of 
 
 `fm` (`software/fm.h`, part of the CLI) shows two panels of directory entries on the display, in
 the style of Norton Commander. Both start in the current directory; on leaving, the CLI's directory
-is the active panel's.
+is the active panel's. It takes its size from the mode (22/12/2026): below, the 64 x 32 screen; at 80 x 50 each
+panel is 39 columns, its names 30, with 44 rows of entries, and the last five rows the same.
 
 ```
 /                              |/SUBDIR                     (row 0: the active one inverted)
