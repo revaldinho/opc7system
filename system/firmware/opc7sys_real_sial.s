@@ -6,6 +6,7 @@
         ## GLOBAL 288 realdiv_sial
         ## GLOBAL 289 realint_sial
         ## GLOBAL 290 realsqr_sial
+        ## GLOBAL 291 realnorm_sial
 realadd_sial:
         ld      r2, r3, 4
         ld      r4, r3, 6
@@ -25,3 +26,7 @@ realint_sial:
 realsqr_sial:
         ld      r2, r3, 4
         lmov    pc, real_sqr
+realnorm_sial:
+        ld      r2, r3, 4
+        ld      r3, r3, 5
+        lmov    pc, real_norm

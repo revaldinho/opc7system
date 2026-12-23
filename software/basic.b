@@ -109,7 +109,7 @@ STATIC {
   hwreals = FALSE                                          // real arithmetic on the multiply/divide unit
   rm = 0; re = 0; rs = 0                                   // a real unpacked (phase 6): mantissa, exponent, sign
   dn = 0; dp = 0                                           // decimal's digits and exponent
-  pend = 0; dh = 0; dl = 0                                 // parsenum: where the number ended; its digits
+  pend = 0; dh = 0; dl = 0; pn = 0; pg = 0               // parsenum: where the number ended; its digits
   sbuf = 0; slen = 0                                       // realstr's characters
 }
 
@@ -908,7 +908,9 @@ AND rround(r) = rfloor(radd(r, rk(signbit, 0), 0))   // to the nearest integer
 // ---- decimal: powers of ten, reading and writing
 AND ipow10(k) = VALOF { LET p = 1; FOR i = 1 TO k DO p := p * 10; RESULTIS p }
 AND rp10(k) = VALOF                                    // 10^k (k >= 0): 10^13 = 5^13 * 2^13 is exact
-{ LET r = rint(1)
+{ LET r = ?
+  IF k <= 9 RESULTIS rint(ipow10(k))                   // (exact: as 1 * 10^k below)
+  r := rint(1)
   WHILE k >= 13 DO { r := rmul(r, rscale2(rint(1220703125), 13)); k := k - 13 }
   IF k > 9 DO { r := rmul(r, rint(1000)); k := k - 3 }
   RESULTIS k = 0 -> r, rmul(r, rint(ipow10(k)))
@@ -922,11 +924,27 @@ AND rscale10(r, k) = VALOF                             // r * 10^k, in steps of 
 // a number at s%i (i < lim; s 0 for the program's text, with ptr as i): an integer if it has no . or
 // E and fits, else a real. Up to 18 significant digits are kept, in 64 bits (dh, dl), and rounded once
 // into a real; then the power of ten. pend: where it ended.
-AND dig10(d) BE                                        // dh:dl := dh:dl * 10 + d
-{ LET p = (dl & #xFFFF) * 10 + d
-  LET q = (dl >> 16) * 10 + (p >> 16)
-  dl := q << 16 | p & #xFFFF
-  dh := dh * 10 + (q >> 16)
+// The digits are taken nine at a time into pn (pg of them), then folded into dh:dl (23/12/2026; one at a time
+// into 64 bits before). At most 18 significant digits are kept, so dh:dl stays below 10^18
+AND pdig(d) BE
+{ pn, pg := pn * 10 + d, pg + 1
+  IF pg = 9 DO pfold()
+}
+AND pfold() BE                                         // dh:dl := dh:dl * 10^pg + pn
+{ LET m = ipow10(pg)
+  TEST dh = 0 & dl = 0 THEN dl := pn
+  ELSE
+  { LET a1, a0, m1, m0 = dl >> 16, dl & #xFFFF, m >> 16, m & #xFFFF
+    LET p0, p1, p2 = a0 * m0, a0 * m1, a1 * m0
+    LET mid = p1 + p2
+    LET c1 = ult(mid, p1) -> #x10000, 0
+    LET lo = p0 + (mid << 16)
+    LET c2 = ult(lo, p0) -> 1, 0
+    dh := dh * m + a1 * m1 + (mid >> 16) + c1 + c2
+    dl := lo + pn
+    IF ult(dl, lo) DO dh := dh + 1
+  }
+  pn, pg := 0, 0
 }
 AND parsenum(s, i, lim) = VALOF
 { LET nd, k, real, j, n = 0, 0, FALSE, i, 0
@@ -935,16 +953,16 @@ AND parsenum(s, i, lim) = VALOF
   { pend, etype := j, t_int
     RESULTIS n
   }
-  dh, dl := 0, 0
+  dh, dl, pn, pg := 0, 0, 0, 0
   WHILE i < lim & isdigit(s%i) DO
-  { TEST nd < 18 THEN { dig10(s%i - '0'); IF dh | dl DO nd := nd + 1 } ELSE k := k + 1
+  { TEST nd < 18 THEN { pdig(s%i - '0'); IF dh | dl | pn DO nd := nd + 1 } ELSE k := k + 1
     i := i + 1
   }
   IF i < lim & s%i = '.' DO
   { real := TRUE
     i := i + 1
     WHILE i < lim & isdigit(s%i) DO
-    { IF nd < 18 DO { dig10(s%i - '0'); k := k - 1; IF dh | dl DO nd := nd + 1 }
+    { IF nd < 18 DO { pdig(s%i - '0'); k := k - 1; IF dh | dl | pn DO nd := nd + 1 }
       i := i + 1
     }
   }
@@ -959,10 +977,17 @@ AND parsenum(s, i, lim) = VALOF
     }
   }
   pend := i
+  IF pg > 0 DO pfold()
   IF ~real & k = 0 & dh = 0 & dl >= 0 DO { etype := t_int; RESULTIS dl }
   IF dh = 0 & dl = 0 | k < -400 DO { rm := 0; RESULTIS mkreal() }
   IF k > 400 DO error(20, "Too big")
-  rnorm(dh, dl, 64, 0)
+  TEST hwreals THEN
+  { LET r = newtmp(2)
+    etype := t_real
+    realnorm(dh, dl, r)
+    RESULTIS rscale10(r, k)
+  }
+  ELSE rnorm(dh, dl, 64, 0)
   RESULTIS rscale10(mkreal(), k)
 }
 

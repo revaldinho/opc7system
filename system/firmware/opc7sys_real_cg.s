@@ -5,6 +5,7 @@
         ## GLOBAL 288 realdiv_cg
         ## GLOBAL 289 realint_cg
         ## GLOBAL 290 realsqr_cg
+        ## GLOBAL 291 realnorm_cg
 realadd_cg:
         ld      r4, r11, 6
         ld      r11, r11
@@ -21,3 +22,6 @@ realint_cg:
 realsqr_cg:
         ld      r11, r11
         lmov    pc, real_sqr
+realnorm_cg:
+        ld      r11, r11
+        lmov    pc, real_norm

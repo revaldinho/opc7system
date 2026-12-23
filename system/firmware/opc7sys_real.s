@@ -120,6 +120,37 @@ rin_pos:
         mov     r1, r0
         RTS     ()
 
+        # real_norm: r3!0, r3!1 := the 64-bit unsigned integer r1 (high), r2 (low), rounded (BASIC's rnorm(hi, lo,
+        # 64, 0); 23/12/2026). The two words are shifted up by the high word's leading zeros, a multiply each
+real_norm:
+        mov     r4, r0, 2176           # (64 + 1024) << 1
+        cmp     r1, r0
+        nz.lmov pc, rno_hi
+        cmp     r2, r0
+        z.lmov  pc, real_zero
+        mov     r1, r2                 # the high word 0: the low word in its place
+        mov     r2, r0
+        sub     r4, r0, 64
+rno_hi: PUSH    (r5)
+        out     r1, r0, MDC_A
+        in      r5, r0, MDC_CLZ
+        cmp     r5, r0
+        z.lmov  pc, rno_r
+        sub     r4, r5
+        sub     r4, r5
+        lmov    r1, real_pow2
+        add     r5, r1
+        ld      r5, r5                 # 2^n
+        out     r5, r0, MDC_MULU       # (A still the high word)
+        in      r1, r0, MDC_LO
+        out     r2, r0, MDC_A
+        out     r5, r0, MDC_MULU
+        in      r2, r0, MDC_LO
+        in      r5, r0, MDC_HI         # the low word's top bits, into the high word
+        or      r1, r5
+rno_r:  POP     (r5)
+        lmov    pc, real_round
+
         # real_add: r3!0, r3!1 := r1 + r2, or r1 - r2 if r4 is 1
 real_add:
         PUSH    (r5)

@@ -1,4 +1,4 @@
-// realtest.b - checks ../system/firmware/opc7sys_real.s (realadd, realmul, realdiv, realint, realsqr: reals on the
+// realtest.b - checks ../system/firmware/opc7sys_real.s (realadd, realmul, realdiv, realint, realsqr, realnorm: reals on the
 // multiply/divide unit, 21/12/2026) against BASIC's own BCPL versions, which are copied here from basic.b
 // (rnorm, rintsw, raddsw, rmulsw, rdivsw, fsqrsw, sq64): every result the same to the last bit, for random operands and
 // for awkward ones (mantissas near a power of two, equal or nearly equal numbers, every alignment shift,
@@ -219,6 +219,13 @@ AND start() = VALOF
     IF i < 4 DO n := i = 1 -> 0, i = 2 -> minint, maxint
     a!0, a!1 := n, 0
     rintsw(n);       rc := realint(n, r);       check("int", a, b, r, rc)
+    { LET hi, lo = rnd() >> (rnd() & 31), rnd() >> (rnd() & 31)   // a 64-bit integer: every length
+      IF (i & 3) = 0 DO hi := 0
+      IF (i & 7) = 1 DO lo := -1 - (rnd() & 1)                   // (rounding up, and carrying)
+      IF i < 4 DO hi, lo := 0, i = 1 -> 0, i = 2 -> 1, -1
+      a!0, a!1, b!0, b!1 := hi, 0, lo, 0
+      rnorm(hi, lo, 64, 0); mkreal(); rc := realnorm(hi, lo, r); check("norm", a, b, r, rc)
+    }
   }
   writef("realtest: %n operand pairs, %n wrong; %n results too big, %n zero*n", trials, bad, nbig, nzero)
   RESULTIS 0

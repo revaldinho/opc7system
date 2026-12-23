@@ -6,7 +6,9 @@
 # search may be worth while (system/order/search.py).
 # Searched again 22/12/2026 (score 35.8, was 45.2), after the colour display's VDU 23,0 and *FX 19 had moved
 # routines: in simulation 1.02 (SIAL) and 1.04 (CG) on the Tang Nano, the Variant loops 1.16 and 1.36 with CG.
-tokenise doprint dogoto radd edline pushsub varref matchkw substr parsenum poplocals varvalue doif
-expr rint mkreal nextline rv donext scrch binop out element rhorn rcmp compare expect execute exprp
-intval doassign rmul nextc factor ed_show realstr rk escchk intexpr newtmp store numcell callproc
-clearvars getname
+# Searched again 23/12/2026 (score 35.1, was 42.1) after reading numbers moved to pdig, pfold and the ROM's realnorm:
+# in simulation 1.03 (SIAL) and 1.02 (CG) on the Tang Nano; ClockSP5 on it SIAL 131.9 (128.3 with the old list).
+tokenise doprint pushsub varvalue rhorn edline radd varref mkreal dogoto element parsenum matchkw
+compare rv donext rint substr binop poplocals nextline scrch out rcmp expr doif execute expect exprp
+doassign nextc numcell rmul intval factor ed_show realstr rk intexpr escchk newtmp store callproc
+getname clearvars

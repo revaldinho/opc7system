@@ -90,6 +90,7 @@ GLOBAL {
   realdiv: 288        // (a, b, r)             a / b (b not 0)
   realint: 289        // (n, r)                the integer n
   realsqr: 290        // (a, r)                the square root of a (a > 0)
+  realnorm: 291       // (hi, lo, r)           the 64-bit unsigned integer hi, lo (23/12/2026)
 }
 MANIFEST {
   fe_nocard = 1; fe_nofs = 2; fe_notfound = 3; fe_read = 4; fe_full = 5; fe_badname = 6; fe_denied = 7; fe_write = 8; fe_nomem = 9; fe_exists = 10; fe_notempty = 11
