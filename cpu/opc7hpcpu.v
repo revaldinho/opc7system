@@ -26,8 +26,10 @@
 // - A predicated jump of the same kinds with an immediate or pc-relative target that is backward
 //   (FD decides, from the imm's sign or modulo 4K words from the PC: being wrong only costs cycles) is predicted taken: it redirects from EA like an early jump.
 //   Its predicate is still tested in EX; if it fails, the fetch goes to the next instruction
-//   (ex_pc_q) and MEM, EA and FD are cancelled. A side effect at the target needs no wait: it reaches EA
-//   no sooner than the jump reaches EX, and a flush stops it there.
+//   (ex_pc_q) and MEM, EA and FD are cancelled. A side effect at the target usually reaches EA no sooner
+//   than the jump reaches EX, where a flush stops it; but a jump held in EA by a load (which redirects
+//   anyway) is a stage behind, so a side effect also waits while a predicted jump is in MEM (23/12/2026:
+//   the store at the target was made before the jump failed, software/jshadow.s).
 // - sto/lsto/out/in act on memory or I/O as they leave EA, so they wait there while MEM or EX
 //   holds anything that could redirect (a jump, rti, putpsr), and a predicated one also waits
 //   for the flags (no flag setter ahead) and tests its predicate in EA.
@@ -67,7 +69,7 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
   reg [3:0]   swiid,ea_dst_q,ea_src_q,mem_dst_q,ex_dst_q,mem_rs_q,mem_rd_q,wb_dst_q;
   reg [31:0]  wb_val_q;
   reg         mem_neg_q,wb_q,mem_early_q,ex_early_q;
-  reg         ea_long_q,ea_jmp_q,ea_pred_q,ea_st_q,ea_side_q,ea_mem_q,ea_neg_q,ea_isj_q,ea_red_q,mem_st_q,mem_side_q,mem_isj_q,mem_red_q,ex_st_q,ex_isj_q,ex_red_q;
+  reg         ea_long_q,ea_jmp_q,ea_pred_q,ea_st_q,ea_side_q,ea_mem_q,ea_neg_q,ea_isj_q,ea_red_q,mem_sw_q,mem_st_q,mem_side_q,mem_isj_q,mem_red_q,ex_st_q,ex_isj_q,ex_red_q;
   reg [12:0]  ex_sel_q;
   reg [32:0]  sum;
   reg         ex_ppsr_q,ex_arith_q,ex_scmp_q,ex_dstf_q,ex_rti_q,ex_ror_q,ex_asr_q;
@@ -113,7 +115,7 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
   wire        raw        = (ea_es_q && ((mem_wr && mem_dst_q==ea_src_q) || (ex_wr && ex_dst_q==ea_src_q))) ||
                            (ea_ed_q && ((mem_wr && mem_dst_q==ea_dst_q) || (ex_wr && ex_dst_q==ea_dst_q)));
   wire        flags_busy = mem_wr || ex_wr;
-  wire        side_wait  = ea_side_q && ((mem_q && mem_red_q) || (ex_q && ex_red_q) || (!ea_pred_q && flags_busy));
+  wire        side_wait  = ea_side_q && ((mem_q && mem_sw_q) || (ex_q && ex_red_q) || (!ea_pred_q && flags_busy));
   wire        ea_side_ok = pass(ea_or_q[31:29], PSR_q);                        // predicate of a side effect, flags settled
   wire [31:0] RF_sout    = {32{(|ea_src_q)&&!ea_long_q}} & ((ea_src_q==4'hF)? {12'b0,ea_pc_q} : RF_q[ea_src_q]);
   wire [7:0]  bytes0     = {8{~ea_or_q[2] }} & ((ea_or_q[1])?  ((ea_or_q[0]) ?RF_sout[31:24] :RF_sout[23:16]):(ea_or_q[0]) ? RF_sout[15:8]:RF_sout[7:0]);
@@ -245,10 +247,10 @@ module opc7hpcpu(input[31:0] idin, input[31:0] din,input clk,input reset_b,input
         {ea_es_q, ea_ed_q, ea_ls_q, ea_ld_q} <= {|fd_rsrc && !fd_lsrc, |fd_rdst && !fd_ldst, fd_lsrc, fd_ldst};   // (fd_lsrc implies |fd_rsrc)
       end
       if (ea_go)                     // EA -> MEM (compares write no register: dst 0)
-        {mem_ir_q, mem_dst_q, mem_pc_q, mem_or_q, mem_rfp_q, mem_p_q, mem_rs_q, mem_rd_q, mem_ls_q, mem_ld_q, mem_neg_q, mem_early_q, mem_st_q, mem_side_q, mem_isj_q, mem_red_q} <=
+        {mem_ir_q, mem_dst_q, mem_pc_q, mem_or_q, mem_rfp_q, mem_p_q, mem_rs_q, mem_rd_q, mem_ls_q, mem_ld_q, mem_neg_q, mem_early_q, mem_st_q, mem_side_q, mem_isj_q, mem_red_q, mem_sw_q} <=
           {ea_ir_q, ea_dst_q & {4{!(ea_ir_q==CMP||ea_ir_q==SCMP)}}, ea_pc_q, op_d, rfp_d,   // (masks, not
            (ea_or_q[31:29] & {3{!ea_side_q}}) | {2'b00, ea_side_q && !ea_side_ok},  // constants: see ea_es_q) side effects: tested in EA
-           ea_src_q, ea_dst_q, ea_ls_q, ea_ld_q, ea_neg_q, ea_jmp_q, ea_st_q, ea_side_q, ea_isj_q, ea_red_q};
+           ea_src_q, ea_dst_q, ea_ls_q, ea_ld_q, ea_neg_q, ea_jmp_q, ea_st_q, ea_side_q, ea_isj_q, ea_red_q, ea_red_q || (ea_jmp_q && !ea_pred_q)};   // (mem_sw_q: or a predicted jump)
       if (mem_q && !mem_hold)        // MEM -> EX: loads take the data
         {ex_ir_q, ex_dst_q, ex_pc_q, ex_or_q, ex_rfp_q, ex_p_q, ex_subnotadd_q, ex_early_q, ex_st_q, ex_isj_q, ex_red_q,
          ex_sel_q, ex_ppsr_q, ex_arith_q, ex_scmp_q, ex_dstf_q, ex_rti_q, ex_ror_q, ex_asr_q} <=
