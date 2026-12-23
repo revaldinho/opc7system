@@ -198,5 +198,7 @@ Steps 2 and 4 don't need the header.
   manager (`software/fm.h`) takes its size from the mode.
 - Flashing inks are in the hardware.
 
-Still open: teletext, the BBC's `MODE 7`. It is the only one of its modes with a hardware character generator (40 x 25
-codes, 1 KB, and the SAA5050's ROM); the table above only gives its programs 40 columns.
+Teletext, the BBC's `MODE 7`, is parked (23/12/2026). It is the only one of the BBC's modes with a hardware character
+generator (40 x 25 codes, 1 KB, and the SAA5050's ROM), and its point there was to save memory, which this system has
+plenty of. Its programs get 40 columns, as in the table above, without its control codes. It would be worth having only
+to show pages from a Prestel or teletext service.
