@@ -214,7 +214,8 @@ as Esc sequences. On the screen the cursor goes back over a wrapped row; a seria
 not, so there a line longer than the terminal is wide can look wrong while it is edited (the line
 itself is right).
 
-The commands:
+The prompt is `CLI ` and the current directory, `CLI /> ` at the root and `CLI /GAMES> ` in `GAMES`, so that it
+isn't mistaken for BASIC's `>` (23/12/2026). The commands:
 
 | Command | |
 |---|---|

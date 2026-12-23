@@ -1,5 +1,5 @@
 OPC7 CLI
-/> help
+CLI /> help
 dir [path]   list a directory (ls)
 cd [path]    change directory (.. up, / the root)
 type file    show a text file (cat)
@@ -15,9 +15,9 @@ name         run name or name.BIN
 fm           the file manager
 recv name    a file from the UART (sendfile.py)
 quit         end the CLI
-/> mem
+CLI /> mem
 71052 words free, the largest block 71051
-/> dir
+CLI /> dir
 HELLO.TXT                     37
 A long file name.txt          27
 SUBDIR/
@@ -69,27 +69,27 @@ SDDIR.BIN                  55692
 OUTTEST.BIN                54936
 BASIC.BIN                 180692
 50 entries
-/> cd subdir
-/subdir> dir
+CLI /> cd subdir
+CLI /subdir> dir
 Deeper/
 INNER.TXT                     15
 CMP.BIN                    14844
 3 entries
-/subdir> type inner.txt
+CLI /subdir> type inner.txt
 Inside SUBDIR.
-/subdir> cd deeper
-/subdir/deeper> type end.txt
+CLI /subdir> cd deeper
+CLI /subdir/deeper> type end.txt
 Two directories down.
-/subdir/deeper> cd ../..
-/> hello
+CLI /subdir/deeper> cd ../..
+CLI /> hello
 Hello World!
-/> outtest
+CLI /> outtest
 to CON:
 to UART:
 to BOTH:
-/> hello.bin
+CLI /> hello.bin
 Hello World!
-/> /subdir/cmp
+CLI /> /subdir/cmp
 00110011 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 |00110011
 01010101 00110011 01010101 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 |01010101
 10101010 10101010 00110011 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 |10101010
@@ -102,8 +102,8 @@ Hello World!
 01010101 01010101 01010101 01010101 01010101 01010101 01010101 01010101 01010101 00110011 01010101 |01010101
 10101010 10101010 10101010 10101010 10101010 10101010 10101010 10101010 10101010 10101010 00110011 |10101010
 shifts 26 104 6 52
-/> cd subdir
-/subdir> cmp
+CLI /> cd subdir
+CLI /subdir> cmp
 00110011 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 |00110011
 01010101 00110011 01010101 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 |01010101
 10101010 10101010 00110011 10101010 01010101 10101010 01010101 10101010 01010101 10101010 01010101 |10101010
@@ -116,19 +116,19 @@ shifts 26 104 6 52
 01010101 01010101 01010101 01010101 01010101 01010101 01010101 01010101 01010101 00110011 01010101 |01010101
 10101010 10101010 10101010 10101010 10101010 10101010 10101010 10101010 10101010 10101010 00110011 |10101010
 shifts 26 104 6 52
-/subdir> cd /
-/> nothere
+CLI /subdir> cd /
+CLI /> nothere
 nothere: not a command or a program
-/> type nothere.txt
+CLI /> type nothere.txt
 nothere.txt: not found
-/> cd hello.txt
+CLI /> cd hello.txt
 hello.txt: not a directory
-/> ls /subdir/deeper
+CLI /> ls /subdir/deeper
 end.txt                       22
 1 entry
-/> type f05.txt
+CLI /> type f05.txt
 file 5
-/> sddir
+CLI /> sddir
 FAT16, root:
   HELLO.TXT 37
   A long file name.txt 27
@@ -186,8 +186,8 @@ SUBDIR:
     INNER.TXT 15
     CMP.BIN 14844
   3 entries
-/> cd subdir
-/subdir> basic
+CLI /> cd subdir
+CLI /subdir> basic
 OPC7 BASIC
 
 >10 PRINT "bprog in ";
@@ -200,21 +200,21 @@ CMP.BIN                    14844
 bprog                         38
 4 entries
 >QUIT
-/subdir> type bprog
+CLI /subdir> type bprog
 10PRINT "bprog in ";
 20PRINT "subdir"
-/subdir> basic bprog
+CLI /subdir> basic bprog
 OPC7 BASIC
 
 bprog in subdir
 >QUIT
-/subdir> cd /
-/> basic subdir/bprog
+CLI /subdir> cd /
+CLI /> basic subdir/bprog
 OPC7 BASIC
 
 bprog in subdir
 >QUIT
-/> basic
+CLI /> basic
 OPC7 BASIC
 
 >10 REM a CON WRCH that stars each character, and a timer 2 handler, left behind at QUIT
@@ -237,74 +237,74 @@ OPC7 BASIC
 >180 CALL setup
 >RUN
 *>*Q*U*I*T*
-/> hello
+CLI /> hello
 Hello World!
-/> mkdir "My files"
-/> copy hello.txt "My files"
-/> copy "My files/hello.txt" "My files/Copy of hello.txt"
-/> ren "My files/Copy of hello.txt" "My files/second copy.txt"
-/> dir "My files"
+CLI /> mkdir "My files"
+CLI /> copy hello.txt "My files"
+CLI /> copy "My files/hello.txt" "My files/Copy of hello.txt"
+CLI /> ren "My files/Copy of hello.txt" "My files/second copy.txt"
+CLI /> dir "My files"
 hello.txt                     37
 second copy.txt               37
 2 entries
-/> type "My files/second copy.txt"
+CLI /> type "My files/second copy.txt"
 Hello from the SD card.
 Second line.
-/> del "My files"
+CLI /> del "My files"
 My files: not empty
-/> md subdir
+CLI /> md subdir
 subdir: already exists
-/> ren nothere.txt x.txt
+CLI /> ren nothere.txt x.txt
 nothere.txt: not found
-/> ren hello.txt subdir/inner.txt
+CLI /> ren hello.txt subdir/inner.txt
 subdir/inner.txt: already exists
-/> copy subdir nowhere
+CLI /> copy subdir nowhere
 subdir: a directory
-/> rm "My files/hello.txt"
-/> mv "My files/second copy.txt" /subdir
-/> dir subdir
+CLI /> rm "My files/hello.txt"
+CLI /> mv "My files/second copy.txt" /subdir
+CLI /> dir subdir
 Deeper/
 INNER.TXT                     15
 CMP.BIN                    14844
 bprog                         38
 second copy.txt               37
 5 entries
-/> rm "subdir/second copy.txt"
-/> rm "My files"
-/> fm
-/fmdir> dir
+CLI /> rm "subdir/second copy.txt"
+CLI /> rm "My files"
+CLI /> fm
+CLI /fmdir> dir
 HELLO.TXT                     37
 F01.TXT                        7
 2 entries
 
 Press a key
-/> HELLO.BIN
+CLI /> HELLO.BIN
 Hello World!
 
 Press a key
-/> dir fmdir
+CLI /> dir fmdir
 HELLO.TXT                     37
 F01.TXT                        7
 2 entries
-/> type moved.txt
+CLI /> type moved.txt
 file 2
-/> ren moved.txt F02.TXT
-/> del fmdir/F01.TXT
-/> del fmdir/HELLO.TXT
-/> del fmdir
-/> basic
+CLI /> ren moved.txt F02.TXT
+CLI /> del fmdir/F01.TXT
+CLI /> del fmdir/HELLO.TXT
+CLI /> del fmdir
+CLI /> basic
 OPC7 BASIC
 
 >10 PRINT "a name with a space"
 >SAVE "my prog.bas"
 >QUIT
-/> basic "my prog.bas"
+CLI /> basic "my prog.bas"
 OPC7 BASIC
 
 a name with a space
 >QUIT
-/> del "my prog.bas"
-/> dir
+CLI /> del "my prog.bas"
+CLI /> dir
 HELLO.TXT                     37
 A long file name.txt          27
 SUBDIR/
@@ -356,7 +356,7 @@ SDDIR.BIN                  55692
 OUTTEST.BIN                54936
 BASIC.BIN                 180692
 50 entries
-/> mem
+CLI /> mem
 71052 words free, the largest block 71051
-/> quit
+CLI /> quit
 bye

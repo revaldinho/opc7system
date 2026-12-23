@@ -437,7 +437,7 @@ AND start() = VALOF
   scrsetmode(cli_mode)                                  // (FALSE, nothing changed, where the build hasn't it)
   writes("OPC7 CLI*n")
   UNLESS fatmount() DO fail("SD:")
-  { writef("/%s> ", cwd)
+  { writef("CLI /%s> ", cwd)                            // (CLI: not to be mistaken for BASIC's >, 23/12/2026)
     readline()
     IF quitting BREAK
     IF nwords = 0 LOOP

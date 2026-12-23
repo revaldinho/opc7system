@@ -438,7 +438,7 @@ AND fm_run() BE
   splitwords()
   IF nwords = 0 DO { fm_cmdline(); RETURN }
   sys(Sys_ext, TXT_CLEAR, 0)
-  writef("/%s> %s*n", cwd, line)
+  writef("CLI /%s> %s*n", cwd, line)             // (as the CLI's prompt)
   sys(Sys_ext, KM_TEST_ESCAPE, 0)                      // (an Esc pressed here isn't the program's)
   TEST same(word(0), "fm") THEN {}
   ELSE TEST NOT docommand() THEN fmdone := TRUE

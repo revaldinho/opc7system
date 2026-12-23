@@ -1,21 +1,21 @@
 OPC7 CLI
-/> recv h2.bin
+CLI /> recv h2.bin
 recv: ready
 recv: h2.bin, 11676 bytes (1 sent again)
-/> h2
+CLI /> h2
 Hello World!
-/> recv "a note.txt"
+CLI /> recv "a note.txt"
 recv: ready
 recv: a note.txt, 47 bytes
-/> type "a note.txt"
+CLI /> type "a note.txt"
 A note sent over the UART,
 with a second line.
-/> recv
+CLI /> recv
 recv: a name for the file
-/> recv junk.txt
+CLI /> recv junk.txt
 recv: ready
 recv: junk.txt: not sendfile.py
-/> dir
+CLI /> dir
 HELLO.TXT                     37
 A long file name.txt          27
 SUBDIR/
@@ -69,7 +69,7 @@ BASIC.BIN                 208812
 h2.bin                     11676
 a note.txt                    47
 52 entries
-/> del h2.bin
-/> del "a note.txt"
-/> quit
+CLI /> del h2.bin
+CLI /> del "a note.txt"
+CLI /> quit
 bye
