@@ -84,6 +84,8 @@ STATIC {
   etype = 0; vkind = 0; isarr = FALSE
   tmpvec = 0; tmpbase = 0; tmptop = 0
   oldb0 = -1; oldb1 = 0; escount = 0; timeoff = 0; seed = 12345
+  clkday = 61041; clksec = 0; clkcs = 0                    // TIME$: a day (MJD), a second and plat_time() then
+  wholeok = FALSE; wholearr = 0                            // a() = ... (doassign, element)
   asmopt = 3; asmsoft = FALSE                              // the assembler's OPT; an undefined name is P% (pass 1)
   emptystr = 0
   dataline = 0; dataptr = 0                                // READ's place: its line, after its item
@@ -687,6 +689,7 @@ AND varref(create) = VALOF
 AND element(e, kind) = VALOF
 { LET b = e!2
   LET i, nd = 0, b!0
+  IF wholeok & 0%ptr = ')' DO { ptr, wholearr, vkind := ptr + 1, e, kind; RESULTIS 0 }   // a() in doassign
   FOR d = 1 TO nd DO
   { LET s = intexpr()
     IF s < 0 | s >= b!d DO error(15, "Subscript")
@@ -1580,7 +1583,8 @@ AND factor() = VALOF
         RESULTIS 1 + ((rnd() >> 1) MOD n)
       }
       RESULTIS rnd()
-    CASE tk_time: etype := t_int; RESULTIS plat_time() - timeoff
+    CASE tk_time: IF 0%ptr = '$' DO { ptr := ptr + 1; RESULTIS timestr() }
+                  etype := t_int; RESULTIS plat_time() - timeoff
     CASE tk_openin: CASE tk_openout: CASE tk_openup:
     { LET s = strval(factor())
       LET n = chopen(s, c = tk_openout -> TRUE, c = tk_openup -> 2, FALSE)
@@ -1713,8 +1717,11 @@ AND doassign() BE
   IF c = ' ' DO c := nextc()
   IF c = '?' | c = '!' DO { ptr := ptr + 1; poke(c, intval(factor())); RETURN }
   UNLESS (ctab!c & c_namestart) ~= 0 DO error(4, "Mistake")
+  wholeok := TRUE                                      // (a() = ...: element gives the array, a 0)
   a := varref(TRUE)
+  wholeok := FALSE
   kind := vkind
+  UNLESS a DO { arrayassign(wholearr, kind); RETURN }
   c := 0%ptr
   IF c = ' ' DO c := nextc()
   IF c = '?' | c = '!' DO                              // X%?n= and X%!n=
@@ -1753,6 +1760,128 @@ AND doassign() BE
     ptr := ptr + 1
     store(a, kind, expr())
   }
+}
+
+// a() = v, w, ... (30/12/2026, as BASIC V): the elements in turn from the values (one value: every element),
+// or a() = b(), a copy of an array of the same size and kind. e is a's entry, ptr after its ()
+AND arrayassign(e, kind) BE
+{ LET b, n, cs, i = e!2, 1, cellsize(kind), 0
+  FOR d = 1 TO b!0 DO n := n * b!d
+  expect('=', 4, "Mistake")
+  { LET p = ptr
+    LET k = getname()
+    IF k & isarr & nextc() = ')' DO                    // a() = b()
+    { LET f = findentry(nbuf, k, FALSE)
+      LET c, m = 0, 1
+      UNLESS f & f!2 & k = kind DO error(14, "Array")
+      c := f!2
+      FOR d = 1 TO c!0 DO m := m * c!d
+      UNLESS m = n DO error(14, "Array")
+      ptr := ptr + 1
+      FOR j = 0 TO n - 1 DO
+      { LET src, dst = c + 1 + c!0 + j * cs, b + 1 + b!0 + j * cs
+        store(dst, kind, varvalue(src, kind))
+      }
+      RETURN
+    }
+    ptr := p
+  }
+  { LET v = expr()
+    IF etype = t_real DO v := rcopy(v)
+    TEST i = 0 & nextc() ~= ',' THEN                   // one value: all of them
+      FOR j = 0 TO n - 1 DO { LET t = etype; store(b + 1 + b!0 + j * cs, kind, v); etype := t }
+    ELSE IF i < n DO store(b + 1 + b!0 + i * cs, kind, v)
+    i := i + 1
+    UNLESS nextc() = ',' BREAK
+    ptr := ptr + 1
+  } REPEAT
+}
+
+// MID$(a$, p[, n]) = s$, LEFT$(a$[, n]) = s$, RIGHT$(a$[, n]) = s$ (30/12/2026, as BASIC V): a$'s characters
+// replaced in place by s$'s, as many as fit (and n at most); a$'s length doesn't change
+AND dosubassign(t) BE
+{ LET a, s, l, from, n = 0, 0, 0, 1, 255
+  a := varref(TRUE)
+  UNLESS vkind = k_str DO error(6, "Type mismatch")
+  IF t = tk_mids DO { comma(); from := intexpr() }
+  IF nextc() = ',' DO { ptr := ptr + 1; n := intexpr() }
+  expect(')', 27, "Missing )")
+  expect('=', 4, "Mistake")
+  s := strexpr()
+  l := a!0 -> (a!0)%0, 0
+  IF n > s%0 DO n := s%0
+  IF t = tk_rights DO { IF n > l DO n := l; from := l - n + 1 }
+  IF from < 1 DO from := 1
+  IF n > l - from + 1 DO n := l - from + 1
+  FOR i = 1 TO n DO (a!0)%(from + i - 1) := s%i
+}
+
+// TIME$ (30/12/2026), as the BBC Master's: "Wed,30 Dec 2026.14:31:00", a clock kept from plat_time() (there is
+// no calendar clock yet), from 1 Jan 2026 until TIME$ = sets it: "Www,dd Mmm yyyy.hh:mm:ss", or only the date
+// ("dd Mmm yyyy") or only the time ("hh:mm:ss"); a weekday given is ignored
+AND clknow(v) BE
+{ LET t = clksec + (plat_time() - clkcs) / 100
+  v!0, v!1 := clkday + t / 86400, t REM 86400
+}
+AND timestr() = VALOF
+{ LET v = VEC 1
+  LET s = tmpstr(24)
+  LET j, k, y, m, d = 0, 0, 0, 0, 0
+  clknow(v)
+  j := v!0 * 4 + 9728183                               // (datelib's FN_year, FN_month, FN_day)
+  k := (j REM 146097 & -4) + 3
+  y := j / 146097 * 100 + k / 1461 + ((k REM 1461 / 4 * 5 + 2) / 153 + 2) / 12 - 4800
+  m := ((k REM 1461 / 4 * 5 + 2) / 153 + 2) REM 12 + 1
+  d := (k REM 1461 / 4 * 5 + 2) REM 153 / 5 + 1
+  FOR i = 1 TO 3 DO s%i := "SunMonTueWedThuFriSat"%((v!0 + 3) REM 7 * 3 + i)
+  s%4 := ','
+  s%5, s%6, s%7 := '0' + d / 10, '0' + d REM 10, ' '
+  FOR i = 1 TO 3 DO s%(7 + i) := "JanFebMarAprMayJunJulAugSepOctNovDec"%((m - 1) * 3 + i)
+  s%11 := ' '
+  FOR i = 0 TO 3 DO { s%(15 - i) := '0' + y REM 10; y := y / 10 }
+  s%16 := '.'
+  { LET t = v!1
+    s%17, s%18, s%19 := '0' + t / 36000, '0' + t / 3600 REM 10, ':'
+    s%20, s%21, s%22 := '0' + t / 600 REM 6, '0' + t / 60 REM 10, ':'
+    s%23, s%24 := '0' + t REM 60 / 10, '0' + t REM 10
+  }
+  etype := t_str
+  RESULTIS s
+}
+AND clknum(s, i, n) = VALOF                             // n digits at i in s, or -1
+{ LET x = 0
+  FOR k = i TO i + n - 1 DO { UNLESS k <= s%0 & '0' <= s%k <= '9' RESULTIS -1; x := x * 10 + s%k - '0' }
+  RESULTIS x
+}
+AND settime(s) BE
+{ LET v = VEC 1
+  LET i, day, sec = 1, -1, -1
+  clknow(v)
+  IF s%0 >= 4 & s%4 = ',' DO i := 5                     // the weekday
+  IF i + 10 <= s%0 & s%(i + 2) = ' ' DO                  // dd Mmm yyyy
+  { LET d, y, m = clknum(s, i, 2), clknum(s, i + 7, 4), 0
+    FOR k = 0 TO 11 DO
+    { LET ok = TRUE
+      FOR c = 1 TO 3 UNLESS capitalch(s%(i + 2 + c)) = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC"%(k * 3 + c) DO ok := FALSE
+      IF ok DO m := k + 1
+    }
+    IF d < 1 | m = 0 | y < 0 DO error(0, "Bad date")
+    m := m - 3
+    IF m < 0 DO m, y := m + 12, y - 1
+    day := d + (153 * m + 2) / 5 + y * 365 + y / 4 - y / 100 + y / 400 - 678882
+    i := i + 11
+    IF i <= s%0 & s%i = '.' DO i := i + 1
+  }
+  IF i + 7 <= s%0 & s%(i + 2) = ':' & s%(i + 5) = ':' DO   // hh:mm:ss
+  { LET h, mi, se = clknum(s, i, 2), clknum(s, i + 3, 2), clknum(s, i + 6, 2)
+    IF h < 0 | h > 23 | mi < 0 | mi > 59 | se < 0 | se > 59 DO error(0, "Bad time")
+    sec := h * 3600 + mi * 60 + se
+    i := i + 8
+  }
+  IF day < 0 & sec < 0 | i <= s%0 DO error(0, "Bad time")
+  clkday := day >= 0 -> day, v!0
+  clksec := sec >= 0 -> sec, v!1
+  clkcs := plat_time()
 }
 
 // Where BASIC's memory lies in the data cache (21/12/2026). It is direct mapped, so two places a multiple of
@@ -1817,6 +1946,7 @@ AND basicmain() = VALOF
   GOTO lab_end
 
 lab_err:
+  wholeok := FALSE
   IF installing DO page, top, installing := instpage, insttop, FALSE   // (an error in INSTALL's file)
   tmpbase, calldepth, lsp := tmpvec, 0, 0
   asmsoft, vduneed := FALSE, 0
@@ -2796,7 +2926,7 @@ AND finddef(t) = VALOF
           FOR i = 2 TO n UNLESS 0%(p + i - 1) = pbuf!i DO { ok := FALSE; BREAK }
           IF ok & ~isalnum(0%(p + n)) DO
           { e := findentry(pbuf, 0, TRUE)
-            e!2, e!3 := p + n, l
+            e!2, e!3, e!4 := p + n, l, retparams(p + n)   // (e!4: the RETURN parameters)
             IF h DO h!0, h!1, h!2 := p0, ptr, e
             RESULTIS e
           }
@@ -2834,10 +2964,35 @@ AND poplocals(to) BE
 
 AND dolocal() BE
 { IF calldepth = 0 DO error(12, "Not LOCAL")
-  { LET a = varref(TRUE)
-    pushlocal(a, vkind)
+  { LET p, kind = ptr, 0
+    kind := getname()
+    TEST kind & isarr & nextc() = ')' THEN             // LOCAL a(): undimensioned until the PROC's DIM, and
+    { LET e = findentry(nbuf, kind, TRUE)             // the array before it back at the end (30/12/2026)
+      ptr := ptr + 1
+      pushlocal(e + 2, k_int)
+    }
+    ELSE { LET a = 0; ptr := p; a := varref(TRUE); pushlocal(a, vkind) }
     UNLESS nextc() = ',' RETURN
     ptr := ptr + 1
+  } REPEAT
+}
+
+// the DEF's parameters at p (after its name): a bit for each one marked RETURN
+AND retparams(p) = VALOF
+{ LET m, i, d = 0, 0, 0
+  WHILE 0%p = ' ' DO p := p + 1
+  UNLESS 0%p = '(' RESULTIS 0
+  p := p + 1
+  { WHILE 0%p = ' ' DO p := p + 1
+    IF 0%p = tk_return & i < 32 DO m := m | 1 << i
+    d := 0
+    UNTIL 0%p = 13 | d = 0 & (0%p = ',' | 0%p = ')') DO
+    { IF 0%p = '(' DO d := d + 1
+      IF 0%p = ')' DO d := d - 1
+      p := p + 1
+    }
+    UNLESS 0%p = ',' RESULTIS m
+    p, i := p + 1, i + 1
   } REPEAT
 }
 
@@ -2845,13 +3000,22 @@ AND dolocal() BE
 AND callproc(t) = VALOF
 { LET args = VEC maxargs
   LET types = VEC maxargs
+  LET raddr = VEC maxargs                              // RETURN parameters (30/12/2026): the caller's variable,
+  LET rkind = VEC maxargs                              // its kind, and the parameter's cells and kind
+  LET paddr = VEC maxargs
+  LET pkind = VEC maxargs
   LET e = finddef(t)
-  LET nargs, code, v = 0, 0, 0
+  LET nargs, code, v, rmask = 0, 0, 0, e!4
   LET rptr, rline, ls, fs, rs, ss, tb, ws = 0, 0, lsp, forsp, repsp, subsp, tmpbase, whilesp
   IF 0%ptr = '(' DO
   { ptr := ptr + 1
     { IF nargs >= maxargs DO error(31, "Arguments")
-      args!nargs := expr()
+      TEST (rmask >> nargs & 1) ~= 0 THEN              // a RETURN parameter's argument: a variable (made if new)
+      { raddr!nargs := varref(TRUE)
+        rkind!nargs := vkind
+        args!nargs := varvalue(raddr!nargs, vkind)
+      }
+      ELSE args!nargs := expr()
       IF etype = t_real DO args!nargs := rcopy(args!nargs)   // not a variable's cells: PROCa(B, A)
       types!nargs := etype
       nargs := nargs + 1
@@ -2868,7 +3032,9 @@ AND callproc(t) = VALOF
     ptr := ptr + 1
     { LET a = 0
       IF i >= nargs DO error(31, "Arguments")
+      IF nextc() = tk_return DO ptr := ptr + 1
       a := varref(TRUE)
+      paddr!i, pkind!i := a, vkind
       pushlocal(a, vkind)
       etype := types!i
       store(a, vkind, args!i)
@@ -2886,6 +3052,18 @@ AND callproc(t) = VALOF
   IF code = 0 DO longjump(errlev, endlab)              // the program ended inside it
   IF t = tk_fn & code ~= 2 DO error(7, "No FN")
   IF t = tk_proc & code ~= 1 DO error(13, "No PROC")
+  IF rmask DO                                          // the RETURN parameters' values, copied before the
+  { LET fv, ft = fnval, fntype                          // locals go back
+    FOR i = 0 TO nargs - 1 IF (rmask >> i & 1) ~= 0 DO
+    { LET x = varvalue(paddr!i, pkind!i)
+      TEST etype = t_real THEN x := rcopy(x)
+      ELSE IF etype = t_str DO { LET c = tmpstr(x%0); FOR j = 1 TO x%0 DO c%j := x%j; x := c }
+      args!i, types!i := x, etype
+    }
+    poplocals(ls)
+    FOR i = 0 TO nargs - 1 IF (rmask >> i & 1) ~= 0 DO { etype := types!i; store(raddr!i, rkind!i, args!i) }
+    fnval, fntype := fv, ft
+  }
   poplocals(ls)
   forsp, repsp, subsp, whilesp := fs, rs, ss, ws
   tmpbase := tb
@@ -3085,7 +3263,9 @@ AND execute() = VALOF
         CASE tk_report: outs(errmsg); ENDCASE
         CASE tk_input: doinput(); ENDCASE
         CASE tk_error: doerror(); ENDCASE
-        CASE tk_time: expect('=', 4, "Mistake"); timeoff := plat_time() - intexpr(); ENDCASE
+        CASE tk_time: IF 0%ptr = '$' DO { ptr := ptr + 1; expect('=', 4, "Mistake"); settime(strexpr()); ENDCASE }
+                      expect('=', 4, "Mistake"); timeoff := plat_time() - intexpr(); ENDCASE
+        CASE tk_mids: CASE tk_lefts: CASE tk_rights: dosubassign(c); ENDCASE
         CASE tk_list: dolist(); ENDCASE
         CASE tk_run: dorun(); LOOP
         CASE tk_new: donew(); longjump(errlev, endlab)

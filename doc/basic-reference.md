@@ -155,6 +155,7 @@ joins strings, and strings compare as their characters do.
 | `DATA a, b, ...` | values for `READ` | |
 | `DEF FNname(params)` ... `=value` | define a function; it returns with `=` | |
 | `DEF PROCname(params)` ... `ENDPROC` | define a procedure | |
+| `DEF PROCname(RETURN v, ...)` | a parameter marked `RETURN` gives its final value back to the caller's variable (an array element too; made if it doesn't exist), in a `FN` as well (30/12/2026) | V |
 | `DIM ...` | arrays, or bytes of memory (section 3) | |
 | `DRAW x,y` | a line to `x,y` (`PLOT 5`) | |
 | `END` | end the program | |
@@ -172,7 +173,9 @@ joins strings, and strings compare as their characters do.
 | `INPUT#c, v, ...` | read values `PRINT#` wrote | |
 | `INSTALL name$` | load a library: its `DEF PROC`s and `DEF FN`s are found by calls after the program's. Any of `LOAD`'s formats; with no extension, `name.bbc` if `name` isn't there. Put just below `HIMEM`, which is lowered past it; one already installed (by name) isn't loaded again; up to 8. `NEW`, `LOAD` and `CHAIN` drop them. `@lib$` is the card's `/LIB/` (30/12/2026) | R |
 | `[LET] v = e` | assign | |
-| `LOCAL v, ...` | make variables local to a `PROC` or `FN` | |
+| `LOCAL v, ...` | make variables local to a `PROC` or `FN`; `LOCAL a()` an array, undimensioned until the `PROC`'s `DIM`, the caller's back at the end (its memory isn't freed) | (`a()` V) |
+| `a() = v, w, ...` / `a() = v` / `a() = b()` | assign an array's elements in turn (row by row), set them all to one value, or copy an array of the same size and type (30/12/2026) | V |
+| `MID$(a$, p[, n]) = s$`, `LEFT$(a$[, n]) = s$`, `RIGHT$(a$[, n]) = s$` | replace characters of `a$` in place with `s$`'s, as many as fit (and `n` at most); `a$`'s length stays (30/12/2026) | V |
 | `MODE n` | change mode and clear the screen (section 7) | |
 | `MOVE x,y` | move the graphics cursor (`PLOT 4`) | |
 | `ON n GOTO a, b, ... [ELSE ...]` | go to the `n`th line number; `GOSUB` too | |
@@ -205,6 +208,7 @@ joins strings, and strings compare as their characters do.
 | `PAGE=a` | use the program at `a`, or an empty one there; the old one stays where it was (word-aligned; "Bad PAGE" outside BASIC's memory) |
 | `PTR#c=n` | move in a file; past the end, the file is extended with zeros |
 | `TIME=n` | set the clock |
+| `TIME$=s$` | set the date and time: `"Wed,30 Dec 2026.14:31:00"`, only the date (`"30 Dec 2026"`) or only the time (`"14:31:00"`); the weekday is ignored ("Bad time", "Bad date") |
 
 **`PRINT`'s items:**
 
@@ -293,6 +297,7 @@ give 0 and "". PS/2 keyboards only (the ROM's KM TEST KEY).
 | `HIMEM`, `LOMEM`, `PAGE`, `TOP` | the top of memory, the start of the variables, the program's start and end (byte addresses) |
 | `POINT(x,y)` | the colour of the pixel at `x,y`, or -1 off the screen |
 | `TIME` | centiseconds since it was set |
+| `TIME$` | the date and time as the BBC Master's, `"Wed,30 Dec 2026.14:31:00"`: kept by BASIC from 1 January 2026 until `TIME$=` sets it, as there is no calendar clock yet (30/12/2026) |
 | `USR a` | run machine code at word address `a`, giving its r1 (section 9) | 
 | `VPOS` | always 0 |
 

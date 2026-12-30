@@ -137,6 +137,15 @@ end), and a `PROC` or `FN` call's `DEF` (`finddef`, 09/12/2026: the name was rea
 call; a loop of procedure calls 27% fewer instructions). Text outside the program (the immediate line, `EVAL`'s) is never cached;
 an installed library's is (`incode`).
 
+**BASIC V additions (30/12/2026).** `RETURN` parameters: `retparams` reads the `DEF`'s parameter list for the
+ones marked, the call takes the caller's variable for each (`varref`, made if new), and after the body their values
+are copied, the locals put back (`poplocals`), then stored into the caller's variables. `LOCAL a()` pushes the
+array entry's block pointer as a local word (cleared, so `DIM` makes a new one; restored at the end; the new
+block isn't freed, as variables never move). `a() = ...`: `doassign` sets `wholeok`, and `element` gives the array
+(a 0 cell) when its subscripts are just `)`, so ordinary assignments pay two stores; `arrayassign` fills or copies.
+`MID$`, `LEFT$`, `RIGHT$` as statements are `dosubassign`. `TIME$` (`timestr`, `settime`) is a day number (MJD)
+and seconds, advanced by `plat_time()`; the conversions are `datelib`'s.
+
 **Libraries (`INSTALL`, 30/12/2026).** `doinstall` loads the file with `LOAD`'s code (`loadat`, all three formats) at a
 page 64 words above the variables, with `installing` set so that `clearvars` and `donew` leave the running program
 alone and an error puts `page` and `top` back; then moves the lines (and their end) to just below `HIMEM` and lowers
