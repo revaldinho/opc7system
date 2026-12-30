@@ -86,6 +86,7 @@ STATIC {
   oldb0 = -1; oldb1 = 0; escount = 0; timeoff = 0; seed = 12345
   clkday = 61041; clksec = 0; clkcs = 0                    // TIME$: a day (MJD), a second and plat_time() then
   wholeok = FALSE; wholearr = 0                            // a() = ... (doassign, element)
+  escoff = FALSE                                           // *ESC OFF: Esc is a key (27), not an Escape
   asmopt = 3; asmsoft = FALSE                              // the assembler's OPT; an undefined name is P% (pass 1)
   emptystr = 0
   dataline = 0; dataptr = 0                                // READ's place: its line, after its item
@@ -308,7 +309,7 @@ AND error(n, msg) BE
 // them, which would otherwise be read at the prompt as a second Escape (22/12/2026)
 AND escchk() BE
 { escount := escount + 1
-  IF (escount & 255) = 0 & plat_escape() DO { plat_flushkeys(); error(17, "Escape") }
+  IF (escount & 255) = 0 & plat_escape() & ~escoff DO { plat_flushkeys(); error(17, "Escape") }
 }
 
 // ---------------------------------------------------------------- temporary strings
@@ -1403,7 +1404,7 @@ AND rnd() = VALOF                                      // xorshift32
 // Micro (09/12/2026; the keyboard's Escape flag cleared with it)
 AND key(k) = VALOF
 { prow := 0                                            // (page mode: the keyboard read)
-  IF k = 27 DO { plat_escape(); error(17, "Escape") }
+  IF k = 27 DO { plat_escape(); UNLESS escoff DO error(17, "Escape") }   // (*ESC OFF: the flag cleared)
   // the editing keys (17/12/2026): from the ROM's codes, #x80 on: up, down, left, right, Home, End, Page Up,
   // Page Down, Insert, Delete, to the BBC's (136 left, 137 right, 138 down, 139 up) and Russell's (130-135)
   IF #x80 <= k <= #x89 RESULTIS (TABLE 139, 138, 136, 137, 130, 131, 132, 133, 134, 135)!(k - #x80)
@@ -1976,6 +1977,7 @@ lab_end:
     execute()
   }
   { vduneed := 0                                       // (an unfinished VDU sequence is dropped)
+    IF escoff DO { escoff := FALSE; plat_escape() }    // (*ESC OFF ends with the program)
     IF count DO newl()
     out('>')
     UNLESS readline() BREAK
@@ -2748,7 +2750,8 @@ AND asmtext(s, e) BE                                  // the statement's text fr
 }
 
 AND dorun() BE
-{ clearvars()
+{ joinlines()                                          // (lines typed with \ too)
+  clearvars()
   onerrptr := 0
   IF atend(page) DO longjump(errlev, endlab)           // no program
   curline := page
@@ -3912,12 +3915,50 @@ AND loadat(name, new) BE
   selectinput(old)
   endstream(loadscb)
   loadscb := 0
-  IF n > 0 & (acornprog(n) | z80prog(n)) RETURN
-  0%page, 0%(page + 1) := #xFF, #xFF                   // as text, from the start
-  top := page + 2
-  loadscb := plat_open(name, FALSE)
-  UNLESS loadscb DO error(214, "File not found")
-  textload(old)
+  TEST n > 0 & (acornprog(n) | z80prog(n)) THEN joinlines()
+  ELSE
+  { 0%page, 0%(page + 1) := #xFF, #xFF                 // as text, from the start
+    top := page + 2
+    loadscb := plat_open(name, FALSE)
+    UNLESS loadscb DO error(214, "File not found")
+    textload(old)
+    joinlines()
+  }
+}
+
+// Russell's line continuation (30/12/2026): a line ending in \ (outside strings, REM, DATA and assembler)
+// whose next line starts with \ is one line with it, joined here as the program is loaded or run: the second
+// line's number goes, and LIST and SAVE show them joined
+AND joinlines() BE
+{ LET l, inasm = page, FALSE
+  UNTIL atend(l) DO
+  { LET k = linelen(l)
+    LET n = l + k
+    LET e, q, x = k - 2, FALSE, FALSE
+    FOR i = 3 TO k - 2 DO
+    { LET c = 0%(l + i)
+      TEST c = '"' THEN q := ~q
+      ELSE UNLESS q DO
+      { IF c = tk_rem | c = tk_data DO x := TRUE
+        IF c = '[' DO inasm := TRUE
+        IF c = ']' DO inasm := FALSE
+      }
+    }
+    WHILE e >= 3 & 0%(l + e) = ' ' DO e := e - 1
+    TEST ~q & ~x & ~inasm & e >= 3 & 0%(l + e) = 92 & ~atend(n) THEN
+    { LET j, m = 3, linelen(n)
+      WHILE j < m - 1 & 0%(n + j) = ' ' DO j := j + 1
+      TEST 0%(n + j) = 92 THEN
+      { LET len = e + (m - j - 1)                      // line 1 to before its \, line 2 after its \, and 13
+        IF len > 255 DO error(0, "Line too long")
+        movedown(n + j + 1, l + e, top - (n + j + 1))
+        top := top - (n + j + 1 - (l + e))
+        0%(l + 2) := len
+      }
+      ELSE l := n
+    }
+    ELSE l := n
+  }
 }
 
 // the n bytes at page as the BBC Micro's tokenised program, made ours: FALSE if they aren't one
@@ -4107,6 +4148,12 @@ AND star(s) BE
   ELSE TEST compstring(w, "CDIR") = 0 THEN
   { IF arg%0 = 0 DO error(220, "Syntax")
     UNLESS plat_mkdir(arg) DO fileerror()
+  }
+  ELSE TEST compstring(w, "ESC") = 0 THEN              // *ESC OFF, *ESC ON (as Russell's BASICs, 30/12/2026)
+  { FOR k = 1 TO arg%0 DO arg%k := capitalch(arg%k)
+    TEST compstring(arg, "OFF") = 0 THEN escoff := TRUE
+    ELSE TEST compstring(arg, "ON") = 0 THEN { escoff := FALSE; plat_escape() }
+    ELSE error(220, "Syntax")
   }
   ELSE TEST compstring(w, "FX") = 0 THEN               // the BBC Micro's OS settings: *FX 19 waits for
   { LET n, k = 0, 1                                    // the vertical blanking (22/12/2026), the rest

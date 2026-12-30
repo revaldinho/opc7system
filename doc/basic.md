@@ -146,6 +146,11 @@ block isn't freed, as variables never move). `a() = ...`: `doassign` sets `whole
 `MID$`, `LEFT$`, `RIGHT$` as statements are `dosubassign`. `TIME$` (`timestr`, `settime`) is a day number (MJD)
 and seconds, advanced by `plat_time()`; the conversions are `datelib`'s.
 
+**Line continuation and `*ESC` (30/12/2026).** `joinlines`, after a load and at `RUN`, joins a line ending in
+`\` (outside strings, `REM`, `DATA` and `[`...`]`) to a next line starting with `\`, so the interpreter never
+sees them and pays nothing. `escoff` (`*ESC OFF`) skips `escchk`'s Escape and lets `key` give 27; the flag is
+cleared by reading it, and `*ESC ON` and the prompt clear it too, so a 27 typed meanwhile isn't a late Escape.
+
 **Libraries (`INSTALL`, 30/12/2026).** `doinstall` loads the file with `LOAD`'s code (`loadat`, all three formats) at a
 page 64 words above the variables, with `installing` set so that `clearvars` and `donew` leave the running program
 alone and an error puts `page` and `top` back; then moves the lines (and their end) to just below `HIMEM` and lowers

@@ -75,6 +75,11 @@ a numbered line then leaves no room). Keywords of theirs that this BASIC hasn't 
 `MOUSE`, `CIRCLE`, `EXIT`...) load as plain words: the program lists as it was, but stops with an error when it
 reaches one.
 
+Their line continuation works (30/12/2026): a line ending in `\` whose next line starts with `\` is one
+statement. The two are joined into one line (the second's number goes) when the program is loaded or run, so
+`LIST` and `SAVE` then show them joined ("Line too long" past 255 bytes). `\` in strings, `REM`, `DATA` and
+assembler (a comment there) is left alone.
+
 **Star commands**, at the start of a statement (`*CAT`), or from a string with `OSCLI`:
 
 | Command | |
@@ -83,6 +88,7 @@ reaches one.
 | `*CDIR name` | make a directory |
 | `*DELETE name` | delete a file or an empty directory |
 | `*RENAME from to` | rename a file or directory, or move it to another directory |
+| `*ESC OFF`, `*ESC ON` | Esc is a key (`GET` gives 27) / an Escape again; back on at the `>` prompt (R) |
 | `*FX 19` | wait for the start of the next vertical blanking (the frame's flyback), as on the BBC Micro |
 | `*FX ...` (others), `*REFRESH` | accepted, do nothing |
 

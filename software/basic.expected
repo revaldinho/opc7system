@@ -1024,6 +1024,22 @@ File not found at line 30
 
 No such FN/PROC
 >NEW
+>10 A$ = "one" + \
+>20 \   "two" + \
+>30 \ "three"
+>40 PRINT A$
+>RUN
+onetwothree
+>LIST
+   10A$ = "one" +    "two" +  "three"
+   40PRINT A$
+>*ESC OFF
+>*ESC ON
+>*esc off
+>*ESC
+
+Syntax
+>NEW
 >A=1:A$="s":SWAP A,A$
 
 Type mismatch

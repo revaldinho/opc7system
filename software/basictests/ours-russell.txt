@@ -35,3 +35,14 @@ NEW
 RUN
 NEW
 PRINT FNlib2
+NEW
+10 A$ = "one" + \
+20 \   "two" + \
+30 \ "three"
+40 PRINT A$
+RUN
+LIST
+*ESC OFF
+*ESC ON
+*esc off
+*ESC

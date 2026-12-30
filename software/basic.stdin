@@ -411,6 +411,17 @@ RUN
 NEW
 PRINT FNlib2
 NEW
+10 A$ = "one" + \
+20 \   "two" + \
+30 \ "three"
+40 PRINT A$
+RUN
+LIST
+*ESC OFF
+*ESC ON
+*esc off
+*ESC
+NEW
 A=1:A$="s":SWAP A,A$
 A%=1:SWAP A$,A%
 DIM P(2),Q%(2):SWAP P(),Q%()
