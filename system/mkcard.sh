@@ -36,8 +36,8 @@ for f in ClockSP5/ClockSP5.bas:CLOCKSP5.BAS StarDotBMs/RStextBM.bas:RSTEXTBM.BAS
   if [ -e $extras/${f%%:*} ]; then cp $extras/${f%%:*} $out/${f#*:}; else echo "mkcard.sh: no $extras/${f%%:*}, left out"; fi
 done
 rm -rf "$out/BBC"; mkdir -p "$out/BBC"
-for g in BBC-BASIC-examples AgonLight BBC-BASIC-jgh; do
-  if [ -d $extras/$g ]; then cp $extras/$g/* $out/BBC/; else echo "mkcard.sh: no $extras/$g, left out"; fi
+for g in BBC-BASIC-examples BBC-BASIC-console-edition AgonLight BBC-BASIC-jgh; do
+  if [ -d $extras/$g ]; then cp -r $extras/$g/* $out/BBC/; else echo "mkcard.sh: no $extras/$g, left out"; fi
 done
 ( cd $out; ls -l *.BIN *.BAS *.bas SIAL CG PCW BBC 2>/dev/null | awk '/:$/ {print} /^-/ {print "  " $9, $5}' )
 echo "mkcard.sh: copy $out's files to the card's root"
