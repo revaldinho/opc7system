@@ -1,4 +1,4 @@
-# OPC7 BASIC: reference guide (12/12/2026; colours and modes 22/12/2026)
+# OPC7 BASIC: reference guide (12/12/2026; colours and modes 22/12/2026; libraries, BASIC V and Russell additions 30/12/2026)
 
 OPC7 BASIC is a BBC BASIC II -like language with additions from later BBC BASICs, so that many programs
 written for the BBC Micro, the Master, RISC OS, BBC BASIC for Windows, the Z80 under CP/M and the Agon Light run on it.
@@ -88,6 +88,7 @@ assembler (a comment there) is left alone.
 | `*CDIR name` | make a directory |
 | `*DELETE name` | delete a file or an empty directory |
 | `*RENAME from to` | rename a file or directory, or move it to another directory |
+| `*TIMER ms` | `ON TIME`'s period, 10 ms on (250 at first; centiseconds, so rounded down to 10 ms) (R) |
 | `*ESC OFF`, `*ESC ON` | Esc is a key (`GET` gives 27) / an Escape again; back on at the `>` prompt (R) |
 | `*FX 19` | wait for the start of the next vertical blanking (the frame's flyback), as on the BBC Micro |
 | `*FX ...` (others), `*REFRESH` | accepted, do nothing |
@@ -186,6 +187,7 @@ joins strings, and strings compare as their characters do.
 | `MOVE x,y` | move the graphics cursor (`PLOT 4`) | |
 | `ON n GOTO a, b, ... [ELSE ...]` | go to the `n`th line number; `GOSUB` too | |
 | `ON ERROR ...` / `ON ERROR OFF` | statements to run on an error / back to reporting errors | |
+| `ON TIME ... : RETURN` / `ON TIME OFF` | statements to run every 250 ms (`*TIMER`), as a `GOSUB`, between statements: not during `GET`, `INPUT`, `WAIT` or the assembler, and not again until their `RETURN`; `ON TIME LOCAL` in a `PROC` or `FN`, the one before back at its end; off at `RUN` and at the prompt (30/12/2026) | R |
 | `ON` / `OFF` | show / hide the text cursor | R |
 | `WAIT n` / `WAIT` | wait `n` centiseconds / about a frame (2) | R |
 | `OSCLI s$` | a star command from a string | |
@@ -214,7 +216,7 @@ joins strings, and strings compare as their characters do.
 | `PAGE=a` | use the program at `a`, or an empty one there; the old one stays where it was (word-aligned; "Bad PAGE" outside BASIC's memory) |
 | `PTR#c=n` | move in a file; past the end, the file is extended with zeros |
 | `TIME=n` | set the clock |
-| `TIME$=s$` | set the date and time: `"Wed,30 Dec 2026.14:31:00"`, only the date (`"30 Dec 2026"`) or only the time (`"14:31:00"`); the weekday is ignored ("Bad time", "Bad date") |
+| `TIME$=s$` | set the date and time: `"Wed,30 Dec 2026.14:31:00"`, only the date (`"30 Dec 2026"`) or only the time (`"14:31:00"`); the weekday is ignored ("Bad time", "Bad date") (M) |
 
 **`PRINT`'s items:**
 
@@ -303,7 +305,7 @@ give 0 and "". PS/2 keyboards only (the ROM's KM TEST KEY).
 | `HIMEM`, `LOMEM`, `PAGE`, `TOP` | the top of memory, the start of the variables, the program's start and end (byte addresses) |
 | `POINT(x,y)` | the colour of the pixel at `x,y`, or -1 off the screen |
 | `TIME` | centiseconds since it was set |
-| `TIME$` | the date and time as the BBC Master's, `"Wed,30 Dec 2026.14:31:00"`: kept by BASIC from 1 January 2026 until `TIME$=` sets it, as there is no calendar clock yet (30/12/2026) |
+| `TIME$` | the date and time as the BBC Master's, `"Wed,30 Dec 2026.14:31:00"`: kept by BASIC from 1 January 2026 until `TIME$=` sets it, as there is no calendar clock yet (30/12/2026) (M) |
 | `USR a` | run machine code at word address `a`, giving its r1 (section 9) | 
 | `VPOS` | always 0 |
 
@@ -461,7 +463,7 @@ An error stops the program and prints its message and line, unless `ON ERROR` is
 
 | Number | Message |
 |---|---|
-| 0 | errors without a number: "No room", "STOP", "Bad PAGE", "Bad HIMEM", "Bad LOMEM", "Silly", "Line too long", "Bad line numbers", "Out of range", "Not BBC BASIC II", "Can't open the file", "Not open for reading", "Not open for writing", "Bad address", "CALL parameters not supported", "OS... not supported", and the assembler's: "Bad mnemonic", "Bad operand", "Bad predicate", "Register expected" |
+| 0 | errors without a number: "No room", "STOP", "Bad PAGE", "Bad HIMEM", "Bad LOMEM", "Silly", "Line too long", "Bad line numbers", "Too many libraries" (`INSTALL`: 8 at most), "Bad time", "Bad date", "Out of range", "Not BBC BASIC II", "Can't open the file", "Not open for reading", "Not open for writing", "Bad address", "CALL parameters not supported", "OS... not supported", and the assembler's: "Bad mnemonic", "Bad operand", "Bad predicate", "Register expected" |
 | 4 | Mistake |
 | 5 | Missing , |
 | 6 | Type mismatch |
@@ -524,7 +526,11 @@ An error stops the program and prints its message and line, unless `ON ERROR` is
 - No sound: `SOUND` and `ENVELOPE` are checked, then ignored.
 - `TRACE` is ignored, and on the Tang Nano so is `COLOUR c` with `c` below 128. `VPOS` is always 0, and `INKEY` with a number below -128 always 0.
 - `CALL` takes no parameter list after the address.
-- No `$` or `|` indirection. `LEFT$` and `RIGHT$` need their second argument.
+- No `$` or `|` indirection. The functions `LEFT$` and `RIGHT$` need their second argument (their assignment forms don't).
+- From R. T. Russell's later BASICs: no 64-bit `%%` variables, `]` indirection, `PTR()` of arrays, array slices,
+  `SUM`, `EXIT`, `<<<`, `MOD=` or `PRIVATE`, and `FN` and `PROC` names can't end in `$`, `%` or `&`. His `bigint` library
+  (and `bigdemo`) therefore doesn't run, nor `datelib`'s `FN_date$`; its other functions do. `ON TIME`'s events
+  aren't queued: those falling due while its handler runs give one more call, after its `RETURN`.
 - A BBC program's 6502 or Z80 assembler, its MOS calls, and its `?&FE..` hardware accesses won't work. The
   6845's screen start (`?&FE00`, `?&FE01`) can be set with `VDU 23,0` instead. The display doesn't wrap at the
   screen's end as the BBC's does: below it is the next screen's memory, which a program that moves the screen

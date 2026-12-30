@@ -87,6 +87,8 @@ STATIC {
   clkday = 61041; clksec = 0; clkcs = 0                    // TIME$: a day (MJD), a second and plat_time() then
   wholeok = FALSE; wholearr = 0                            // a() = ... (doassign, element)
   escoff = FALSE                                           // *ESC OFF: Esc is a key (27), not an Escape
+  ontptr = 0; ontline = 0; ontnext = 0; ontcs = 25; ontsub = -1   // ON TIME: its text, when, how often (cs), its GOSUB level
+  stepmask = 255                                           // stepchk's: 15 with ON TIME (it looks at TIME more often)
   asmopt = 3; asmsoft = FALSE                              // the assembler's OPT; an undefined name is P% (pass 1)
   emptystr = 0
   dataline = 0; dataptr = 0                                // READ's place: its line, after its item
@@ -310,6 +312,21 @@ AND error(n, msg) BE
 AND escchk() BE
 { escount := escount + 1
   IF (escount & 255) = 0 & plat_escape() & ~escoff DO { plat_flushkeys(); error(17, "Escape") }
+}
+
+// the same between statements (the next line, GOTO, NEXT, UNTIL), where ON TIME's statements may run too
+// (30/12/2026, as Russell's BASICs): as a GOSUB, until their RETURN; not again until then
+AND stepchk() BE
+{ escount := escount + 1
+  IF (escount & stepmask) = 0 DO
+  { IF (escount & 255) = 0 & plat_escape() & ~escoff DO { plat_flushkeys(); error(17, "Escape") }
+    IF ontptr & ontsub < 0 & plat_time() - ontnext >= 0 DO
+    { ontnext := plat_time() + ontcs
+      ontsub := subsp
+      pushsub()
+      ptr, curline := ontptr, ontline
+    }
+  }
 }
 
 // ---------------------------------------------------------------- temporary strings
@@ -1947,7 +1964,7 @@ AND basicmain() = VALOF
   GOTO lab_end
 
 lab_err:
-  wholeok := FALSE
+  wholeok, ontsub := FALSE, -1
   IF installing DO page, top, installing := instpage, insttop, FALSE   // (an error in INSTALL's file)
   tmpbase, calldepth, lsp := tmpvec, 0, 0
   asmsoft, vduneed := FALSE, 0
@@ -1968,6 +1985,7 @@ lab_err:
 lab_end:
   tmpbase, calldepth, lsp := tmpvec, 0, 0
   onerrptr := 0                                        // back at the prompt: the default handler (as Brandy)
+  ontptr, ontsub, stepmask := 0, -1, 255             // and no ON TIME
   IF startarg DO                                       // BASIC name: CHAIN name
   { LET s = startarg
     startarg := 0
@@ -2067,7 +2085,7 @@ AND dogoto(n) BE
     h!0, h!1 := n, l
   }
   curline, ptr := l, l + 3
-  escchk()
+  stepchk()
 }
 
 AND linearg() = VALOF                                  // a line number (token) or an expression
@@ -2293,7 +2311,7 @@ AND donext() BE
     }
     IF e!3 >= 0 & v <= e!2 | e!3 < 0 & v >= e!2 DO
     { ptr, curline := e!4, e!5
-      escchk()
+      stepchk()
       RETURN
     }
     forsp := forsp - 1
@@ -2408,6 +2426,22 @@ AND doon() BE                                          // ON ERROR, ON n GOTO/GO
     TEST nextc() = tk_off THEN onerrptr := 0
     ELSE onerrptr, onerrline := ptr, curline
     toeol()
+    RETURN
+  }
+  IF nextc() = tk_time DO                              // ON TIME [LOCAL] ... : RETURN, ON TIME OFF (30/12/2026)
+  { ptr := ptr + 1
+    IF nextc() = tk_local DO
+    { IF calldepth = 0 DO error(12, "Not LOCAL")
+      ptr := ptr + 1
+      pushlocal(@ontptr, k_int); pushlocal(@ontline, k_int)
+    }
+    TEST nextc() = tk_off THEN { ptr := ptr + 1; ontptr := 0 }
+    ELSE
+    { TEST curline = 0 THEN ontptr := 0                // (not from the prompt: that line goes)
+      ELSE { ontptr, ontline := ptr, curline; ontnext := plat_time() + ontcs }
+      toeol()
+    }
+    stepmask := ontptr -> 15, 255
     RETURN
   }
   IF endofstmt(nextc()) DO { plat_cursor(TRUE); RETURN }   // ON alone: the cursor shown (16/12/2026)
@@ -2579,13 +2613,16 @@ AND doauto() BE
 // is pred<<28 | op<<24 | dst<<20 | src<<16 | imm. .label sets a variable to P%; OPT n (1 list, 2 errors,
 // 4 store at O%); EQUD; EQUS (four characters a word, the last padded with 0s); \ or ; a comment.
 AND assemble() BE
-{ asmopt := 3
+{ LET os = ontsub
+  asmopt := 3
+  ontsub := maxsub + 1                                 // (no ON TIME in the assembler's lines; an error clears it)
   { LET c = nextc()
-    IF c = ']' DO { ptr := ptr + 1; RETURN }
+    IF c = ']' DO { ptr := ptr + 1; BREAK }
     TEST c = ':' THEN ptr := ptr + 1
-    ELSE TEST c = 13 THEN { UNLESS nextline() RETURN }   // (the immediate line: its end ends the assembly)
+    ELSE TEST c = 13 THEN { UNLESS nextline() BREAK }   // (the immediate line: its end ends the assembly)
     ELSE asmstmt()
   } REPEAT
+  ontsub := os
 }
 
 AND asmword(w) BE
@@ -2753,6 +2790,7 @@ AND dorun() BE
 { joinlines()                                          // (lines typed with \ too)
   clearvars()
   onerrptr := 0
+  ontptr, ontsub, stepmask := 0, -1, 255
   IF atend(page) DO longjump(errlev, endlab)           // no program
   curline := page
   ptr := page + 3
@@ -3088,7 +3126,7 @@ AND nextline() = VALOF                                 // to the next program li
   l := curline + linelen(curline)
   IF atend(l) RESULTIS FALSE
   curline, ptr := l, l + 3
-  escchk()
+  stepchk()
   RESULTIS TRUE
 }
 
@@ -3195,7 +3233,7 @@ AND execute() = VALOF
           IF repsp = 0 DO error(43, "No REPEAT")
           TEST v = 0 THEN
           { ptr, curline := repstk!(2 * repsp - 2), repstk!(2 * repsp - 1)
-            escchk()
+            stepchk()
             LOOP
           }
           ELSE repsp := repsp - 1
@@ -3212,6 +3250,7 @@ AND execute() = VALOF
           IF subsp = 0 DO error(38, "No GOSUB")
           subsp := subsp - 1
           ptr, curline := substk!(2 * subsp), substk!(2 * subsp + 1)
+          IF subsp = ontsub DO { ontsub := -1; LOOP }   // (ON TIME's RETURN: to a statement's start)
           ENDCASE
         CASE tk_on: doon(); LOOP
         CASE tk_off: plat_cursor(FALSE); ENDCASE         // the cursor hidden (16/12/2026)
@@ -4154,6 +4193,12 @@ AND star(s) BE
     TEST compstring(arg, "OFF") = 0 THEN escoff := TRUE
     ELSE TEST compstring(arg, "ON") = 0 THEN { escoff := FALSE; plat_escape() }
     ELSE error(220, "Syntax")
+  }
+  ELSE TEST compstring(w, "TIMER") = 0 THEN            // *TIMER ms: ON TIME's period (10 ms on; 250 at first)
+  { LET n, k = 0, 1
+    WHILE k <= arg%0 & isdigit(arg%k) DO { n := 10 * n + arg%k - '0'; k := k + 1 }
+    IF arg%0 = 0 | k <= arg%0 DO error(220, "Syntax")
+    ontcs := n < 10 -> 1, n / 10
   }
   ELSE TEST compstring(w, "FX") = 0 THEN               // the BBC Micro's OS settings: *FX 19 waits for
   { LET n, k = 0, 1                                    // the vertical blanking (22/12/2026), the rest

@@ -151,6 +151,14 @@ and seconds, advanced by `plat_time()`; the conversions are `datelib`'s.
 sees them and pays nothing. `escoff` (`*ESC OFF`) skips `escchk`'s Escape and lets `key` give 27; the flag is
 cleared by reading it, and `*ESC ON` and the prompt clear it too, so a 27 typed meanwhile isn't a late Escape.
 
+**`ON TIME` (30/12/2026).** The places that end a statement and go on elsewhere (`nextline`, `dogoto`, `NEXT`,
+`UNTIL`) call `stepchk`, not `escchk`; it looks at the Escape flag every 256th time as before, and, with `ON TIME`
+set, at `TIME` every 16th (`stepmask`). When `ontnext` has passed it pushes a `GOSUB` frame and goes to the
+handler's text; `ontsub`, that frame's level, keeps it from starting again until the `RETURN` that pops it,
+which goes on with `LOOP` (the frame is a statement's start, not a `GOSUB`'s end). The assembler sets `ontsub`
+beyond any level while it runs, as its `nextline` is no statement boundary. `ON TIME LOCAL` pushes `ontptr` and
+`ontline` as local words.
+
 **Libraries (`INSTALL`, 30/12/2026).** `doinstall` loads the file with `LOAD`'s code (`loadat`, all three formats) at a
 page 64 words above the variables, with `installing` set so that `clearvars` and `donew` leave the running program
 alone and an error puts `page` and `top` back; then moves the lines (and their end) to just below `HIMEM` and lowers
