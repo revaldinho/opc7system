@@ -1928,15 +1928,16 @@ AND settime(s) BE
 // 4096 words apart (8192 on the ULX3S) share a line and push each other out of it. The statics, the stack and
 // the start of the program's memory are used all the time, and where they fall changes with BASIC's size: with
 // the stack on the statics, integer loops ran at half speed. So start() puts them apart, whatever the
-// addresses: the stack from 128 words after the statics (modulo 4096), the program from 768 after them.
+// addresses: the stack from 128 words after the statics (modulo 8192, the ULX3S's data cache and a multiple of the
+// Tang Nano's), the program from 768 after them.
 AND start() = VALOF                                  // (mid-file: the native build's Cintcode calls reach +-32K bytes)
 { LET a = @page                                      // (the first static; about 110 words of them)
   RESULTIS deeper(a + 128)
 }
-AND deeper(want) = VALOF                             // basicmain with its frames from want on, modulo 4096
+AND deeper(want) = VALOF                             // basicmain with its frames from want on, modulo 8192
 { LET v = VEC 28                                     // (a frame is under 64 words, so none steps over the place)
   LET k = plat_align(v, want)
-  RESULTIS 0 < k <= 4096 - 64 -> deeper(want), basicmain()
+  RESULTIS 0 < k <= 8192 - 64 -> deeper(want), basicmain()
 }
 AND basicmain() = VALOF
 { LET mem, words = 0, 0

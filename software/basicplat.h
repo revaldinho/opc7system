@@ -21,7 +21,8 @@ LET plat_init() BE
   plat_tramp!2 := #x1BFF0002                  // ld pc, pc, 2     (the code returns through r13 to JB_BCPL)
 }
 AND plat_memsize() = maxvec() - plat_reserve  // the words BASIC can have, after its other vectors
-AND plat_align(a, b) = (b - a) & 4095         // the words from a to the next place that shares b's cache line
+AND plat_align(a, b) = (b - a) & 8191         // the words from a to the next place that shares b's cache line
+                                               // (8192: the ULX3S's data cache; a multiple of the Tang Nano's 4096)
 AND plat_time() = sys(Sys_cputime) / 10       // centiseconds
 AND plat_rtcget(v) = rtcget(v)                  // the calendar clock (devices.b: the ULX3S's): FALSE if none, or not set
 AND plat_rtcset(v) = rtcset(v)

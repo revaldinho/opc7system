@@ -255,16 +255,16 @@ targets for speeding BASIC up come from it.
 **Placement in the data cache (21/12/2026).** The data cache is direct mapped, so places a multiple of 4096
 words apart (8192 on the ULX3S) push each other out of it. When BASIC grew by 300 words its stack came to lie on
 its statics that way, and integer loops ran at half speed. `start()` now sets the stack 128 words after the
-statics and the program's memory 768 words after them, modulo 4096, whatever BASIC's size and address
+statics and the program's memory 768 words after them, modulo 4096 (8192 since 30/12/2026, below), whatever BASIC's size and address
 (`deeper`, `plat_align`). ClockSP5 on the boards with this and the real arithmetic on the multiply/divide
 unit: CG 211 on the Tang Nano and 179 on the ULX3S (SIAL 126 and 110).
 
-*An idea not yet tried (30/12/2026):* the alignment is modulo 4096, the Tang Nano's data cache, but the ULX3S's is
-8192 words. With the calendar clock (BASIC and the library a little larger) ClockSP5's Real FOR loop fell from
-259.5 to 213.0 and its Variant FOR loop from 138.8 to 123.5 on the ULX3S with CG (the whole 180.2 to 175.5), the
-other boards and builds level, and searching `basic.order` again changed nothing; in simulation the same loop typed
-in was no slower. A clash in the ULX3S's data cache is likely: aligning to the board's own data cache size
-(`plat_align`) might bring the loops back.
+*Modulo 8192 (30/12/2026):* the alignment was modulo 4096, the Tang Nano's data cache, but the ULX3S's is 8192
+words. With the calendar clock (BASIC and the library a little larger) ClockSP5's Real FOR loop fell from 259.5 to
+213.0 and its Variant FOR loop from 138.8 to 123.5 on the ULX3S with CG (the whole 180.2 to 175.5), which searching
+`basic.order` again didn't change. `plat_align` and `deeper` now work modulo 8192 (a multiple of 4096, so right for
+both): the loops 259.0 and 138.8, ClockSP5 on the ULX3S CG 182.4, the others level (Tang CG 220.7, SIAL 149.1;
+ULX3S SIAL 119.4).
 
 **Placement in the instruction cache (21/12/2026).** The Tang Nano's instruction cache has 4K words in two ways, so
 of three lines a multiple of 2048 words apart that a loop needs, one is always being fetched again. BASIC's busy
