@@ -134,7 +134,16 @@ precedence-climbing loop (`exprp`, the levels in `optab`). Two caches, keyed by 
 program's text and emptied whenever the variables are cleared (any change to the program, `RUN`,
 `CLEAR`): a name's variable (`varref`), where a false `IF` goes on (its `ELSE` or the line's
 end), and a `PROC` or `FN` call's `DEF` (`finddef`, 09/12/2026: the name was read and looked up at every
-call; a loop of procedure calls 27% fewer instructions). Text outside the program (the immediate line, `EVAL`'s) is never cached. Errors are a `longjump` to
+call; a loop of procedure calls 27% fewer instructions). Text outside the program (the immediate line, `EVAL`'s) is never cached;
+an installed library's is (`incode`).
+
+**Libraries (`INSTALL`, 30/12/2026).** `doinstall` loads the file with `LOAD`'s code (`loadat`, all three formats) at a
+page 64 words above the variables, with `installing` set so that `clearvars` and `donew` leave the running program
+alone and an error puts `page` and `top` back; then moves the lines (and their end) to just below `HIMEM` and lowers
+`HIMEM` past them. `finddef` searches the program and then each library (`libs`); the libraries lie from `liblo` to
+`libtop`. The immediate line's buffer, which the loaders use, is kept and put back. `donew` drops the libraries and
+gives `HIMEM` back if it is still where `INSTALL` left it.
+ Errors are a `longjump` to
 the top level, which runs the `ON ERROR` statements, or reports the error and returns to the prompt.
 
 **Files.** A file's name is the card's, from the CLI's current directory (from the root if it starts

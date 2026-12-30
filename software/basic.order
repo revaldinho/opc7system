@@ -8,7 +8,8 @@
 # routines: in simulation 1.02 (SIAL) and 1.04 (CG) on the Tang Nano, the Variant loops 1.16 and 1.36 with CG.
 # Searched again 23/12/2026 (score 35.1, was 42.1) after reading numbers moved to pdig, pfold and the ROM's realnorm:
 # in simulation 1.03 (SIAL) and 1.02 (CG) on the Tang Nano; ClockSP5 on it SIAL 131.9 (128.3 with the old list).
-tokenise doprint pushsub varvalue rhorn edline radd varref mkreal dogoto element parsenum matchkw
-compare rv donext rint substr binop poplocals nextline scrch out rcmp expr doif execute expect exprp
-doassign nextc numcell rmul intval factor ed_show realstr rk intexpr escchk newtmp store callproc
-getname clearvars
+# Searched again 30/12/2026 (score 35.8, was 46.0) after VDU 5 and INSTALL: in simulation 1.05 (SIAL) and 1.03 (CG) on the Tang Nano.
+binop factor numcell scrch exprp matchkw clearvars pushsub finddef compare rv nextc edline tokenise
+callproc expect cellsize newtmp poplocals dogoto doassign radd donext nextline expr rint intval
+element rmul mkreal store intexpr escchk varref out execute doif ed_show realstr rhorn doprint
+varvalue parsenum substr rcmp

@@ -71,7 +71,7 @@ These are mostly typed at the prompt, but most can be used in a program too.
 
 Programs from R. T. Russell's later BASICs (for Windows, SDL, the console) load too (16/12/2026). Their
 lines often have no numbers: each is given the number after the line before's, from 1 ("Bad line numbers" if
-a numbered line then leaves no room). Keywords of theirs that this BASIC hasn't (`INSTALL`, `SYS`,
+a numbered line then leaves no room). Keywords of theirs that this BASIC hasn't (`SYS`,
 `MOUSE`, `CIRCLE`, `EXIT`...) load as plain words: the program lists as it was, but stops with an error when it
 reaches one.
 
@@ -111,7 +111,8 @@ comes from its last character:
 | `name$` | string |
 
 `A%` to `Z%` and `@%` always exist, and keep their values through `RUN`, `CLEAR`, `NEW` and `LOAD`.
-`@%` sets how `PRINT` shows numbers, as on the BBC Micro. Other variables are created by assigning
+`@%` sets how `PRINT` shows numbers, as on the BBC Micro. `@lib$` is the folder for libraries, `/LIB/` (as
+Russell's, for `INSTALL @lib$+"name"`). Other variables are created by assigning
 to them: using one first gives "No such variable".
 
 **Arrays.** `DIM A(10)`, `DIM B%(3,4)`, `DIM N$(20)`: each subscript from 0 to the size given, up to
@@ -169,6 +170,7 @@ joins strings, and strings compare as their characters do.
 | `INPUT [prompt] v, ...` | read values typed; prompts as `PRINT`'s, including `TAB(x,y)`, `SPC` and `'` | (`TAB` M) |
 | `INPUT LINE [prompt] v$` | read a whole line, commas and spaces included | |
 | `INPUT#c, v, ...` | read values `PRINT#` wrote | |
+| `INSTALL name$` | load a library: its `DEF PROC`s and `DEF FN`s are found by calls after the program's. Any of `LOAD`'s formats; with no extension, `name.bbc` if `name` isn't there. Put just below `HIMEM`, which is lowered past it; one already installed (by name) isn't loaded again; up to 8. `NEW`, `LOAD` and `CHAIN` drop them. `@lib$` is the card's `/LIB/` (30/12/2026) | R |
 | `[LET] v = e` | assign | |
 | `LOCAL v, ...` | make variables local to a `PROC` or `FN` | |
 | `MODE n` | change mode and clear the screen (section 7) | |

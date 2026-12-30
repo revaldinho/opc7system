@@ -55,6 +55,27 @@ OPC7 BASIC
          7
 >RUN
          1
+>NEW
+>10 DEF FNtwice(x)=2*x
+>20 DEF PROChello(a$):PRINT "hello ";a$:ENDPROC
+>SAVE "flib"
+>NEW
+>10 DEF PROCbye:PRINT "bye from the second library":ENDPROC
+>SAVE "flibb"
+>NEW
+>10 INSTALL "flib"
+>20 PRINT FNtwice(21)
+>30 PROChello("from the library")
+>RUN
+        42
+hello from the library
+>LIST
+   10INSTALL "flib"
+   20PRINT FNtwice(21)
+   30PROChello("from the library")
+>INSTALL "flibb":PROCbye:PRINT "the same line"
+bye from the second library
+the same line
 >10 ON ERROR PRINT "handler":END
 >20 END
 >RUN
@@ -971,6 +992,23 @@ red5
 x         3
 >PRINT "ok"
 ok
+>NEW
+>PRINT @lib$
+/LIB/
+>10 DEF FNlib2=7
+>SAVE "flib2.bbc"
+>NEW
+>10 INSTALL "flib2"
+>20 PRINT FNlib2
+>30 INSTALL "nolib"
+>RUN
+         7
+
+File not found at line 30
+>NEW
+>PRINT FNlib2
+
+No such FN/PROC
 >NEW
 >A=1:A$="s":SWAP A,A$
 

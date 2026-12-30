@@ -1,0 +1,14 @@
+NEW
+10 DEF FNtwice(x)=2*x
+20 DEF PROChello(a$):PRINT "hello ";a$:ENDPROC
+SAVE "flib"
+NEW
+10 DEF PROCbye:PRINT "bye from the second library":ENDPROC
+SAVE "flibb"
+NEW
+10 INSTALL "flib"
+20 PRINT FNtwice(21)
+30 PROChello("from the library")
+RUN
+LIST
+INSTALL "flibb":PROCbye:PRINT "the same line"

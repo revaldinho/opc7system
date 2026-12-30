@@ -26,6 +26,20 @@ PRINT A
 A=7
 PRINT A
 RUN
+NEW
+10 DEF FNtwice(x)=2*x
+20 DEF PROChello(a$):PRINT "hello ";a$:ENDPROC
+SAVE "flib"
+NEW
+10 DEF PROCbye:PRINT "bye from the second library":ENDPROC
+SAVE "flibb"
+NEW
+10 INSTALL "flib"
+20 PRINT FNtwice(21)
+30 PROChello("from the library")
+RUN
+LIST
+INSTALL "flibb":PROCbye:PRINT "the same line"
 10 ON ERROR PRINT "handler":END
 20 END
 RUN
@@ -378,6 +392,17 @@ NEW
 50 WAITING=3:PRINT WAITING
 RUN
 PRINT "ok"
+NEW
+PRINT @lib$
+10 DEF FNlib2=7
+SAVE "flib2.bbc"
+NEW
+10 INSTALL "flib2"
+20 PRINT FNlib2
+30 INSTALL "nolib"
+RUN
+NEW
+PRINT FNlib2
 NEW
 A=1:A$="s":SWAP A,A$
 A%=1:SWAP A$,A%

@@ -23,6 +23,7 @@ MANIFEST {
   signbit = #x80000000
   tmpwords = 8192                                   // the temporary strings' space, per statement
   hashsize = 64
+  maxlibs = 8
   maxname = 40
   linewords = 300                                   // a tokenised line, a word each
   maxlocal = 512; localsize = 5                     // LOCAL's and the parameters' saved values
@@ -54,7 +55,7 @@ MANIFEST {
   tk_quit = #xCE                                    // (this BASIC's own)
   tk_bv = #xCF                                     // BASIC V's keywords: tk_bv then x_..., a byte from 1 (as kw: 256 + x)
   x_while = 1; x_endwhile = 2; x_case = 3; x_of = 4; x_when = 5; x_otherwise = 6; x_endcase = 7; x_endif = 8
-  x_edit = 9; x_wait = 10; x_swap = 11
+  x_edit = 9; x_wait = 10; x_swap = 11; x_install = 12
   b_wend = 0; b_ifelse = 1; b_endif = 2; b_endcase = 3; b_when = 4   // blockskip's searches
   tk_sound = #xD4; tk_bput = #xD5; tk_call = #xD6; tk_chain = #xD7; tk_clear = #xD8; tk_close = #xD9
   tk_clg = #xDA; tk_cls = #xDB; tk_data = #xDC; tk_def = #xDD; tk_dim = #xDE; tk_draw = #xDF
@@ -105,6 +106,9 @@ STATIC {
   fgcol = 1; fgact = 0; bgcol = 0; bgact = 0               // GCOL's colours and actions
   vduq = 0; vducode = 0; vduneed = 0; vdui = 0             // VDU: the code and its parameters so far
   vdu5 = FALSE                                             // VDU 5: text at the graphics cursor (VDU 4 ends it)
+  nlibs = 0; libs = 0; libnames = 0; liblo = 0; libtop = 0 // INSTALL's libraries: their lines' places and names,
+  installing = FALSE; instpage = 0; insttop = 0; libibuf = 0   // from liblo up to libtop (bytes), above HIMEM
+  libcell = 0                                              // @lib$'s cells
   ncol = 2; hwinks = 2                                     // the mode's logical colours, the display's inks
   crtcbase = 0; crtcmod = 0; crtc12 = 0; crtc13 = 0        // VDU 23,0: the BBC's screen start, its registers
   hwreals = FALSE                                          // real arithmetic on the multiply/divide unit
@@ -126,7 +130,7 @@ AND kwinit() BE
   kw("WHILE", 256 + x_while, 0); kw("ENDWHILE", 256 + x_endwhile, f_cond); kw("CASE", 256 + x_case, 0)
   kw("OF", 256 + x_of, f_cond); kw("WHEN", 256 + x_when, 0); kw("OTHERWISE", 256 + x_otherwise, f_cond)
   kw("ENDCASE", 256 + x_endcase, f_cond); kw("ENDIF", 256 + x_endif, f_cond); kw("EDIT", 256 + x_edit, 0)
-  kw("WAIT", 256 + x_wait, f_cond); kw("SWAP", 256 + x_swap, f_cond)
+  kw("WAIT", 256 + x_wait, f_cond); kw("SWAP", 256 + x_swap, f_cond); kw("INSTALL", 256 + x_install, 0)
   kw("AND", tk_and, 0); kw("ABS", tk_abs, 0); kw("ACS", tk_acs, 0); kw("ADVAL", tk_adval, 0)
   kw("ASC", tk_asc, 0); kw("ASN", tk_asn, 0); kw("ATN", tk_atn, 0); kw("AUTO", tk_auto, 0)
   kw("BGET", tk_bget, f_cond); kw("BPUT", tk_bput, f_cond); kw("COLOUR", tk_colour, 0)
@@ -354,7 +358,12 @@ AND insertline(n, tb, len) BE
 }
 
 AND donew() BE
-{ oldb0, oldb1 := 0%page, 0%(page + 1)
+{ IF installing DO { 0%page, 0%(page + 1) := #xFF, #xFF; top := page + 2; RETURN }
+  IF liblo DO                                          // the libraries go with the program
+  { IF himem * 4 = liblo DO himem := libtop / 4
+    nlibs, liblo, libtop := 0, 0, 0
+  }
+  oldb0, oldb1 := 0%page, 0%(page + 1)
   0%page, 0%(page + 1) := #xFF, #xFF
   top := page + 2
   clearvars()
@@ -553,7 +562,8 @@ AND readnum() = VALOF
 
 // ---------------------------------------------------------------- variables
 AND clearvars() BE
-{ FOR i = 0 TO hashsize - 1 DO hasht!i := 0
+{ IF installing RETURN                                 // (a library being made: the program's are kept)
+  FOR i = 0 TO hashsize - 1 DO hasht!i := 0
   FOR i = 0 TO vcsize - 1 DO vcache!(i * 4) := 0
   FOR i = 0 TO icsize - 1 DO icache!(i * 2) := 0
   FOR i = 0 TO bcsize - 1 DO bcache!(i * 3) := 0
@@ -632,6 +642,7 @@ AND findentry(s, kind, create) = VALOF
 AND findvar(create) = VALOF
 { LET e = 0
   IF nbuf!0 = 2 & nbuf!2 = '%' & ('A' <= nbuf!1 <= 'Z' | nbuf!1 = '@') RESULTIS statics + nbuf!1 - '@'
+  IF nbuf!0 = 5 & nbuf!1 = '@' & nbuf!2 = 'l' & nbuf!3 = 'i' & nbuf!4 = 'b' & nbuf!5 = '$' RESULTIS libcell
   e := findentry(nbuf, vkind, create)
   RESULTIS e -> e + 2, 0
 }
@@ -648,7 +659,7 @@ AND varref(create) = VALOF
 { LET p, h, kind, e = ptr, 0, 0, 0
   WHILE 0%p = ' ' DO p := p + 1
   ptr := p
-  IF page <= p < top DO
+  IF (page <= p < top | liblo <= p < libtop) DO
   { h := vcache + (p & (vcsize - 1)) * 4
     IF h!0 = p DO
     { ptr, kind, e := h!1, h!2, h!3
@@ -1412,7 +1423,7 @@ AND factor() = VALOF
   IF (ctab!c & c_namestart) ~= 0 DO                    // a variable (program text is all below 256)
   { LET p = ptr
     LET a = 0
-    IF page <= p < top DO                              // varref's cache, here for a simple variable
+    IF (page <= p < top | liblo <= p < libtop) DO                              // varref's cache, here for a simple variable
     { LET h = vcache + (p & (vcsize - 1)) * 4
       IF h!0 = p DO
       { LET k = h!2
@@ -1447,7 +1458,7 @@ AND factor() = VALOF
     CASE '.':                                          // a number in the program is read once: ncache
     { LET p = ptr - 1                                  // keeps, by its place, the place after it, its
       LET h, v = 0, 0                                  // type and its value (a real's two words)
-      IF page <= p < top DO
+      IF (page <= p < top | liblo <= p < libtop) DO
       { h := ncache + (p & (ncsize - 1)) * 5
         IF h!0 = p DO
         { ptr, etype := h!1, h!2
@@ -1783,6 +1794,8 @@ AND basicmain() = VALOF
   ctinit()
   vcache, icache, lcache := getvec(vcsize * 4), getvec(icsize * 2), getvec(lcsize * 2)
   ncache, pcache := getvec(ncsize * 5), getvec(pcsize * 3)
+  libs, libnames, libibuf, libcell := getvec(maxlibs), getvec(maxlibs * 32), getvec(linewords), getvec(1)
+  libcell!0, libcell!1 := "/LIB/", 0                // @lib$ (its room 0: a new string if it is set)
   FOR i = 0 TO 26 DO statics!i := 0
   statics!0 := #x90A                                   // @%
   words := plat_memsize()
@@ -1804,6 +1817,7 @@ AND basicmain() = VALOF
   GOTO lab_end
 
 lab_err:
+  IF installing DO page, top, installing := instpage, insttop, FALSE   // (an error in INSTALL's file)
   tmpbase, calldepth, lsp := tmpvec, 0, 0
   asmsoft, vduneed := FALSE, 0
   selectinput(conin); selectoutput(conout)
@@ -1948,7 +1962,7 @@ AND doif() BE
   TEST v THEN gotoifline()
   ELSE                                                 // on at the line's ELSE, or its end
   { LET p, h, q = ptr, 0, FALSE
-    TEST page <= p < top & icache!((p & (icsize - 1)) * 2) = p THEN
+    TEST (page <= p < top | liblo <= p < libtop) & icache!((p & (icsize - 1)) * 2) = p THEN
       p := icache!((p & (icsize - 1)) * 2 + 1)         // (kept as varref's cache is)
     ELSE
     { LET c = 0%p
@@ -1958,7 +1972,7 @@ AND doif() BE
         p := p + 1
         c := 0%p
       }
-      IF page <= ptr < top DO
+      IF (page <= ptr < top | liblo <= ptr < libtop) DO
       { h := icache + (ptr & (icsize - 1)) * 2
         h!0, h!1 := ptr, p
       }
@@ -2001,7 +2015,7 @@ AND lasttok(l) = VALOF                                // line l's last token (no
 // ptr and curline are left after the token found (at it for b_when). Kept in bcache by where it started.
 AND blockskip(kind) BE
 { LET k, h, d, l, p = ptr, 0, 0, curline, ptr
-  IF page <= k < top DO
+  IF (page <= k < top | liblo <= k < libtop) DO
   { h := bcache + ((k + kind) & (bcsize - 1)) * 3
     IF h!0 = k + kind DO { ptr, curline := h!1, h!2; RETURN }   // (k + kind: an ELSE's two searches apart)
   }
@@ -2159,6 +2173,52 @@ AND donext() BE
 // SWAP a, b (17/12/2026, R. T. Russell's): two variables or array elements, or whole arrays (a(), b()), of
 // one type change over; an integer and a real too, converted as if assigned. A string's or array's cells
 // only point to it, so its length doesn't matter
+// INSTALL name (30/12/2026), as R. T. Russell's later BASICs': a library's DEF PROCs and FNs, found by calls
+// after the program's. The file (name, else name.bbc) is loaded as LOAD loads, in any of its formats, at a page
+// above the variables (installing keeps clearvars and donew off the program), then moved to just below HIMEM,
+// which is lowered past it. A library already installed (by name) isn't loaded again. NEW, LOAD and CHAIN drop
+// them all. The immediate line (ibuf, which the loaders use) is kept.
+AND doinstall() BE
+{ LET s = strexpr()
+  LET name = VEC 64
+  LET dot, f = FALSE, 0
+  FOR i = 0 TO s%0 DO name%i := s%i
+  FOR i = 1 TO name%0 DO
+  { IF name%i = '.' DO dot := TRUE
+    IF name%i = '/' | name%i = '\' DO dot := FALSE
+  }
+  f := plat_open(name, FALSE)
+  IF f = 0 & ~dot & name%0 < 250 DO                     // (no extension: .bbc as Russell's)
+  { FOR i = 1 TO 4 DO name%(name%0 + i) := ".bbc"%i
+    name%0 := name%0 + 4
+    f := plat_open(name, FALSE)
+  }
+  UNLESS f DO error(214, "File not found")
+  endstream(f)
+  IF name%0 > 127 DO error(0, "Bad name")
+  FOR i = 0 TO nlibs - 1 IF compstring(libnames + i * 32, name) = 0 RETURN
+  IF nlibs >= maxlibs DO error(0, "Too many libraries")
+  FOR i = 0 TO linewords - 1 DO libibuf!i := ibuf!i
+  instpage, insttop, installing := page, top, TRUE
+  page := (vartop + 64) * 4
+  IF page + 1024 > himem * 4 DO error(0, "No room")
+  0%page, 0%(page + 1) := #xFF, #xFF
+  top := page + 2
+  loadat(name, FALSE)
+  { LET n = top - page                                 // the lines and their &FF &FF
+    LET l = (himem * 4 - n) & -4
+    IF l < page DO error(0, "No room")
+    moveup(page, l, n)
+    IF liblo = 0 DO libtop := himem * 4
+    himem, liblo := l / 4, l
+    libs!nlibs := l
+    FOR i = 0 TO name%0 DO (libnames + nlibs * 32)%i := name%i
+    nlibs := nlibs + 1
+  }
+  page, top, installing := instpage, insttop, FALSE
+  FOR i = 0 TO linewords - 1 DO ibuf!i := libibuf!i
+}
+
 AND doswap() BE
 { LET a = swapref()
   LET k, arr = vkind, isarr
@@ -2707,7 +2767,7 @@ AND dorestore() BE
 // place after the name and the entry, as varref's cache does for variables (emptied by clearvars)
 AND finddef(t) = VALOF
 { LET n, e, p0, h = 1, 0, ptr, 0
-  IF page <= p0 < top DO
+  IF (page <= p0 < top | liblo <= p0 < libtop) DO
   { h := pcache + (p0 & (pcsize - 1)) * 3
     IF h!0 = p0 DO { ptr := h!1; RESULTIS h!2 }
   }
@@ -2723,7 +2783,8 @@ AND finddef(t) = VALOF
   { IF h DO h!0, h!1, h!2 := p0, ptr, e
     RESULTIS e
   }
-  { LET l = page
+  FOR lib = -1 TO nlibs - 1 DO                       // the program, then each library
+  { LET l = lib < 0 -> page, libs!lib
     UNTIL atend(l) DO
     { LET p = l + 3
       WHILE 0%p = ' ' DO p := p + 1
@@ -2883,6 +2944,7 @@ AND execute() = VALOF
             CASE x_edit: doedit(); longjump(errlev, endlab)
             CASE x_wait: dowait(); ENDCASE
             CASE x_swap: doswap(); ENDCASE
+            CASE x_install: doinstall(); ENDCASE
             DEFAULT: error(16, "Syntax error")
           }
           ENDCASE                                      // (WAIT's, SWAP's)
@@ -3651,12 +3713,15 @@ AND bbcmark(p, start) BE IF start & tk_ptr <= 0%p <= tk_himem DO 0%p := 0%p + #x
 // lengths count the same bytes as ours. The file is read whole into the program's memory and tried as
 // each, as a line's lengths must lead to the next line and the end; else it is read again as text. A
 // text line without a number follows the one before it; lines may end with LF, CR or both
-AND doload(name) BE
-{ LET old, n, room = input(), 0, himem * 4 - page - 256
+AND doload(name) BE loadat(name, TRUE)
+
+// the file's program at page (new: the old one gone first; INSTALL's is made where page was set)
+AND loadat(name, new) BE
+{ LET old, n, room = input(), 0, 0
   loadscb := plat_open(name, FALSE)
   UNLESS loadscb DO error(214, "File not found")
-  donew()
-  curline := 0
+  IF new DO { donew(); curline := 0 }
+  room := himem * 4 - page - 256
   selectinput(loadscb)
   { LET c = plat_rdbyte()
     IF c = endstreamch BREAK
