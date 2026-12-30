@@ -7,7 +7,7 @@
   order/search.py time list           time BASIC with this list against software/basic.order, in the real simulation
 
 Options: -j N, processes at once (default 8); -t S, seconds a search takes (default 120); -n N, routines
-listed (default 45). Then copy the list into software/basic.order, under its comment, and before keeping
+listed (default 45). Then copy the list (with its rest:) into software/basic.order, under its comment, and before keeping
 it run BASIC's tests and ClockSP5 on the boards.
 
 Why: BASIC's busy routines fit the instruction cache, but which of them share its sets depends on where they are, and
@@ -237,7 +237,9 @@ class Model:
 
 
 def read(f):
-    return ' '.join(l.split('#')[0] for l in open(f)).split()
+    '''a list's routines, those under rest: (the others, left in the source's order) not among them'''
+    w = ' '.join(l.split('#')[0] for l in open(f)).split()
+    return w[:w.index('rest:')] if 'rest:' in w else w
 
 
 def show(m, name, first):
@@ -289,7 +291,9 @@ def search(jobs, seconds, count, out):
         res = sorted(p.map(anneal, range(jobs), [seed] * jobs, [seconds] * jobs, [count] * jobs))
     for c, o in res:
         show(m, 'found', o)
-    open(out, 'w').write('# by order/search.py, score %.1f\n' % res[0][0] + textwrap.fill(' '.join(res[0][1]), 100) + '\n')
+    rest = [n for n in m.names if n not in res[0][1]]         # (for reorder.py's warning of routines added since)
+    open(out, 'w').write('# by order/search.py, score %.1f\n' % res[0][0] + textwrap.fill(' '.join(res[0][1]), 100) +
+                         '\nrest:\n' + textwrap.fill(' '.join(rest), 100) + '\n')
     print('the best is in', out)
 
 

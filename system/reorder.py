@@ -13,6 +13,11 @@ routine comes before their declaration: they are moved to before the last routin
 doesn't move them, as BASIC places its stack and memory by them (its start()). Nothing is added or taken
 away, so the program's size doesn't change. A name that isn't a routine of the module is an error: the
 list must follow the source. The names must all be from one module.
+
+After the word rest: come the module's other routines (order/search.py writes them, 30/12/2026): they keep the
+source's order. A routine in neither part is new since the list was made, and may be busy and badly placed
+(an ON TIME check left out of it cost BASIC 4%): the build warns, and goes on. So does a name in rest: that
+is no longer a routine. Put a busy one in the list (order/search.py search), a seldom-run one under rest:.
 '''
 import re, sys
 
@@ -21,6 +26,10 @@ def main():
         sys.exit(__doc__)
     src, dst, order = sys.argv[1:]
     want = ' '.join(l.split('#')[0] for l in open(order)).split()
+    rest = None
+    if 'rest:' in want:
+        k = want.index('rest:')
+        want, rest = want[:k], want[k + 1:]
     if len(set(want)) != len(want):
         sys.exit('reorder.py: %s: named twice: %s' % (order, ' '.join(sorted({n for n in want if want.count(n) > 1}))))
     lines = open(src).read().split('\n')
@@ -59,6 +68,15 @@ def main():
             k -= 1
         statics += b[k:]
         del b[k:]
+    if rest is not None:
+        new = [n for n in body if n not in want and n not in rest]
+        gone = [n for n in rest if n not in body and n != at[ks[-1]][1]]
+        if new:
+            print('reorder.py: warning: %s: routines in neither its list nor its rest: %s (new since the list was'
+                  ' made? a busy one belongs in the list: order/search.py)' % (order, ' '.join(new)), file=sys.stderr)
+        if gone:
+            print('reorder.py: warning: %s: under rest: but not routines of %s: %s' % (order, mod, ' '.join(gone)),
+                  file=sys.stderr)
     first = set(want)
     out = lines[:at[ks[0]][0]]
     for n in want + [n for n in body if n not in first]:

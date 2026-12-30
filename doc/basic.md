@@ -268,6 +268,14 @@ times as fast with SIAL (0.96 to 1.55) and 1.05 with CG; the ULX3S, whose 8K cac
 1.01. ClockSP5 on the boards: CG 220 on the Tang Nano and 182 on the ULX3S (SIAL 135 and 112). `ORDER=0
 ./sysrun.sh basic` builds without it.
 
+*Routines added since a search (30/12/2026):* a new routine isn't in the list, so it lands among the rest wherever
+the source puts it, and if it is busy it can clash with the listed ones: `ON TIME`'s `stepchk`, called at every
+line and loop, cost CG 4% on both boards until the list was searched again. So the list now ends with `rest:` and
+the other routines (search.py writes them), and `reorder.py` warns at every build of a routine in neither part,
+or of a name under `rest:` that has gone. A busy one calls for a new search; a seldom-run one can simply be added
+under `rest:`. On the ULX3S, simulation found the order worth at most 5% (8K caches), and none with 32K-word caches:
+a second-level cache in its spare block RAM wouldn't pay for BASIC.
+
 *Searched again (22/12/2026):* the colour display's `MODE` and `COLOUR` left ClockSP5 as it was on the Tang Nano (SIAL
 134.6 to 134.0, CG 219.0 to 219.6), but `VDU 23,0` and `*FX 19` after them cost about 4% (SIAL 134.0 to 128.4, CG 219.6 to
 209.7), nearly all in its Variant loops (CG's FOR 172 to 117, REPEAT 157 to 130), which run none of the new code: the
