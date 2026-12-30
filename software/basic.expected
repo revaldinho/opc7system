@@ -1008,7 +1008,7 @@ x         3
 ok
 >NEW
 >PRINT @lib$
-/LIB/
+/BBC/lib/
 >10 DEF FNlib2=7
 >SAVE "flib2.bbc"
 >NEW

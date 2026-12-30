@@ -1942,7 +1942,7 @@ AND basicmain() = VALOF
   vcache, icache, lcache := getvec(vcsize * 4), getvec(icsize * 2), getvec(lcsize * 2)
   ncache, pcache := getvec(ncsize * 5), getvec(pcsize * 3)
   libs, libnames, libibuf, libcell := getvec(maxlibs), getvec(maxlibs * 32), getvec(linewords), getvec(1)
-  libcell!0, libcell!1 := "/LIB/", 0                // @lib$ (its room 0: a new string if it is set)
+  libcell!0, libcell!1 := "/BBC/lib/", 0                // @lib$ (its room 0: a new string if it is set)
   FOR i = 0 TO 26 DO statics!i := 0
   statics!0 := #x90A                                   // @%
   words := plat_memsize()
