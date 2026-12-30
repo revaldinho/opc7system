@@ -23,6 +23,8 @@ LET plat_init() BE
 AND plat_memsize() = maxvec() - plat_reserve  // the words BASIC can have, after its other vectors
 AND plat_align(a, b) = (b - a) & 4095         // the words from a to the next place that shares b's cache line
 AND plat_time() = sys(Sys_cputime) / 10       // centiseconds
+AND plat_rtcget(v) = rtcget(v)                  // the calendar clock (devices.b: the ULX3S's): FALSE if none, or not set
+AND plat_rtcset(v) = rtcset(v)
 AND plat_hwreals() = (inw(io_mdcst) >> 16) = #x4D44   // the multiply/divide unit there (for opc7sys.h's realadd...)?
 AND plat_escape() = sys(Sys_ext, CON_TEST_ESCAPE, 0) = 1   // the keyboard's Esc or the UART's (22/12/2026)
 AND plat_readkey() = sys(Sys_ext, CON_READ_CHAR, 0)  // a key, or -1 if none is waiting

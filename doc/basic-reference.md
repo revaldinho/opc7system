@@ -216,7 +216,7 @@ joins strings, and strings compare as their characters do.
 | `PAGE=a` | use the program at `a`, or an empty one there; the old one stays where it was (word-aligned; "Bad PAGE" outside BASIC's memory) |
 | `PTR#c=n` | move in a file; past the end, the file is extended with zeros |
 | `TIME=n` | set the clock |
-| `TIME$=s$` | set the date and time: `"Wed,30 Dec 2026.14:31:00"`, only the date (`"30 Dec 2026"`) or only the time (`"14:31:00"`); the weekday is ignored ("Bad time", "Bad date") (M) |
+| `TIME$=s$` | set the date and time: `"Wed,30 Dec 2026.14:31:00"`, only the date (`"30 Dec 2026"`) or only the time (`"14:31:00"`); the weekday is ignored ("Bad time", "Bad date"); the calendar clock is set too, if there is one (M) |
 
 **`PRINT`'s items:**
 
@@ -305,7 +305,7 @@ give 0 and "". PS/2 keyboards only (the ROM's KM TEST KEY).
 | `HIMEM`, `LOMEM`, `PAGE`, `TOP` | the top of memory, the start of the variables, the program's start and end (byte addresses) |
 | `POINT(x,y)` | the colour of the pixel at `x,y`, or -1 off the screen |
 | `TIME` | centiseconds since it was set |
-| `TIME$` | the date and time as the BBC Master's, `"Wed,30 Dec 2026.14:31:00"`: kept by BASIC from 1 January 2026 until `TIME$=` sets it, as there is no calendar clock yet (30/12/2026) (M) |
+| `TIME$` | the date and time as the BBC Master's, `"Wed,30 Dec 2026.14:31:00"`: kept by BASIC from the calendar clock (the ULX3S's, read once), or from 1 January 2026 where there is none or it isn't set, until `TIME$=` sets it (30/12/2026) (M) |
 | `USR a` | run machine code at word address `a`, giving its r1 (section 9) | 
 | `VPOS` | always 0 |
 

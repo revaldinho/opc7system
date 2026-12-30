@@ -34,13 +34,14 @@
 // Writing: the FAT is changed through one cached block, written to every copy when another block is
 // needed and at fatclose; clusters are taken from a hint onwards; FAT32's FSInfo free count is set to
 // unknown (0xFFFFFFFF) at the first change, as the specification allows. Files are written in order
-// from their start (or, with fatupdate, anywhere: blocks holding data are read first). There is no clock yet: files written get the date fat_date.
+// from their start (or, with fatupdate, anywhere: blocks holding data are read first). Files written get the date and time from the calendar clock (rtcget, the ULX3S's, 30/12/2026), or, with none or
+// it not set, the date fat_date.
 SECTION "FAT"
 GET "libhdr"
 GET "opc7sys"
 
 MANIFEST {
-  fat_date = (2026 - 1980) << 9 | 12 << 5 | 4                 // 04/12/2026 (no clock yet)
+  fat_date = (2026 - 1980) << 9 | 12 << 5 | 4                 // 04/12/2026 (with no clock)
   // a handle: where it is in its cluster chain, and a buffer of one block
   h_first = 0       // first cluster (0: FAT16's root directory, or an empty file)
   h_clus            // the cluster now followed (0: past the end), and its number in the chain
@@ -437,16 +438,27 @@ AND fatdir(path, fn) = VALOF
 // directory entry e of directory h: its block on the card (h's buffer holds it), or 0
 AND entblock(h, e) = hblock(h, e >> 4) -> h!h_phys, 0
 
+// now as FAT has it: v!0 the date, (year - 1980) << 9 | month << 5 | day; v!1 the time, hour << 11 |
+// minute << 5 | second / 2; from the calendar clock, or fat_date and 0
+AND fatnow(v) BE
+{ LET c = VEC 6
+  TEST rtcget(c) & c!0 >= 1980 THEN
+    v!0, v!1 := (c!0 - 1980) << 9 | c!1 << 5 | c!2, c!3 << 11 | c!4 << 5 | c!5 / 2
+  ELSE v!0, v!1 := fat_date, 0
+}
+
 // the entry at block b, byte o: its first cluster and size (and, for a new one, its 32 bytes from ent)
 AND setent(b, o, ent, first, size) = VALOF
 { LET v = VEC 127
+  LET t = VEC 1
+  fatnow(t)
   UNLESS rdblock(b, v) RESULTIS fail(fe_read)
   IF ent DO FOR i = 0 TO 31 DO v%(o + i) := ent%i
   put16(v, o + 20, first >> 16)
   put16(v, o + 26, first & #xFFFF)
   put32(v, o + 28, size)
-  put16(v, o + 22, 0)                     // written: the time and date
-  put16(v, o + 24, fat_date)
+  put16(v, o + 22, t!1)                   // written: the time and date
+  put16(v, o + 24, t!0)
   v%(o + 11) := v%(o + 11) | #x20         // archive
   UNLESS wrblock(b, v) RESULTIS fail(fe_write)
   RESULTIS TRUE
@@ -454,11 +466,15 @@ AND setent(b, o, ent, first, size) = VALOF
 
 // a new entry's 32 bytes in e: no name yet, the attributes attr, the dates; cluster and size 0
 AND newent(e, attr) BE
-{ FOR i = 0 TO 31 DO e%i := 0
+{ LET t = VEC 1
+  fatnow(t)
+  FOR i = 0 TO 31 DO e%i := 0
   e%11 := attr
-  put16(e, 16, fat_date)                  // created
-  put16(e, 18, fat_date)                  // accessed
-  put16(e, 24, fat_date)                  // written
+  put16(e, 14, t!1)                       // created: the time and date
+  put16(e, 16, t!0)
+  put16(e, 18, t!0)                       // accessed
+  put16(e, 22, t!1)                       // written
+  put16(e, 24, t!0)
 }
 
 // the name as an entry's 11 bytes and its case flags (byte 12) in e, the rest of e as it was: TRUE, or

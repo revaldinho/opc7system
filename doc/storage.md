@@ -229,6 +229,7 @@ isn't mistaken for BASIC's `>` (23/12/2026). The commands:
 | `ren from to`, `mv` | rename; to an existing directory, the entry moves into it |
 | `copy from to`, `cp` | copy a file; to an existing directory, the copy goes into it |
 | `mem` | the CLI's heap: words free, the largest block |
+| `date [yyyy-mm-dd hh:mm[:ss]]` | the calendar clock (the ULX3S's), shown, or set (30/12/2026); "no calendar clock, or it isn't set" on the Tang Nano, or before it is set |
 | `fm` | the file manager (below, 08/12/2026) |
 | `recv name` | a file received over the UART, from `system/sendfile.py` (below, 08/12/2026) |
 | `help`, `quit` | |
@@ -377,8 +378,8 @@ pieces are deleted, so a failure leaves the file under its old name; a directory
 `..` changed, and can't move into itself or below it (`fe_denied`); a name already taken is
 `fe_exists`, except the same entry in another case. The FAT is changed through its one cached block, written to every copy;
 free clusters are found from a hint onwards; FAT32's FSInfo free count is set to unknown at the
-first change (fsck.fat notes it, and systems count again). There is no clock yet, so files get a
-fixed date (`fat_date`). `findoutput("SD:path")` gives a stream that writes a file (`devices.b`).
+first change (fsck.fat notes it, and systems count again). Files get the date and time from the
+calendar clock (`rtcget`, below), or, with none or it not set, a fixed date (`fat_date`). `findoutput("SD:path")` gives a stream that writes a file (`devices.b`).
 `fatupdate(path)` (07/12/2026, for BASIC's `OPENUP`) gives a handle for reading and writing an existing
 file, and `fatseek(h, pos)` moves within it (up to its size); a write handle follows the file's chain
 (clusters added only at its end) and reads a block that holds data before changing it, and a changed
@@ -397,7 +398,16 @@ and down, following their `..` afterwards), deletes empty directories and files 
 checks the errors, and reads everything back before and after mounting again; `fatdirs.sdcheck` runs
 `fsck.fat -n` and lists the directories with mtools, 8.3 names beside long ones. FAT16 and FAT32.
 
-Not yet: the date from a clock (the board has none; files get `fat_date`).
+**The calendar clock (30/12/2026).** The ULX3S has a Microchip MCP7940N with a battery holder, on I2C (shared
+with the GPDI connector's DDC, pins B19 SDA and E12 SCL). The system drives it from GPIO bits 28 (SCL) and 29 (SDA)
+as open-drain lines: a direction bit set (`0x12`) pulls its line low, cleared lets the pull-up raise it, and the
+input bits (`0x10`) read the lines; `devices.b` does the I2C at about 100 kHz. `rtcget(v)` gives TRUE and the
+year, month, day, hour, minute, second and weekday in `v!0` to `v!6`, or FALSE if there is no clock (the Tang Nano:
+its lines read 0) or its oscillator is off (never set, or its power lost without a battery); `rtcset(v)` sets it
+(2000-2099), stopping the oscillator first as the datasheet says, and sets VBATEN so that a battery keeps it.
+Files get its date and time (`fat.b`), BASIC's `TIME$` starts from it and `TIME$=` sets it, and the CLI's `date`
+shows and sets it. In simulation `sys_tb.v` has a model of it (`mcp7940_model.v`; `+rtcset` starts it set,
+`+rtcdebug` shows its bytes), and `software/rtctest.b` tests the calls.
 
 ## Order of work
 

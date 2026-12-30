@@ -33,7 +33,7 @@ The dashed box is planned, not built. The drawing is made by `gen_diagram.py`.
 |---|---|---|---|
 | `0x00` | UART status | bit 0: room in the TX FIFO; bit 1: data in the RX FIFO | empty both FIFOs |
 | `0x01` | UART data | pop a byte from the RX FIFO | push a byte into the TX FIFO |
-| `0x10` | GPIO input | pin levels (synchronised) | ignored |
+| `0x10` | GPIO input | pin levels (synchronised); on the ULX3S bits 28, 29 the calendar clock's I2C SCL and SDA | ignored |
 | `0x11` | GPIO output | output register | output register |
 | `0x12` | GPIO direction | direction register | 1 drives the pin |
 | `0x20-0x21` | CPC-CPLINK | reads 0 (not yet built) | ignored |

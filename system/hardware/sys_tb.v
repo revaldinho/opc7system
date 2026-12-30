@@ -47,11 +47,15 @@ module sys_tb;
   wire sd_sck, sd_mosi, sd_miso, sd_cs_n;        // the SD card (sdcard_model.v, its image sd.hex: sysrun.sh)
   sdcard_model #(.IMAGE("sd.hex"), .SIZE(SD_MB * 1048576), .TYPE(SD_TYPE)) sdcard(.sck(sd_sck), .mosi(sd_mosi), .cs_n(sd_cs_n), .miso(sd_miso));
   wire k_clk_oe, k_dat_oe;
+  wire rtc_low;                                  // the ULX3S's calendar clock (mcp7940_model.v): GPIO bits 28 SCL, 29 SDA
+                                                 // (the inputs otherwise 0x02345678, 0x12345678 before 30/12/2026),
+  wire i2c_scl = !gpio_oe[28], i2c_sda = !gpio_oe[29] && !rtc_low;   // open drain: a direction bit set pulls low
+  mcp7940_model rtc(.clk(clk), .scl(i2c_scl), .sda(i2c_sda), .sda_low(rtc_low));
   wire sclk, scke, scs_n, sras_n, scas_n, swe_n;
   wire [SAW-1:0] saddr; wire [1:0] sba; wire [SDW/8-1:0] sdqm; wire [SDW-1:0] sdq;
   opc7hsys #(.RAM_AW(20), .UART_DIV(DIV), .SDRAM(SDRAM), .CACHE(CACHE), .CLK_KHZ(CLK_KHZ), .SDRAM_RATIO(RATIO),
              .SDRAM_CAP_T(CAP_T), .SDRAM_DQW(SDW), .SDRAM_AW(SAW), .SDRAM_REF_NS(SDW == 16 ? 7000 : 13000), .SDRAM_CAP_NEG(CAP_NEG), .WB_DEPTH(WB), .VIDEO(VIDEO), .VMODE(VMODE), .MDC(MDC), .TIMER_KHZ(TICK_KHZ), .IC_AW(IC_AW), .DC_AW(DC_AW), .IC_WAYS(IC_WAYS), .DC_WAYS(DC_WAYS), .IC_HASH(IC_HASH), .DC_HASH(DC_HASH)) sys(.clk(clk), .rst_n(rst_n), .uart_rx(rx), .uart_tx(tx),
-    .gpio_in(32'h12345678), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .int2_n(!gpio_out[30]), .halted(halted),
+    .gpio_in(32'h02345678 | {2'b00, i2c_sda, i2c_scl, 28'h0}), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .int2_n(!gpio_out[30]), .halted(halted),
     .pclk(pclk), .pce(pce), .vid_r(), .vid_g(), .vid_b(), .vid_hs(), .vid_vs(), .vid_rgb(), .vid_sig(vid_sig),
     .ps2_clk(kclk && !k_clk_oe), .ps2_dat(kdat && !k_dat_oe), .ps2_clk_oe(k_clk_oe), .ps2_dat_oe(k_dat_oe),
     .sd_sck(sd_sck), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs_n(sd_cs_n),

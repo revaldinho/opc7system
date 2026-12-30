@@ -4,7 +4,7 @@
 // (2**RAM_AW, repeated through the address space). 25 MHz in, CLK_KHZ from the PLL (build_sys.sh sets
 // the dividers); the UART on the USB serial port (115200 baud). Reset is a power-on reset released after the
 // PLL locks, and BTN0 (PWR) while held. LEDs (active high): 7 the CPU has halted, 0-6 GPIO output bits 0-6;
-// the buttons 1-6 are GPIO input bits 0-5. The ESP32 is held in reset, as it shares the SD card's pins. The card
+// the buttons 1-6 are GPIO input bits 0-5; GPIO bits 28 and 29 are the calendar clock's I2C SCL and SDA (30/12/2026). The ESP32 is held in reset, as it shares the SD card's pins. The card
 // is connected only with SD_CARD defined: the ROM boots CLI.BIN from a card at power-on, and the CLI needs
 // more than 64K words. The display is the colour one (opc7_video_col.v, VIDEO 2; 22/12/2026), on header J1 to a
 // Pmod VGA (doc/wiring-ulx3s.md): 12 bits of colour and the syncs. Its pixel clock is 65 MHz (1024 x 768) or
@@ -19,6 +19,7 @@ module ulx3s_sys #(parameter IC_AW = 13, DC_AW = 13, IC_TAGL = 0, DC_TAGL = 0, C
   input clk25, input [6:0] btn, input uart_rx, output uart_tx, output [7:0] led, output wifi_en,
   output sd_sck, output sd_mosi, input sd_miso, output sd_cs_n,
   output [3:0] vga_r, output [3:0] vga_g, output [3:0] vga_b, output vga_hs, output vga_vs, inout ps2_clk, inout ps2_dat,
+  inout gpdi_scl, inout gpdi_sda,                       // the calendar clock's I2C (MCP7940N), shared with GPDI's DDC
   output sdram_clk, output sdram_cke, output sdram_cs_n, output sdram_ras_n, output sdram_cas_n,
   output sdram_we_n, output [12:0] sdram_addr, output [1:0] sdram_ba, output [1:0] sdram_dqm, inout [15:0] sdram_dq);
   assign wifi_en = 1'b0;
@@ -41,7 +42,9 @@ module ulx3s_sys #(parameter IC_AW = 13, DC_AW = 13, IC_TAGL = 0, DC_TAGL = 0, C
   wire        ps2_clk_oe, ps2_dat_oe;
   assign ps2_clk = ps2_clk_oe ? 1'b0 : 1'bz;
   assign ps2_dat = ps2_dat_oe ? 1'b0 : 1'bz;
-  wire [31:0] gpio_out;
+  wire [31:0] gpio_out, gpio_oe;
+  assign gpdi_scl = gpio_oe[28] ? 1'b0 : 1'bz;           // the clock's I2C: GPIO bits 28 SCL, 29 SDA, open drain
+  assign gpdi_sda = gpio_oe[29] ? 1'b0 : 1'bz;           // (a direction bit set pulls the line low; devices.b)
   wire        halted, sck, mosi, cs_n;
   assign led = {halted, gpio_out[6:0]};
 `ifdef SD_CARD
@@ -60,7 +63,7 @@ module ulx3s_sys #(parameter IC_AW = 13, DC_AW = 13, IC_TAGL = 0, DC_TAGL = 0, C
              .UART_DIV(UART_DIV), .SDRAM(SDRAM), .IC_AW(IC_AW), .DC_AW(DC_AW), .IC_TAG_LUTRAM(IC_TAGL), .DC_TAG_LUTRAM(DC_TAGL), .SDRAM_RATIO(1), .SDRAM_CAP_T(3), .SDRAM_CAP_NEG(1),
              .SDRAM_DQW(16), .SDRAM_AW(13), .SDRAM_REF_NS(7000), .WB_DEPTH(8), .CLK_KHZ(CLK_KHZ), .VIDEO(2), .VMODE(1)) sys(
     .clk(clk), .rst_n(rst_n), .uart_rx(uart_rx), .uart_tx(uart_tx),
-    .gpio_in({26'h0, btn[6:1]}), .gpio_out(gpio_out), .gpio_oe(), .int2_n(1'b1), .halted(halted),
+    .gpio_in({2'b0, gpdi_sda, gpdi_scl, 22'h0, btn[6:1]}), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .int2_n(1'b1), .halted(halted),
     .pclk(pclk), .pce(1'b1), .vid_r(), .vid_g(), .vid_b(), .vid_hs(v_hs), .vid_vs(v_vs), .vid_rgb(v_rgb), .vid_sig(v_sig),
     .ps2_clk(ps2_clk), .ps2_dat(ps2_dat), .ps2_clk_oe(ps2_clk_oe), .ps2_dat_oe(ps2_dat_oe),
     .sd_sck(sck), .sd_mosi(mosi), .sd_miso(miso), .sd_cs_n(cs_n),

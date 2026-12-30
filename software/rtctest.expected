@@ -1,0 +1,9 @@
+rtctest
+not set: rtcget FALSE
+rtcset 2026-12-30 14:31:05: TRUE
+2026-12-30 14:31:05 Wed
+rtcset 2026-13-01: FALSE
+rtcset 1999-12-31: FALSE
+rtcset 2024-02-29 23:59:58: TRUE
+2024-02-29 23:59:58 Thu
+2000-01-01 00:00:00 Sat

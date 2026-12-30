@@ -92,6 +92,11 @@ QUIT
 basic "my prog.bas"
 QUIT
 del "my prog.bas"
+date
+date 2026-12-30 14:31
+date
+date 2026-13-01 00:00
+date 30/12/2026
 dir
 mem
 quit

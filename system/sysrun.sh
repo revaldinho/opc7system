@@ -143,7 +143,7 @@ fi
 # Icarus (iverilog, vvp), whose runs have work files of their own (build/<prog>...icarus/). The two
 # run a program to the same cycle (sys_tb.v works on the falling edge for that).
 par="SD_MB=$mb ${SDTYPE:+SD_TYPE=$SDTYPE} ${SDRAM:+SDRAM=1} ${UNCACHED:+CACHE=0} ${RATIO:+RATIO=$RATIO} ${MHZ:+CLK_KHZ=$(echo "$MHZ * 1000 / 1" | bc)} ${CAP_T:+CAP_T=$CAP_T} ${SDW:+SDW=$SDW} ${CAP_NEG:+CAP_NEG=$CAP_NEG} ${WB:+WB=$WB} ${VIDEO:+VIDEO=$VIDEO} $([ "${MDC:-1}" = 0 ] && echo MDC=0) ${VMODE:+VMODE=$VMODE} ${TICK_KHZ:+TICK_KHZ=$TICK_KHZ} ${ICAW:+IC_AW=$ICAW} ${DCAW:+DC_AW=$DCAW} ${ICWAYS:+IC_WAYS=$ICWAYS} ${DCWAYS:+DC_WAYS=$DCWAYS} ${ICHASH:+IC_HASH=1} ${DCHASH:+DC_HASH=1}"
-hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_video_col.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/opc7_mdc.v $d/hardware/sdcard_model.v $d/../cpu/opc7hpcpu.v"
+hdl="$d/hardware/sys_tb.v $d/hardware/opc7hsys.v $d/hardware/opc7_uart.v $d/hardware/sdram_ctrl.v $d/hardware/sdram_model.v $d/hardware/opc7_cache.v $d/hardware/opc7_memsys.v $d/hardware/opc7_video.v $d/hardware/opc7_video_col.v $d/hardware/opc7_int.v $d/hardware/opc7_ps2.v $d/hardware/opc7_spi.v $d/hardware/opc7_mdc.v $d/hardware/sdcard_model.v $d/hardware/mcp7940_model.v $d/../cpu/opc7hpcpu.v"
 rm -f sdwrites.hex sdafter.img
 if [ $p = basic -o $p = cli ]; then tmo=7000; SIMARGS="$SIMARGS +maxcycles=600000000"; else tmo=3600; fi   # BASIC's suite, the CLI's (BASIC loaded 3 times): over 200M cycles
 if [ "$SIM" != icarus ]; then

@@ -6,6 +6,7 @@ type file    show a text file (cat)
 cls          clear the screen
 mount        read the card again
 mem          the CLI's free memory
+date [yyyy-mm-dd hh:mm[:ss]]  show or set the calendar clock
 mkdir path   make a directory (md)
 del path     delete a file or an empty directory (rm)
 ren from to  rename, or move into a directory (mv)
@@ -16,7 +17,7 @@ fm           the file manager
 recv name    a file from the UART (sendfile.py)
 quit         end the CLI
 CLI /> mem
-71052 words free, the largest block 71051
+68444 words free, the largest block 68443
 CLI /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -63,17 +64,17 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    96320
-HELLO.BIN                  13532
-SDDIR.BIN                  55692
-OUTTEST.BIN                54936
-BASIC.BIN                 180692
+CLI.BIN                   107168
+HELLO.BIN                  11676
+SDDIR.BIN                  59332
+OUTTEST.BIN                58576
+BASIC.BIN                 236548
 50 entries
 CLI /> cd subdir
 CLI /subdir> dir
 Deeper/
 INNER.TXT                     15
-CMP.BIN                    14844
+CMP.BIN                    12988
 3 entries
 CLI /subdir> type inner.txt
 Inside SUBDIR.
@@ -175,16 +176,16 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 96320
-  HELLO.BIN 13532
-  SDDIR.BIN 55692
-  OUTTEST.BIN 54936
-  BASIC.BIN 180692
+  CLI.BIN 107168
+  HELLO.BIN 11676
+  SDDIR.BIN 59332
+  OUTTEST.BIN 58576
+  BASIC.BIN 236548
 50 entries
 SUBDIR:
     Deeper/
     INNER.TXT 15
-    CMP.BIN 14844
+    CMP.BIN 12988
   3 entries
 CLI /> cd subdir
 CLI /subdir> basic
@@ -196,7 +197,7 @@ OPC7 BASIC
 >*CAT
 Deeper/
 INNER.TXT                     15
-CMP.BIN                    14844
+CMP.BIN                    12988
 bprog                         38
 4 entries
 >QUIT
@@ -265,7 +266,7 @@ CLI /> mv "My files/second copy.txt" /subdir
 CLI /> dir subdir
 Deeper/
 INNER.TXT                     15
-CMP.BIN                    14844
+CMP.BIN                    12988
 bprog                         38
 second copy.txt               37
 5 entries
@@ -304,6 +305,16 @@ OPC7 BASIC
 a name with a space
 >QUIT
 CLI /> del "my prog.bas"
+CLI /> date
+no calendar clock, or it isn't set (date yyyy-mm-dd hh:mm)
+CLI /> date 2026-12-30 14:31
+Wed 30 Dec 2026 14:31:00
+CLI /> date
+Wed 30 Dec 2026 14:31:00
+CLI /> date 2026-13-01 00:00
+date: no calendar clock, or not a date from 2000 to 2099
+CLI /> date 30/12/2026
+date yyyy-mm-dd hh:mm[:ss]
 CLI /> dir
 HELLO.TXT                     37
 A long file name.txt          27
@@ -350,13 +361,13 @@ F36.TXT                        8
 F37.TXT                        8
 F38.TXT                        8
 F39.TXT                        8
-CLI.BIN                    96320
-HELLO.BIN                  13532
-SDDIR.BIN                  55692
-OUTTEST.BIN                54936
-BASIC.BIN                 180692
+CLI.BIN                   107168
+HELLO.BIN                  11676
+SDDIR.BIN                  59332
+OUTTEST.BIN                58576
+BASIC.BIN                 236548
 50 entries
 CLI /> mem
-71052 words free, the largest block 71051
+68444 words free, the largest block 68443
 CLI /> quit
 bye

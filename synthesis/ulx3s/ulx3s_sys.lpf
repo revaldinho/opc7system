@@ -82,3 +82,8 @@ LOCATE COMP "ps2_clk" SITE "A7"; # GP4, J1 pin 13
 IOBUF PORT "ps2_clk" IO_TYPE=LVCMOS33 PULLMODE=UP DRIVE=4;
 LOCATE COMP "ps2_dat" SITE "A8"; # GN4, J1 pin 14
 IOBUF PORT "ps2_dat" IO_TYPE=LVCMOS33 PULLMODE=UP DRIVE=4;
+# the calendar clock (MCP7940N) on I2C, shared with the GPDI connector's DDC (30/12/2026; the board has pull-ups too)
+LOCATE COMP "gpdi_sda" SITE "B19";
+IOBUF PORT "gpdi_sda" IO_TYPE=LVCMOS33 PULLMODE=UP DRIVE=4;
+LOCATE COMP "gpdi_scl" SITE "E12";
+IOBUF PORT "gpdi_scl" IO_TYPE=LVCMOS33 PULLMODE=UP DRIVE=4;

@@ -85,6 +85,7 @@ STATIC {
   tmpvec = 0; tmpbase = 0; tmptop = 0
   oldb0 = -1; oldb1 = 0; escount = 0; timeoff = 0; seed = 12345
   clkday = 61041; clksec = 0; clkcs = 0                    // TIME$: a day (MJD), a second and plat_time() then
+  clkread = FALSE                                          // the calendar clock read (clknow, once)
   wholeok = FALSE; wholearr = 0                            // a() = ... (doassign, element)
   escoff = FALSE                                           // *ESC OFF: Esc is a key (27), not an Escape
   ontptr = 0; ontline = 0; ontnext = 0; ontcs = 25; ontsub = -1   // ON TIME: its text, when, how often (cs), its GOSUB level
@@ -1834,23 +1835,41 @@ AND dosubassign(t) BE
   FOR i = 1 TO n DO (a!0)%(from + i - 1) := s%i
 }
 
-// TIME$ (30/12/2026), as the BBC Master's: "Wed,30 Dec 2026.14:31:00", a clock kept from plat_time() (there is
-// no calendar clock yet), from 1 Jan 2026 until TIME$ = sets it: "Www,dd Mmm yyyy.hh:mm:ss", or only the date
+// TIME$ (30/12/2026), as the BBC Master's: "Wed,30 Dec 2026.14:31:00", a clock kept from plat_time(): from the
+// calendar clock where there is one (the ULX3S's, plat_rtcget: read once), else from 1 Jan 2026, until TIME$ =
+// sets it (and the calendar clock): "Www,dd Mmm yyyy.hh:mm:ss", or only the date
 // ("dd Mmm yyyy") or only the time ("hh:mm:ss"); a weekday given is ignored
-AND clknow(v) BE
-{ LET t = clksec + (plat_time() - clkcs) / 100
+AND mjd(y, m, d) = VALOF                              // the day number (MJD) of a date
+{ m := m - 3
+  IF m < 0 DO m, y := m + 12, y - 1
+  RESULTIS d + (153 * m + 2) / 5 + y * 365 + y / 4 - y / 100 + y / 400 - 678882
+}
+AND ymd(day, v) BE                                     // its date: v!0, v!1, v!2 (datelib's FN_year, FN_month, FN_day)
+{ LET j = day * 4 + 9728183
+  LET k = (j REM 146097 & -4) + 3
+  v!0 := j / 146097 * 100 + k / 1461 + ((k REM 1461 / 4 * 5 + 2) / 153 + 2) / 12 - 4800
+  v!1 := ((k REM 1461 / 4 * 5 + 2) / 153 + 2) REM 12 + 1
+  v!2 := (k REM 1461 / 4 * 5 + 2) REM 153 / 5 + 1
+}
+AND clknow(v) BE                                       // the day and the second now: from the calendar clock
+{ LET t = 0                                            // the first time, if there is one and it is set
+  UNLESS clkread DO
+  { LET c = VEC 6
+    clkread := TRUE
+    IF plat_rtcget(c) DO
+      clkday, clksec, clkcs := mjd(c!0, c!1, c!2), c!3 * 3600 + c!4 * 60 + c!5, plat_time()
+  }
+  t := clksec + (plat_time() - clkcs) / 100
   v!0, v!1 := clkday + t / 86400, t REM 86400
 }
 AND timestr() = VALOF
 { LET v = VEC 1
   LET s = tmpstr(24)
-  LET j, k, y, m, d = 0, 0, 0, 0, 0
+  LET w = VEC 2
+  LET y, m, d = 0, 0, 0
   clknow(v)
-  j := v!0 * 4 + 9728183                               // (datelib's FN_year, FN_month, FN_day)
-  k := (j REM 146097 & -4) + 3
-  y := j / 146097 * 100 + k / 1461 + ((k REM 1461 / 4 * 5 + 2) / 153 + 2) / 12 - 4800
-  m := ((k REM 1461 / 4 * 5 + 2) / 153 + 2) REM 12 + 1
-  d := (k REM 1461 / 4 * 5 + 2) REM 153 / 5 + 1
+  ymd(v!0, w)
+  y, m, d := w!0, w!1, w!2
   FOR i = 1 TO 3 DO s%i := "SunMonTueWedThuFriSat"%((v!0 + 3) REM 7 * 3 + i)
   s%4 := ','
   s%5, s%6, s%7 := '0' + d / 10, '0' + d REM 10, ' '
@@ -1884,9 +1903,7 @@ AND settime(s) BE
       IF ok DO m := k + 1
     }
     IF d < 1 | m = 0 | y < 0 DO error(0, "Bad date")
-    m := m - 3
-    IF m < 0 DO m, y := m + 12, y - 1
-    day := d + (153 * m + 2) / 5 + y * 365 + y / 4 - y / 100 + y / 400 - 678882
+    day := mjd(y, m, d)
     i := i + 11
     IF i <= s%0 & s%i = '.' DO i := i + 1
   }
@@ -1900,6 +1917,11 @@ AND settime(s) BE
   clkday := day >= 0 -> day, v!0
   clksec := sec >= 0 -> sec, v!1
   clkcs := plat_time()
+  { LET c = VEC 6                                      // the calendar clock too, if there is one (2000-2099)
+    ymd(clkday, c)
+    c!3, c!4, c!5 := clksec / 3600, clksec / 60 REM 60, clksec REM 60
+    plat_rtcset(c)
+  }
 }
 
 // Where BASIC's memory lies in the data cache (21/12/2026). It is direct mapped, so two places a multiple of

@@ -191,6 +191,30 @@ AND cmd_type() BE
   fatclose(h)
 }
 
+// date: the calendar clock (the ULX3S's MCP7940N, devices.b; 30/12/2026), shown, or set from
+// yyyy-mm-dd hh:mm[:ss]
+AND cmd_date() BE
+{ LET v = VEC 6
+  IF nwords > 1 DO
+  { LET d, t = word(1), word(2)
+    LET num(s, i, n) = VALOF
+    { LET x = 0
+      FOR k = i TO i + n - 1 DO { UNLESS k <= s%0 & '0' <= s%k <= '9' RESULTIS -1; x := 10 * x + s%k - '0' }
+      RESULTIS x
+    }
+    UNLESS d%0 = 10 & d%5 = '-' & d%8 = '-' & (t%0 = 5 | t%0 = 8 & t%6 = ':') & t%3 = ':' DO
+    { writes("date yyyy-mm-dd hh:mm[:ss]*n"); RETURN }
+    v!0, v!1, v!2 := num(d, 1, 4), num(d, 6, 2), num(d, 9, 2)
+    v!3, v!4, v!5 := num(t, 1, 2), num(t, 4, 2), t%0 = 8 -> num(t, 7, 2), 0
+    UNLESS rtcset(v) DO { writes("date: no calendar clock, or not a date from 2000 to 2099*n"); RETURN }
+  }
+  UNLESS rtcget(v) DO { writes("no calendar clock, or it isn't set (date yyyy-mm-dd hh:mm)*n"); RETURN }
+  IF 0 <= v!6 <= 6 DO FOR i = 1 TO 3 DO wrch("SunMonTueWedThuFriSat"%(v!6 * 3 + i))
+  writef(" %z2 ", v!2)
+  FOR i = 1 TO 3 DO wrch("JanFebMarAprMayJunJulAugSepOctNovDec"%((v!1 - 1) * 3 + i))
+  writef(" %n %z2:%z2:%z2*n", v!0, v!3, v!4, v!5)
+}
+
 AND cmd_mkdir() BE
 { LET p = VEC 64
   fullpath(word(1), p)
@@ -392,6 +416,7 @@ AND help() BE
   writes("cls          clear the screen*n")
   writes("mount        read the card again*n")
   writes("mem          the CLI's free memory*n")
+  writes("date [yyyy-mm-dd hh:mm[:ss]]  show or set the calendar clock*n")
   writes("mkdir path   make a directory (md)*n")
   writes("del path     delete a file or an empty directory (rm)*n")
   writes("ren from to  rename, or move into a directory (mv)*n")
@@ -417,6 +442,7 @@ LET docommand() = VALOF
   ELSE TEST same(c0, "del") | same(c0, "rm") THEN cmd_del()
   ELSE TEST same(c0, "ren") | same(c0, "mv") THEN cmd_ren()
   ELSE TEST same(c0, "copy") | same(c0, "cp") THEN cmd_copy()
+  ELSE TEST same(c0, "date") THEN cmd_date()
   ELSE TEST same(c0, "mem") THEN writef("%n words free, the largest block %n*n", heapfree(), maxvec() + 1)
   ELSE TEST same(c0, "help") THEN help()
   ELSE TEST same(c0, "fm") THEN fm()

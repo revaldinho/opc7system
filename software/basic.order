@@ -11,31 +11,32 @@
 # Searched again 30/12/2026 (score 35.8, was 46.0) after VDU 5 and INSTALL: in simulation 1.05 (SIAL) and 1.03 (CG) on the Tang Nano.
 # Searched again 30/12/2026 (score 39.5, was 54.2) after ON TIME added stepchk.
 # After rest: are the other routines, left in the source's order: the build warns of a routine in neither part.
-nextline newtmp matchkw factor tokenise scrch binop rint store compare rk edline stepchk execute
-radd intexpr exprp varvalue nextc rmul pushsub expect expr numcell parsenum doif numstr rcmp intval
-varref rv poplocals doprint ed_show out realstr mkreal rhorn callproc element dogoto finddef
+# Searched again 30/12/2026 (score 35.6, was 39.4) after the calendar clock (TIME$ from it): ClockSP5's FOR loops had dropped on the ULX3S.
+nextline rint matchkw factor tokenise scrch binop newtmp store compare rk edline stepchk execute
+exprp radd expr pushsub nextc intexpr poplocals varvalue intval expect rcmp rhorn ed_show numstr
+parsenum doif doprint varref rv numcell out realstr callproc dogoto element mkreal finddef rmul
 doassign donext clearvars
 rest:
-plat_init plat_memsize plat_align plat_time plat_hwreals plat_escape plat_readkey plat_flushkeys
-plat_cls plat_tab plat_cursor plat_textpen plat_textpaper plat_charset plat_getchar plat_keydown
-plat_getmode plat_modeinfo plat_setmode plat_pen plat_plot plat_line plat_rect plat_tri plat_point
-plat_call plat_setink plat_border plat_dstart plat_flyback plat_path plat_rdbyte plat_find plat_open
-plat_seek plat_ext plat_delete plat_rename plat_mkdir plat_why plat_cat plat_catent plat_arg
-edhistory ed_slot ed_copy ed_load ed_same kw kwinit isletter isdigit isalnum ctinit hexval pagerow
-edkey outs mosentry mcall newl width error escchk tmpstr lineno linelen atend findline moveup
-movedown insertline donew setpage doold putlineno getlineno outnum5 listline skipsp endofstmt toeol
-readnum varalloc isnamestart getname findentry findvar cellsize ult rex rsg rintsw iv rfactor rcopy
-rneg rabs rscale2 rnorm raddsw rmulsw rdiv rdivsw rfits rtrunc rfloor rround ipow10 rp10 rscale10
-pdig pfold decimal rnearest sput sdigits sint sinc cosc expc atnc lnc fsqr fsqrsw sq64 fsincos fsin
-fcos ftan fatn fasn facs fexp fln fpow strval strexpr arg1 comma substr chrstr valof rnd key inkey
-peekw pokew indirect poke arrayassign dosubassign clknow timestr clknum settime start deeper
-basicmain dotab dospc linearg gotoifline linestart tokv tokend lasttok blockskip blockerr dowhile
-doendwhile docase dofor doinstall doswap swapref dowait doon doinput dolist dodelete dorenumber
-numof doauto assemble asmword asmname asmeq asmreg asmval asmrange asmstmt asmhex asmlist asmtext
-dorun doerror dodim nextitem readitem doread dorestore pushlocal dolocal retparams gfxinit white
-tabxy gcw gch gchar fdiv pxx pxy domode defpal doclg dogcol skiptint setgcol gplot gellipse isqrt
-gpoint dovdu vdulen vdu w16 vducmd crtc setpal phys setink textcol docolour chopen isstream chan
-chanarg chclose chcloseall chrd chrdx chbget cheof chbput chreopen chsetptr chext doprintfile
-doinputfile dosave isbbcname bbcscan bbccheck bbcbad bbcline bbcmark doload loadat joinlines
-acornprog z80prog newtokens newword tokprog bbcunmark textload star starword fileerror readline
-rdline doedit
+plat_init plat_memsize plat_align plat_time plat_rtcget plat_rtcset plat_hwreals plat_escape
+plat_readkey plat_flushkeys plat_cls plat_tab plat_cursor plat_textpen plat_textpaper plat_charset
+plat_getchar plat_keydown plat_getmode plat_modeinfo plat_setmode plat_pen plat_plot plat_line
+plat_rect plat_tri plat_point plat_call plat_setink plat_border plat_dstart plat_flyback plat_path
+plat_rdbyte plat_find plat_open plat_seek plat_ext plat_delete plat_rename plat_mkdir plat_why
+plat_cat plat_catent plat_arg edhistory ed_slot ed_copy ed_load ed_same kw kwinit isletter isdigit
+isalnum ctinit hexval pagerow edkey outs mosentry mcall newl width error escchk tmpstr lineno
+linelen atend findline moveup movedown insertline donew setpage doold putlineno getlineno outnum5
+listline skipsp endofstmt toeol readnum varalloc isnamestart getname findentry findvar cellsize ult
+rex rsg rintsw iv rfactor rcopy rneg rabs rscale2 rnorm raddsw rmulsw rdiv rdivsw rfits rtrunc
+rfloor rround ipow10 rp10 rscale10 pdig pfold decimal rnearest sput sdigits sint sinc cosc expc atnc
+lnc fsqr fsqrsw sq64 fsincos fsin fcos ftan fatn fasn facs fexp fln fpow strval strexpr arg1 comma
+substr chrstr valof rnd key inkey peekw pokew indirect poke arrayassign dosubassign mjd ymd clknow
+timestr clknum settime start deeper basicmain dotab dospc linearg gotoifline linestart tokv tokend
+lasttok blockskip blockerr dowhile doendwhile docase dofor doinstall doswap swapref dowait doon
+doinput dolist dodelete dorenumber numof doauto assemble asmword asmname asmeq asmreg asmval
+asmrange asmstmt asmhex asmlist asmtext dorun doerror dodim nextitem readitem doread dorestore
+pushlocal dolocal retparams gfxinit white tabxy gcw gch gchar fdiv pxx pxy domode defpal doclg
+dogcol skiptint setgcol gplot gellipse isqrt gpoint dovdu vdulen vdu w16 vducmd crtc setpal phys
+setink textcol docolour chopen isstream chan chanarg chclose chcloseall chrd chrdx chbget cheof
+chbput chreopen chsetptr chext doprintfile doinputfile dosave isbbcname bbcscan bbccheck bbcbad
+bbcline bbcmark doload loadat joinlines acornprog z80prog newtokens newword tokprog bbcunmark
+textload star starword fileerror readline rdline doedit
