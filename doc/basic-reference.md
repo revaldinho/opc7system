@@ -371,6 +371,7 @@ parameters works from `PRINT` too (`PRINT CHR$31+CHR$10+CHR$5`), as on the BBC M
 
 | Code | |
 |---|---|
+| 4, 5 | text at the text cursor (4, the usual), or at the graphics cursor (5), as on the BBC Micro (30/12/2026): with `VDU 5` a character is drawn with its top left at the graphics cursor, only its set pixels, in `GCOL`'s colour and action, and the graphics cursor moves a character on (to the next line at the right edge). The codes below then move the graphics cursor: 8, 9, 10, 11, 13, 30 and 31 (and `TAB(x,y)`: the cell's top left); 12 is `CLG` and home, 127 a step back and the cell cleared. `MODE` ends it |
 | 12 | `CLS` |
 | 14, 15 | page mode on, off (section 1) |
 | 16 | `CLG` |

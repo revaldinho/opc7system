@@ -104,6 +104,7 @@ STATIC {
   gx = 0; gy = 0; gpx = 0; gpy = 0                         // the last point and the one before it
   fgcol = 1; fgact = 0; bgcol = 0; bgact = 0               // GCOL's colours and actions
   vduq = 0; vducode = 0; vduneed = 0; vdui = 0             // VDU: the code and its parameters so far
+  vdu5 = FALSE                                             // VDU 5: text at the graphics cursor (VDU 4 ends it)
   ncol = 2; hwinks = 2                                     // the mode's logical colours, the display's inks
   crtcbase = 0; crtcmod = 0; crtc12 = 0; crtc13 = 0        // VDU 23,0: the BBC's screen start, its registers
   hwreals = FALSE                                          // real arithmetic on the multiply/divide unit
@@ -184,9 +185,15 @@ AND out(c) BE
   { IF c ~= '*n' & capbuf%0 < 255 DO { capbuf%0 := capbuf%0 + 1; capbuf%(capbuf%0) := c }
     RETURN
   }
+  IF savescb = 0 & vduneed = 0 & (c = 4 | c = 5) DO { vdu5 := c = 5; RETURN }   // (PRINT CHR$5 too)
   IF savescb = 0 & (vduneed > 0 | (c < 32 & vdulen(c) > 0)) DO   // a control code with parameters, and
   { count := count + 1                                 // those: VDU's (16/12/2026), as on the BBC Micro
     vdu(c)
+    RETURN
+  }
+  IF vdu5 & savescb = 0 DO                             // VDU 5: drawn at the graphics cursor
+  { gchar(c)
+    TEST c = '*n' THEN count := 0 ELSE count := count + 1
     RETURN
   }
   IF prwidth > 0 & c ~= '*n' & count >= prwidth DO { scrch('*n'); count := 0 }   // WIDTH, as on the BBC Micro
@@ -1857,8 +1864,7 @@ AND dotab() BE
   { LET y = 0
     ptr := ptr + 1
     y := intexpr()
-    plat_tab(x, y)
-    count, pcol := x, x
+    tabxy(x, y)
   }
   ELSE
   { IF count > x DO newl()
@@ -3043,10 +3049,53 @@ AND execute() = VALOF
 AND gfxinit() BE
 { LET v = VEC 4
   IF plat_modeinfo(plat_getmode(), v) DO gw, gh, hwinks, ncol := v!0, v!1, 1 << v!2, 1 << v!2
-  gox, goy, gx, gy, gpx, gpy := 0, 0, 0, 0, 0, 0
+  gox, goy, gx, gy, gpx, gpy, vdu5 := 0, 0, 0, 0, 0, 0, FALSE
   fgcol, fgact, bgcol, bgact := white(), 0, 0, 0       // (the pen: reset by plat_init and MODE)
 }
 AND white() = ncol = 16 -> 7, ncol - 1                 // the BBC's default foreground: white
+
+// VDU 5 (30/12/2026), as on the BBC Micro: text drawn at the graphics cursor, its top left, only the
+// character's set pixels, in GCOL's colour and action; the cursor then a character on (to the next line at the
+// right edge). The control codes move the graphics cursor; 12 is CLG and home, 127 a step back and the cell
+// cleared. A character is 8 pixels square: gcw() and gch() BBC units across and down
+AND tabxy(x, y) BE                                     // TAB(x, y) and VDU 31: with VDU 5, the cell's top left
+{ TEST vdu5 THEN gx, gy := x * gcw(), 1023 - y * gch() ELSE plat_tab(x, y)
+  count, pcol := x, x
+}
+AND gcw() = 1280 / (gw >> 3)
+AND gch() = 1024 / (gh >> 3)
+AND gchar(c) BE
+{ LET cw, ch = gcw(), gch()
+  TEST c >= 32 & c ~= 127 THEN
+  { LET m = VEC 1
+    LET px, py = pxx(gx), pxy(gy)
+    plat_getchar(c, m)
+    FOR r = 0 TO 7 DO
+    { LET row = (m!(r >> 2) >> (24 - 8 * (r & 3))) & 255
+      LET b = 7
+      WHILE b >= 0 DO                                 // each run of set bits a rectangle
+      { TEST (row >> b & 1) = 0 THEN b := b - 1 ELSE
+        { LET s = b
+          WHILE b >= 0 & (row >> b & 1) ~= 0 DO b := b - 1
+          plat_rect(px + 7 - s, py + r, s - b, 1, 4)
+        }
+      }
+    }
+    gx := gx + cw
+    IF gx > 1280 - cw DO gx, gy := 0, gy - ch
+  }
+  ELSE SWITCHON c INTO
+  { CASE 8:   gx := gx - cw; ENDCASE
+    CASE 9:   gx := gx + cw; ENDCASE
+    CASE '*n': gx, gy := 0, gy - ch; ENDCASE                // (BASIC's newline: CR and LF)
+    CASE 11:  gy := gy + ch; ENDCASE
+    CASE '*c': gx := 0; ENDCASE
+    CASE 12:  doclg(); gx, gy := 0, 1023; ENDCASE
+    CASE 127: gx := gx - cw
+              plat_pen(bgcol, bgact); plat_rect(pxx(gx), pxy(gy), 8, 8, 4); plat_pen(fgcol, fgact)
+              ENDCASE
+  }
+}
 
 AND fdiv(a, b) = a >= 0 -> a / b, -((b - 1 - a) / b)    // rounded down (b > 0)
 AND pxx(x) = fdiv(x * gw, 1280)                        // a BBC x (the origin added) as a pixel's
@@ -3227,7 +3276,7 @@ AND vdu(b) BE
 AND w16(i) = VALOF { LET v = vduq!i | vduq!(i + 1) << 8; RESULTIS v >= 32768 -> v - 65536, v }
 
 AND vducmd() BE SWITCHON vducode INTO
-{ CASE 12: plat_cls(); count, prow, pcol := 0, 0, 0; ENDCASE
+{ CASE 12: TEST vdu5 THEN gchar(12) ELSE plat_cls(); count, prow, pcol := 0, 0, 0; ENDCASE
   CASE 14: pagemode, prow := TRUE, 0; ENDCASE
   CASE 15: pagemode := FALSE; ENDCASE
   CASE 16: doclg(); ENDCASE
@@ -3247,8 +3296,9 @@ AND vducmd() BE SWITCHON vducode INTO
   CASE 25: gplot(vduq!0, w16(1), w16(3)); ENDCASE
   CASE 26: gox, goy := 0, 0; ENDCASE
   CASE 29: gox, goy := w16(0), w16(2); ENDCASE
-  CASE 30: plat_tab(0, 0); count, pcol := 0, 0; ENDCASE
-  CASE 31: plat_tab(vduq!0, vduq!1); count, pcol := vduq!0, vduq!0; ENDCASE
+  CASE 4: CASE 5: vdu5 := vducode = 5; ENDCASE
+  CASE 30: TEST vdu5 THEN gx, gy := 0, 1023 ELSE plat_tab(0, 0); count, pcol := 0, 0; ENDCASE
+  CASE 31: tabxy(vduq!0, vduq!1); ENDCASE
   CASE 8: CASE 9: CASE 10: CASE 11: CASE 13: out(vducode); ENDCASE
   DEFAULT: IF vducode >= 32 DO out(vducode); ENDCASE
 }

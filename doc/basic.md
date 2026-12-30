@@ -287,6 +287,11 @@ MODE, MODE INFO, SET INK; TXT SET PEN, SET PAPER), so BCPL programs have the sam
   12 `CLS`, 16 `CLG`, 17 `COLOUR`, 18 `GCOL`, 19 the palette (below), 20 the default colours and palette, 22 `MODE`, 23,0,r,v the BBC Micro's 6845 register r (below), 23,1,n the text cursor (0 hides it, else shows it; 08/12/2026), 25
   `PLOT`, 26 and 29 the origin, 30 home, 31 `TAB`. The others are
   taken with their parameters and ignored.
+- `VDU 5` (30/12/2026): `out` sends what is printed, `PRINT`'s and `VDU`'s, to `gchar` instead of the screen, until
+  `VDU 4` or `MODE` (`vdu5`). A character's shape comes from the ROM (TXT GET MATRIX) and is drawn a run of set
+  pixels at a time (GRA's rectangles, in the pen: `GCOL`'s colour and action) with its top left at the graphics
+  cursor, which then moves 1280 / columns BBC units on. The control codes move the graphics cursor, and `TAB(x,y)` and
+  `VDU 31` (`tabxy`) put it at the cell's top left. Programs such as an eight queens board place their pieces so.
 - `VDU 23,0,r,v,0,0,0,0,0,0` (22/12/2026): as on the BBC Micro, registers 12 and 13 (the high six bits and the low
   eight) are the screen's start, for hardware scrolling and panning; the other registers are ignored. The start
   counts the BBC's character cells, a byte of a line (2 pixels in `MODE 2`, 4 in `MODE 1` and `5`, 8 in the

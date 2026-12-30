@@ -36,6 +36,7 @@ AND plat_textpen(c) BE callrom(TXT_SET_PEN, c)
 AND plat_textpaper(c) BE TEST (inw(#x46) & 255) > 1 THEN callrom(TXT_SET_PAPER, c)
                          ELSE callrom(TXT_SET_INVERSE, c ~= 0 -> 1, 0)
 AND plat_charset(c, w0, w1) BE callrom(TXT_SET_MATRIX, c, w0, w1)   // a character's shape (VDU 23,c,...)
+AND plat_getchar(c, v) BE { v!0 := callrom(TXT_GET_MATRIX, c); v!1 := callr2() }   // and back (VDU 5, 30/12/2026)
 // INKEY with a negative number (14/12/2026): whether BBC key k (INKEY(-(k+1)), its internal key number,
 // 0-127) is held, from the ROM's KM TEST KEY (PS/2 key numbers: the set 2 code, 0x80 + it for an extended
 // key). plat_bbckeys maps each BBC key to its PS/2 key at the same place on a UK keyboard (f0 is F10, COPY

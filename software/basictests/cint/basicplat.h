@@ -14,6 +14,7 @@ AND realmul(a, b, r) = 0
 AND realdiv(a, b, r) = 0
 AND realint(n, r) = 0
 AND realsqr(a, r) = 0
+AND realnorm(hi, lo, r) = 0
 AND plat_escape() = FALSE
 AND plat_call(a, v) = VALOF { writef("(CALL %n)*n", a); RESULTIS 0 }   // no machine code to run here
 AND plat_readkey() = -1
@@ -38,6 +39,7 @@ AND plat_dstart(e, f) BE writef("{start %n+%n}*n", e, f)
 AND plat_flyback() BE writef("{flyback}*n")
 AND plat_cursor(on) BE RETURN                 // (no screen here)
 AND plat_charset(c, w0, w1) BE RETURN
+AND plat_getchar(c, v) BE v!0, v!1 := 0, 0       // (no shapes: VDU 5's text draws nothing)
 AND plat_keydown(k) = FALSE                   // (no keyboard to scan here)
 AND plat_rdbyte() = binrdch()                 // (cintsys's rdch drops CRs)
 AND plat_open(name, write) = VALOF            // (cintsys's findupdate would make a file that isn't there)
