@@ -1,7 +1,7 @@
 # A successor to OPC7: design notes
 
 Notes from a discussion on 16/12/2026, for later, with decisions added since (multiply and divide 20/12/2026;
-late miss, bytes, the shifter, `BPERM`, predication, registers, layout, the instruction list and flags 31/12/2026). **Nothing here is built yet.** OPC7 stays as
+late miss, bytes, the shifter, `BPERM`, predication, registers, layout, the instruction list, flags and formats 31/12/2026). **Nothing here is built yet.** OPC7 stays as
 it is until this is taken up. "Agreed" below means that we both thought it right at the time.
 
 ## 1. Aims
@@ -221,6 +221,37 @@ the same; the ROM `cmp` 64%, `sub` 14%, `and` 10% for bit tests, `lld` 5.5%, `mo
   opcode, and they would make a 64-bit add two instructions rather than three and a jump, but the counts
   show little call (C tested in about 1% of compiled code's jumps; multiplying is the co-processor's):
   measured on OPC9 before adding.
+
+**Instruction formats (31/12/2026).** Every format has a 6-bit opcode and fields in fixed places, the immediate
+always ending at bit 0 and sign-extended from its top bit; the address or operand is always `rs1 + imm`:
+
+```
+31-26   25-22     21-18  17-14  13-0
+opcode  rd/cond   rs1    rs2    imm14      three-operand
+opcode  rd/cond   rs1    imm18             two-register
+opcode  rd/cond   imm22                    long
+```
+
+- **rd is only ever written, rs1 and rs2 only ever read**, so the register file's read addresses come straight
+  from fixed bits, without OPC7's multiplexer choosing rd for a store's data. (`JP`'s condition sits in rd's
+  place and is not a register.)
+- **Three-operand**, `rd = rs2 OP (rs1 + imm14)`: `ADD`, `SUB`, `AND`, `OR`, `XOR`; the shifts, rs2 the value
+  and `rs1 + imm` the amount. Stores take their data from rs2, rd unused: `STO rs2, rs1, imm` (mem[rs1 + imm]
+  ← rs2), `STB` (a byte address) and `OUT`. Their offsets are 14 bits (all of BASIC's and the CLI's fit 11).
+- **Two-register**, rd and `rs1 + imm18`: `LD`, `LDB` (a byte address), `IN`; `JSR rd, rs1, imm` (the link in
+  rd); `JP cond, rs1, imm` (returns, `JP` always to `r13 + 0`, and jump tables).
+- **Long**, one field and 22 bits: `LMOV rd, imm` (sign extended), `LJP cond, imm` (absolute, 4M words),
+  `LJSR rd, imm`, `LLD rd, imm` (rd ← mem[imm]).
+- **Exceptions**, each to be reviewed once a system works, and undone if it puts logic on a critical path:
+  - `MOVT rd, rs1, imm18`: rd ← {imm[15:0], rs1[15:0]}, the immediate placed, not added. A constant is
+    `lmov rd, c`; `movt rd, rd, c >> 16`, as on OPC7. (Otherwise a three-operand `MOVT`, rd ← {(rs1 +
+    imm)[13:0], rs2[17:0]}, which keeps the rule but splits a constant at bit 18.)
+  - `LSTO rd, imm22`: mem[imm] ← rd, the one instruction that reads rd's field (the long format has no
+    other). Kept, with `LLD`, for completeness; the ordinary loads and stores reach system space anyway, as
+    `r0` plus a negative offset wraps on the 20-bit address port (`LD`: 0x00000-0x1FFFF and 0xE0000-0xFFFFF;
+    `STO`: 0x00000-0x01FFF and 0xFE000-0xFFFFF).
+  - `RORC`, `ROLC`: one place through carry, rs1 and the immediate unused. `RTI`: no operands. `GETPSR rd`:
+    rs1 and the immediate unused. `PUTPSR rs1, imm`: PSR ← rs1 + imm, rd unused. `HALT`: for simulation.
 
 ## 5. Open questions
 
