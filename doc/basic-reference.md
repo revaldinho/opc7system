@@ -84,7 +84,7 @@ assembler (a comment there) is left alone.
 
 | Command | |
 |---|---|
-| `*CAT [dir]`, `*. [dir]` | list a directory |
+| `*CAT [dir]`, `*. [dir]` | list a directory: names, sizes, the dates and times written (31/12/2026) |
 | `*CDIR name` | make a directory |
 | `*DELETE name` | delete a file or an empty directory |
 | `*RENAME from to` | rename a file or directory, or move it to another directory |
@@ -305,7 +305,7 @@ give 0 and "". PS/2 keyboards only (the ROM's KM TEST KEY).
 | `HIMEM`, `LOMEM`, `PAGE`, `TOP` | the top of memory, the start of the variables, the program's start and end (byte addresses) |
 | `POINT(x,y)` | the colour of the pixel at `x,y`, or -1 off the screen |
 | `TIME` | centiseconds since it was set |
-| `TIME$` | the date and time as the BBC Master's, `"Wed,30 Dec 2026.14:31:00"`: kept by BASIC from the calendar clock (the ULX3S's, read once), or from 1 January 2026 where there is none or it isn't set, until `TIME$=` sets it (30/12/2026) (M) |
+| `TIME$` | the date and time as the BBC Master's, `"Wed,30 Dec 2026.14:31:00"`: kept by BASIC from the calendar clock (the ULX3S's, read again each minute so as not to drift from it), or from 1 January 2026 where there is none or it isn't set, until `TIME$=` sets it (30/12/2026) (M) |
 | `USR a` | run machine code at word address `a`, giving its r1 (section 9) | 
 | `VPOS` | always 0 |
 

@@ -133,9 +133,13 @@ AND plat_cat(name) = VALOF                    // *CAT: the directory's entries, 
   writef("%n %s*n", n, (n = 1 -> "entry", "entries"))
   RESULTIS TRUE
 }
-AND plat_catent(name, attr, size) BE
-{ writes(name)
-  TEST (attr & #x10) ~= 0 THEN writes("/") ELSE { FOR i = name%0 TO 22 DO wrch(' '); writef(" %i8", size) }
+AND plat_catent(name, attr, size, dt) BE      // (dt: written, the FAT date << 16 | time, 31/12/2026)
+{ LET d, t = dt >> 16 & #xFFFF, dt & #xFFFF
+  writes(name)
+  TEST (attr & #x10) ~= 0
+  THEN { writes("/"); FOR i = name%0 + 1 TO 22 DO wrch(' '); writes("         ") }
+  ELSE { FOR i = name%0 TO 22 DO wrch(' '); writef(" %i8", size) }
+  IF d DO writef("  %n-%z2-%z2 %z2:%z2", 1980 + (d >> 9), d >> 5 & 15, d & 31, t >> 11, t >> 5 & 63)
   newline()
 }
 AND plat_arg() = VALOF                        // the CLI command's second word (BASIC name: CHAIN it), or 0;

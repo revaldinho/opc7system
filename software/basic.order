@@ -12,10 +12,11 @@
 # Searched again 30/12/2026 (score 39.5, was 54.2) after ON TIME added stepchk.
 # After rest: are the other routines, left in the source's order: the build warns of a routine in neither part.
 # Searched again 30/12/2026 (score 35.6, was 39.4) after the calendar clock (TIME$ from it): ClockSP5's FOR loops had dropped on the ULX3S.
-nextline rint matchkw factor tokenise scrch binop newtmp store compare rk edline stepchk execute
-exprp radd expr pushsub nextc intexpr poplocals varvalue intval expect rcmp rhorn ed_show numstr
-parsenum doif doprint varref rv numcell out realstr callproc dogoto element mkreal finddef rmul
-doassign donext clearvars
+# Searched again 31/12/2026 (score 35.5, was 43.5) after *CAT's dates and TIME$ reading the clock each minute.
+matchkw donext rhorn expect factor tokenise scrch binop store compare edline rk stepchk execute
+varref radd newtmp mkreal nextc nextline pushsub rcmp intval rmul poplocals parsenum ed_show doprint
+doif out exprp rv element numcell numstr varvalue callproc realstr intexpr finddef dogoto expr
+doassign rint clearvars
 rest:
 plat_init plat_memsize plat_align plat_time plat_rtcget plat_rtcset plat_hwreals plat_escape
 plat_readkey plat_flushkeys plat_cls plat_tab plat_cursor plat_textpen plat_textpaper plat_charset

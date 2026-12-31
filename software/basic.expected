@@ -400,7 +400,7 @@ File exists
 >F%=OPENOUT "B dir/f1": BPUT#F%,65: CLOSE#F%
 >*RENAME "B dir/f1" "B dir/Second name"
 >*CAT "B dir"
-Second name                    1
+Second name                    1  2000-02-29 23:59
 1 entry
 >*DELETE "B dir"
 

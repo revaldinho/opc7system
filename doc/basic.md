@@ -145,8 +145,10 @@ block isn't freed, as variables never move). `a() = ...`: `doassign` sets `whole
 (a 0 cell) when its subscripts are just `)`, so ordinary assignments pay two stores; `arrayassign` fills or copies.
 `MID$`, `LEFT$`, `RIGHT$` as statements are `dosubassign`. `TIME$` (`timestr`, `settime`) is a day number (MJD)
 and seconds, advanced by `plat_time()`; the conversions (`mjd`, `ymd`) are `datelib`'s. The first `TIME$` reads the
-calendar clock (`plat_rtcget`: devices.b's `rtcget`, the ULX3S's MCP7940N), if there is one and it is set; `TIME$=`
-sets it too (`plat_rtcset`). The native build's stand-ins have no clock.
+calendar clock (`plat_rtcget`: devices.b's `rtcget`, the ULX3S's MCP7940N), if there is one and it is set, and
+`TIME$` reads it again when a minute has passed (`clkrd`; a read takes about a millisecond), so that BASIC's
+count doesn't drift from it; `TIME$=` sets it too (`plat_rtcset`). If that fails (no clock, or a year it can't
+keep) `clkrtc` is FALSE and BASIC keeps its own time, not reading the clock again (31/12/2026). The native build's stand-ins have no clock.
 
 **Line continuation and `*ESC` (30/12/2026).** `joinlines`, after a load and at `RUN`, joins a line ending in
 `\` (outside strings, `REM`, `DATA` and `[`...`]`) to a next line starting with `\`, so the interpreter never
@@ -205,7 +207,7 @@ directory and the command's line in the system space (`CLI_CWD`, `CLI_LINE`, 0xF
   known (natively), `EXT#` can find it. `PRINT#` and `INPUT#` use BBC BASIC's format: a number is
   `&40` and its four bytes, high first; a string 0, its length and its characters, last first.
   `BPUT#c,string` writes the string and a newline (`;` after it: no newline), as BASIC V does.
-- `*CAT` (or `*.`) lists a directory, `*DELETE` deletes a file or an empty directory, `*RENAME from to`
+- `*CAT` (or `*.`) lists a directory (with the dates and times written, 31/12/2026: `plat_catent`), `*DELETE` deletes a file or an empty directory, `*RENAME from to`
   renames a file or directory or moves it to another directory, and `*CDIR` makes a directory
   (07/12/2026); other star commands are "Bad command" (the CLI does the rest). A name in double quotes
   may have spaces, and names that aren't 8.3 are kept as long names. Failures give ADFS's errors: 214

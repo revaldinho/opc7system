@@ -85,7 +85,7 @@ STATIC {
   tmpvec = 0; tmpbase = 0; tmptop = 0
   oldb0 = -1; oldb1 = 0; escount = 0; timeoff = 0; seed = 12345
   clkday = 61041; clksec = 0; clkcs = 0                    // TIME$: a day (MJD), a second and plat_time() then
-  clkread = FALSE                                          // the calendar clock read (clknow, once)
+  clkread = FALSE; clkrtc = TRUE; clkrd = 0               // the calendar clock: read yet, the time's source, plat_time() then
   wholeok = FALSE; wholearr = 0                            // a() = ... (doassign, element)
   escoff = FALSE                                           // *ESC OFF: Esc is a key (27), not an Escape
   ontptr = 0; ontline = 0; ontnext = 0; ontcs = 25; ontsub = -1   // ON TIME: its text, when, how often (cs), its GOSUB level
@@ -1836,8 +1836,8 @@ AND dosubassign(t) BE
 }
 
 // TIME$ (30/12/2026), as the BBC Master's: "Wed,30 Dec 2026.14:31:00", a clock kept from plat_time(): from the
-// calendar clock where there is one (the ULX3S's, plat_rtcget: read once), else from 1 Jan 2026, until TIME$ =
-// sets it (and the calendar clock): "Www,dd Mmm yyyy.hh:mm:ss", or only the date
+// calendar clock where there is one (the ULX3S's, plat_rtcget: read again each minute), else from 1 Jan 2026,
+// until TIME$ = sets it (and the calendar clock): "Www,dd Mmm yyyy.hh:mm:ss", or only the date
 // ("dd Mmm yyyy") or only the time ("hh:mm:ss"); a weekday given is ignored
 AND mjd(y, m, d) = VALOF                              // the day number (MJD) of a date
 { m := m - 3
@@ -1852,12 +1852,13 @@ AND ymd(day, v) BE                                     // its date: v!0, v!1, v!
   v!2 := (k REM 1461 / 4 * 5 + 2) REM 153 / 5 + 1
 }
 AND clknow(v) BE                                       // the day and the second now: from the calendar clock
-{ LET t = 0                                            // the first time, if there is one and it is set
-  UNLESS clkread DO
-  { LET c = VEC 6
-    clkread := TRUE
-    IF plat_rtcget(c) DO
-      clkday, clksec, clkcs := mjd(c!0, c!1, c!2), c!3 * 3600 + c!4 * 60 + c!5, plat_time()
+{ LET t = 0                                            // if there is one and it is set, read again each minute
+  UNLESS clkread & (~clkrtc | plat_time() - clkrd < 6000) DO
+  { LET c = VEC 6                                      // (so that BASIC's own count doesn't drift from it)
+    clkread, clkrd := TRUE, plat_time()
+    TEST plat_rtcget(c)
+    THEN clkday, clksec, clkcs := mjd(c!0, c!1, c!2), c!3 * 3600 + c!4 * 60 + c!5, clkrd
+    ELSE clkrtc := FALSE
   }
   t := clksec + (plat_time() - clkcs) / 100
   v!0, v!1 := clkday + t / 86400, t REM 86400
@@ -1920,7 +1921,8 @@ AND settime(s) BE
   { LET c = VEC 6                                      // the calendar clock too, if there is one (2000-2099)
     ymd(clkday, c)
     c!3, c!4, c!5 := clksec / 3600, clksec / 60 REM 60, clksec REM 60
-    plat_rtcset(c)
+    clkrtc := plat_rtcset(c)                           // (FALSE: none, or a year it can't keep: BASIC's own)
+    clkread, clkrd := TRUE, plat_time()
   }
 }
 
