@@ -1,7 +1,7 @@
 # A successor to OPC7: design notes
 
 Notes from a discussion on 16/12/2026, for later, with decisions added since (multiply and divide 20/12/2026;
-late miss, bytes, the shifter, `BPERM`, predication, registers, layout, the instruction list, flags and formats 31/12/2026). **Nothing here is built yet.** OPC7 stays as
+late miss, bytes, the shifter, `BPERM`, predication, registers, layout, the instruction list, flags, formats and opcodes 31/12/2026). **Nothing here is built yet.** OPC7 stays as
 it is until this is taken up. "Agreed" below means that we both thought it right at the time.
 
 ## 1. Aims
@@ -251,7 +251,46 @@ opcode  rd/cond   imm22                    long
     `r0` plus a negative offset wraps on the 20-bit address port (`LD`: 0x00000-0x1FFFF and 0xE0000-0xFFFFF;
     `STO`: 0x00000-0x01FFF and 0xFE000-0xFFFFF).
   - `RORC`, `ROLC`: one place through carry, rs1 and the immediate unused. `RTI`: no operands. `GETPSR rd`:
-    rs1 and the immediate unused. `PUTPSR rs1, imm`: PSR ← rs1 + imm, rd unused. `HALT`: for simulation.
+    rs1 and the immediate unused. `PUTPSR rs1, imm`: PSR ← rs1 + imm, rd unused. (No `HALT`: below.)
+
+**Opcode numbering (31/12/2026).** 28 instructions of 64. The opcode's bits are the decode signals: bits 5-4
+the format, and with it the immediate's width and whether flags are set; then the unit.
+
+| Bits 5-4 | Group | Immediate | Flags | Writes rd |
+|---|---|---|---|---|
+| `00` | ALU, three-operand | 14 | set | always |
+| `01` | stores, three-operand (no rd) | 14 | no | never |
+| `10` | two-register | 18 | no | per instruction |
+| `11` | long | 22 | no | per instruction |
+
+| Opcode | | Opcode | | Opcode | | Opcode | |
+|---|---|---|---|---|---|---|---|
+| `00 0000` | `ADD` | `00 1000` | `ASL` | `10 0000` | `LD` | `11 0000` | `LLD` |
+| `00 0001` | `SUB` | `00 1001` | `LSR` | `10 0001` | `LDB` | `11 0011` | `LSTO` |
+| `00 0010` | `AND` | `00 1010` | `ASR` | `10 0010` | `IN` | `11 0100` | `LJP` |
+| `00 0011` | `OR` | `00 1011` | `ROR` | `10 0100` | `JP` | `11 0101` | `LJSR` |
+| `00 0100` | `XOR` | `00 1100` | `RORC` | `10 0101` | `JSR` | `11 1000` | `LMOV` |
+| `00 0101` | (`ADC`) | `00 1101` | `ROLC` | `10 1000` | `MOVT` | | |
+| `00 0110` | (`SBC`) | `01 0000` | `STO` | `10 1100` | `GETPSR` | | |
+| `00 0111` | (`BPERM`) | `01 0001` | `STB` | `10 1101` | `PUTPSR` | | |
+| | | `01 0010` | `OUT` | `10 1110` | `RTI` | | |
+
+The others are free; the bracketed ones are kept for instructions that may come back.
+- In the ALU group bit 3 is the unit: `00 1xxx` the shifter in MEM, `00 0xxx` the adder and logic in EX.
+- A long form is its two-register partner with bit 4 set (`LD`/`LLD`, `JP`/`LJP`, `JSR`/`LJSR`,
+  `MOVT`/`LMOV`), so a jump is bit 5 set with bits 3-1 `010`, and a load bit 5 with bits 3-1 `000`, in either
+  format.
+- Memory and I/O line up: `LD`, `LDB`, `IN` and `STO`, `STB`, `OUT` have bits 1-0 `00`, `01`, `10`, so bit 0 is
+  a byte and bit 1 the I/O space.
+- `ADD` is opcode 0, so an all-zero word is `add r0, r0, r0, 0`: nothing changes but the flags (Z set), as
+  OPC7's all-zero `mov r0, r0`.
+
+**No `HALT`: an `OUT` to I/O port 0x34 (31/12/2026).** Halting is the system's: an `OUT` to 0x34, beside the
+system's control registers at 0x30-0x33, which the system never acknowledges, holding the I/O wait (`dwait`)
+for ever. The CPU stalls in it as for any slow device, and as the stalled `OUT` never completes no interrupt is
+taken: the halt lasts until reset. The CPU needs no halt logic; `hlt` comes from the system's I/O decoder
+(`opc7hsys`), for the testbench to end the simulation, a board to light its LED, and an emulator to stop, the
+platform deciding as OPC7's `__plat_exit` does now.
 
 ## 5. Open questions
 
