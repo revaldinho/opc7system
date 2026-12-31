@@ -334,4 +334,18 @@ Flags need care: code that relies on those `mov` sets, or on `add pc` and the li
    shifts, byte access each way, predication.
 3. Separately, try keeping more locals in registers, r9 and r10 first. That can be tried on OPC7 as it
    is, and may gain more than any change of encoding.
+
+   **Tried 31/12/2026 on OPC7, not kept:** six register variables in r5-r10 (the CG compiler's `nvregs` 4 to 6;
+   the OPC runtime's stack snapshot and heap pointer, which lived in r9 and r10, moved to memory; the ROM's
+   routines already saved r9 and r10). All 88 system programs that pass did so both ways, at 0.25% fewer
+   cycles (geometric mean) for 0.25% more code: the sorts 3-4% faster, the Mandelbrot programs 2%, but BASIC's
+   session 0.3% slower and 0.8% larger, as every function with a fifth or sixth variable saves and restores it.
+   Keeping r9 and r10 for locals with more than 40 weighted uses (8 a use in a loop) gave 0.11% fewer cycles,
+   BASIC still 0.16% slower. BASIC's frame loads and stores (25% of its instructions) are mostly not locals
+   kept in the frame for want of a register: 56% are locals and temporaries in r1-r4 stored and loaded around
+   calls or used once or twice, 26% register variables saved and restored (the restore repeated at each
+   return), 12% the link, 6% arguments 1-3 stored. A register variable costs a save and a restore, as much as
+   such a local's store and load. So the gain is in allocation by live range, short-lived locals in registers
+   that calls are not expected to keep and need no saving when not live across one, not in more registers
+   kept across calls: work for OPC9's compiler, with 16 registers enough for it.
 4. Only then the Verilog, starting from `opc7hpcpu.v`.
