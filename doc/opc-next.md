@@ -1,7 +1,7 @@
 # A successor to OPC7: design notes
 
 Notes from a discussion on 16/12/2026, for later, with decisions added since (multiply and divide 20/12/2026;
-late miss, bytes, the shifter, `BPERM`, predication, registers and layout 31/12/2026). **Nothing here is built yet.** OPC7 stays as
+late miss, bytes, the shifter, `BPERM`, predication, registers, layout, the instruction list and flags 31/12/2026). **Nothing here is built yet.** OPC7 stays as
 it is until this is taken up. "Agreed" below means that we both thought it right at the time.
 
 ## 1. Aims
@@ -200,6 +200,27 @@ two, as OPC7's `PUSH` macro does now (and that macro's store, using r14 just aft
 stalls: the compiler's README puts `__div4` and `__mod4`'s at about 1% of the SIAL route). An instruction that
 wrote both a register and memory, or a state machine to sequence several, would break the pipeline's one
 write an instruction.
+
+**The PSR and flags (31/12/2026).** In OPC7's compiled code a conditional jump's flags come from a compare
+almost every time (BASIC by CG, 2,607 conditional jumps: `cmp` 61.8%, `scmp` 37.4%, anything else 0.8%; the CLI
+the same; the ROM `cmp` 64%, `sub` 14%, `and` 10% for bit tests, `lld` 5.5%, `mov` 3.4%), with the conditions
+`nz` and `z` about 60%, `mi` and `pl` about 38% (half of them after `scmp`) and `c`, `nc` about 1%. So:
+- **Only the ALU sets flags.** `ADD` and `SUB` (the compare is a `SUB` to r0) set V, S, C and Z; `AND`, `OR`
+  and `XOR` set S and Z (bit tests); the shifts set C, S and Z (C for `RORC` and `ROLC`). Loads, `LDB`, `IN`,
+  `LMOV`, `MOVT` and `JSR`'s link set none, nor do stores, `OUT` and jumps. Compiled code loses nothing; the
+  ROM's tests straight after a load or move (about 9% of its conditional jumps) gain a compare. The cache's
+  load data no longer feeds zero detection and the PSR, and the flags come from one place, the ALU in EX.
+- **Sixteen conditions in `JP`'s field**, as ARM's, V kept apart: `Z`, `NZ`, `C`, `NC`, `MI`, `PL`, `VS`,
+  `VC`; unsigned `HI`, `LS`; signed `GE`, `LT`, `GT`, `LE` (from S XOR V, and Z); always; and one spare
+  (never, or kept for later). No `SCMP`: a `SUB` then `LT` does it, and `GT` and `LE` let a constant be
+  compared without swapping the operands.
+- **The PSR** keeps V, S, C, Z, EI and SWI; `GETPSR` and `PUTPSR` stay, and `GETPSR` no longer needs OPC7's
+  V in bit 31 (for `mi.` to test it), as `JP VS` does that. An interrupt saves the PC and the PSR and `RTI`
+  restores them, as in OPC7.
+- **No `ADC` or `SBC` in the first version.** The adder has a carry in already, so each would cost only an
+  opcode, and they would make a 64-bit add two instructions rather than three and a jump, but the counts
+  show little call (C tested in about 1% of compiled code's jumps; multiplying is the co-processor's):
+  measured on OPC9 before adding.
 
 ## 5. Open questions
 
