@@ -360,7 +360,7 @@ access of about 6 SDRAM cycles. So:
   default). ClockSP5 average 141.6 -> 170.1 MHz (procedure call 73.8 -> 110.7); RSelpBM 9.55 -> 7.63 s;
   RStextBM 0.33 -> 0.27 s.
 
-### Taking a cache miss a cycle later: timing mock-ups, 06/12/2026 (parked for the ECP5)
+### Taking a cache miss a cycle later: timing mock-ups, 06/12/2026 (deferred to OPC7's successor, 31/12/2026: doc/opc-next.md)
 
 The idea (above): the caches answer every access as a hit and report a miss a cycle later from a register;
 the CPU replays (a wrong instruction word is cancelled as it enters EA and fetched again; a load whose data

@@ -1,6 +1,7 @@
 # A successor to OPC7: design notes
 
-Notes from a discussion on 16/12/2026, for later. **Nothing here is decided or built.** OPC7 stays as
+Notes from a discussion on 16/12/2026, for later, with decisions added since (multiply and divide 20/12/2026;
+late miss, bytes, the shifter and `BPERM` 31/12/2026). **Nothing here is decided or built.** OPC7 stays as
 it is until this is taken up. "Agreed" below means that we both thought it right at the time.
 
 ## 1. Aims
@@ -116,7 +117,7 @@ cache line. Compiled code has none; the ROM has four or five.
 leaves it whole), with one-bit `RORC` and `ROLC` through carry for multi-word shifts.
 
 **The shift done in MEM**, the register still written in EX: 4 of the 15 inputs of EX's result mux go
-(the shifts, `BEXT`, `BDEP`). The operand is needed a stage sooner: 71% of BASIC's shifts and 60% of
+(the shifts; `BEXT` and `BDEP` too, which have since gone, 31/12/2026). The operand is needed a stage sooner: 71% of BASIC's shifts and 60% of
 the CLI's use the result just before them, and would stall one cycle with a new forwarding path, or
 two without. Shifts are about 2.5% of instructions.
 
@@ -128,6 +129,35 @@ their wide multiplexers help):
 | One bit, as now | about 66 | 339-373 | 66 | 339-382 |
 | Left only, 0-31 | about 180 | 188-194 | 221 | 170-182 |
 | `ASL LSR ASR ROL ROR`, 0-31 | about 330 | 129-144 | 338 | 119-130 |
+
+**Bytes: word addressing, with `LDB` and `STB` (31/12/2026).** Everything stays word addressed: `LD`, `STO`,
+jumps, the PC, pointers and stack frames, as OPC and BCPL both have it. Only `LDB rd, rs1, imm` and
+`STB rd, rs1, imm` read their address, still `rs1 + imm` from the same adder, as a byte address: byte `EA & 3` of
+word `EA >> 2`, as BCPL's `%` defines it (the word address times 4 plus the byte number). `LDB` zero-extends;
+`STB` writes the byte alone. There are no halfwords, no signed byte loads, no alignment rules and no scaled
+index (no address made from two registers): not a byte-addressed machine like ARM or RISC-V, only enough for
+strings and storage. BCPL's `s%i` becomes `asl`, `add`, `ldb` (3 instructions, against 5 on OPC7) and a write
+`asl`, `add`, `stb` (3, against about 10); a loop over a string can keep a byte address and step it. The cost:
+a 4-bit byte mask in each write buffer entry (the SDRAM's DQM lines, used now for write protection, do it), the
+block RAMs' byte write enables for the data cache, the store's byte copied to all four lanes, and a byte
+multiplexer on the load data (`LDB` may take a cycle longer before its result is used, rather than slowing every
+load). Byte addresses for 1M words need 22 bits of the 32-bit address.
+
+**No `BEXT` or `BDEP`.** `LDB` and `STB` do their work.
+
+**A barrel shifter**, for the shifts by n above (`ASL`, `LSR`, `ASR`, `ROR` by 0-31, in MEM): the trial shifters
+show it fits both FPGAs.
+
+**No `BPERM`, to begin with (31/12/2026).** With `LDB`, `STB` and the shifter, nearly all of OPC7's uses become
+one instruction: keeping byte 0 (71% of them) is `AND` 255, clearing a byte before a byte store and `BEXT`/`BDEP`'s
+work go to `STB` and `LDB`, bytes move with shifts and rotates. What only it would do in one instruction (a middle
+byte taken down, a byte of a register cleared, the bytes reversed, which our code never needs: OPC's byte order is
+FAT's) is a handful of instructions in 64,000, while it would cost a byte crossbar beside the shifter, another
+input to MEM's result, and tests and compiler support. Its opcode is kept free. If the emulator shows hot code it
+would help, it comes back in a regular form: `BPERM rd, rs2, rs1, n`, `rd = rs2 BPERM (rs1 + n)`, each octal
+digit of the address (bits 11-0) choosing an output byte (0-3 a byte of rs2, 4 zero; 5-7 to be decided), every
+digit meaning the same; `rs1 = r0` gives a constant mapping, `n = 0` a run-time one, and a run-time byte index
+must be masked to 0-3 (`AND`) first, as the address carries into the next digit.
 
 ## 5. Open questions
 
@@ -150,20 +180,10 @@ doesn't try. Test that before deciding.
 - If predication stays: 3 + 5 + three of 4 leaves a 12-bit immediate, and the predicate `001` (never)
   can select a second page of 32 unpredicated instructions. (`000` is always.)
 
-**Bytes: unresolved.** Two ways:
-
-1. *Word loads and stores only, with `BEXT` and `BDEP`*, as now. Nothing changes in the caches, the
-   write buffer or the address path.
-2. *Byte loads and stores.* Fewer instructions for strings, but:
-   - the write buffer needs a mask for each byte (the SDRAM has them: write protection uses them for
-     whole words), and the data cache a way to write one byte;
-   - the address is awkward. BCPL's `s%i` is a word pointer and a byte index, so
-     `(rs1 << 2) + rs2` suits it, but breaks the `rs1 + imm` rule. A byte address in a register keeps
-     the rule and costs an instruction or two to make.
-
-**`BPERM`** can probably go either way. About 88% of its uses in BASIC and the CLI become one
-instruction: `AND` with 255 or -256, or a shift by 8, 16 or 24. Some of the rest clear one byte of a
-word for a byte store. With way 1, check what those would cost without it.
+**Bytes and `BPERM`:** settled 31/12/2026 (section 4). The two ways considered were word access only with `BEXT`
+and `BDEP` (nothing changing in the caches, the write buffer or the address path), and byte loads and stores; the
+awkward part of the second, BCPL's `s%i` being a word pointer and a byte index, is met by `LDB` and `STB` taking a
+byte address made by `asl` and `add`, rather than an address adder for two registers.
 
 **Address width.** Keep the 20-bit address port, as a parameter. A wider one changes the cache tags
 and the memory map.
@@ -257,6 +277,17 @@ Since then (18-19/12/2026), in OPC7HP:
   and the median fell from 86.4 to 79.6. A successor's critical paths should be short by design, not
   by placement or mapping luck: the tag compare and wait feeding few registers, ideally through a
   registered stage.
+
+**Late miss: deferred to the successor (31/12/2026).** Taking a cache miss a cycle later (assume a hit, find the
+miss from a registered wait, replay) is not to be added to OPC7HP. The Tang Nano mock-ups of 06/12/2026 gave
+medians of 85.0 MHz (2-way) and 88.4 (direct mapped) against 82.7, but since then the box and the EA and delay
+mapping fixes have raised the Tang's median to about 87.5 without it, and on the ULX3S the limit is the
+instruction word's block RAM, the way select and decode, which a late miss alone doesn't touch. The replay would
+meet early jumps, waits that only gate enables (c176451) and the jump-shadow store fix (e88a101) at once: much
+risk for perhaps one PLL step on the Tang. It belongs in the successor's fetch unit with the two-entry buffer
+and registered early jumps, and so does the SDRAM controller path fix worked out with it (a registered write
+buffer head, the open row in flip-flops: described in `synthesis/tangnano20k/README.md`, "Taking a cache miss a
+cycle later").
 
 ## 6. Translating OPC7 code
 
