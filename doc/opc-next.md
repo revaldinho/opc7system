@@ -1,7 +1,7 @@
 # A successor to OPC7: design notes
 
 Notes from a discussion on 16/12/2026, for later, with decisions added since (multiply and divide 20/12/2026;
-late miss, bytes, the shifter, `BPERM` and predication 31/12/2026). **Nothing here is built yet.** OPC7 stays as
+late miss, bytes, the shifter, `BPERM`, predication, registers and layout 31/12/2026). **Nothing here is built yet.** OPC7 stays as
 it is until this is taken up. "Agreed" below means that we both thought it right at the time.
 
 ## 1. Aims
@@ -170,9 +170,24 @@ instructions of arithmetic. In return three bits of every instruction are free, 
 predicated stores had. Predication was part of the earlier OPCs' regularity; the freed bits are to find new
 regularities and simplifications of their own.
 
+**16 registers, and layout C (31/12/2026).** The register file stays at 16 entries: r0 is always zero, and r15,
+no longer the PC (`JP` has a PC of its own), is an ordinary register. 32 registers were weighed (layouts A and a
+fourth, D: a 6-bit opcode, three 5-bit registers and an 11-bit ALU immediate, whose immediates would have fitted:
+98% of BASIC's ALU immediates and all its `ld`/`sto` offsets fit 11 bits, most of the rest being OPC7's `movt`
+halves, which the long form replaces). They were turned down for the clock: both FPGAs' distributed RAM comes in
+16-entry blocks, so 32 entries need a multiplexer after the RAM, on the read of rs1 that feeds the address adder
+and the early jump's fetch address, the path OPC9 is to make faster. And our compiler doesn't fill 16: arguments
+in r1-r3, temporaries in r1-r4, four register variables in r5-r8, r11-r14 frame, globals, link and stack, with r9
+and r10 unused (and r15 now free as well); it lacks register allocation, not registers.
+
+The instruction format is layout C: a 6-bit opcode and three 4-bit register fields, `rd`, `rs2`, `rs1`, leaving
+a 14-bit immediate for `rd = rs2 OP (rs1 + imm)`; instructions with two register fields (`LD`, `STO`, `LDB`,
+`STB`, `JP`, `JSR`) have an 18-bit immediate, and the long forms (`LMOV`, `LJP`, `LJSR`: an opcode and one 4-bit
+field, the register or `LJP`'s condition) 22 bits, 4M words.
+
 ## 5. Open questions
 
-**Predication:** dropped, 31/12/2026 (section 4). Three bits are free, so the layout is next:
+**Predication:** dropped, 31/12/2026 (section 4), and the layout chosen from these: C (section 4).
 
 | Layout (opcode, registers) | ALU immediate | Two-register immediate (`LD`, `STO`, `JP`) | Long form |
 |---|---|---|---|
@@ -180,7 +195,7 @@ regularities and simplifications of their own.
 | B: 5, three of 4 | 15 | 19 | 23 bits, 8M words |
 | C: 6, three of 4 | 14 | 18 | 22 bits, 4M words |
 
-- C is the suggestion here: the instructions discussed, byte loads and stores included, already come to
+- C was the suggestion here: the instructions discussed, byte loads and stores included, already come to
   32 with `MOV` (`ADD` to r0) and `NOT` (`XOR` with -1) dropped.
 - A doubles the register file's RAM and puts a multiplexer before the address adder. Our compiler
   doesn't fill 16 registers: it lacks register allocation, not registers.
