@@ -1,7 +1,7 @@
 # A successor to OPC7: design notes
 
 Notes from a discussion on 16/12/2026, for later, with decisions added since (multiply and divide 20/12/2026;
-late miss, bytes, the shifter and `BPERM` 31/12/2026). **Nothing here is decided or built.** OPC7 stays as
+late miss, bytes, the shifter, `BPERM` and predication 31/12/2026). **Nothing here is built yet.** OPC7 stays as
 it is until this is taken up. "Agreed" below means that we both thought it right at the time.
 
 ## 1. Aims
@@ -159,13 +159,20 @@ digit of the address (bits 11-0) choosing an output byte (0-3 a byte of rs2, 4 z
 digit meaning the same; `rs1 = r0` gives a constant mapping, `n = 0` a run-time one, and a run-time byte index
 must be masked to 0-3 (`AND`) first, as the address carries into the next digit.
 
+**No predication (31/12/2026).** Only `JP` has a condition, in its own field; no other instruction is
+conditional in the first OPC9 (no `CMOV` or the like), and refinements wait for measurements of OPC9 itself.
+In OPC7's compiled code 95% of predicated instructions are jumps (BASIC by CG: predicated jumps 6.0% of its
+44,305 instructions, the rest 0.27%; the CLI 5.8% and 0.27%; the hand-written ROM 10.6% and 3.0%). The rest
+are almost all truth values, `mov r1,r0`, `cmp`, `z.mov r1,r0,-1`, with runs of one instruction (now and then
+two): our compiler does no if-conversion. Without predication a truth value takes a jump round or a few
+instructions of arithmetic. In return three bits of every instruction are free, flags are read only by `JP`
+(and the carry instructions), and no instruction needs a failed-predicate path or the early tests that
+predicated stores had. Predication was part of the earlier OPCs' regularity; the freed bits are to find new
+regularities and simplifications of their own.
+
 ## 5. Open questions
 
-**Is predication worth keeping at all?** With jumps of their own, it would be almost idle. Against
-dropping it: it is part of OPC7's character, and a compiler might use it for short `IF`s, which ours
-doesn't try. Test that before deciding.
-
-**If it goes, three bits are free:**
+**Predication:** dropped, 31/12/2026 (section 4). Three bits are free, so the layout is next:
 
 | Layout (opcode, registers) | ALU immediate | Two-register immediate (`LD`, `STO`, `JP`) | Long form |
 |---|---|---|---|
@@ -177,8 +184,8 @@ doesn't try. Test that before deciding.
   32 with `MOV` (`ADD` to r0) and `NOT` (`XOR` with -1) dropped.
 - A doubles the register file's RAM and puts a multiplexer before the address adder. Our compiler
   doesn't fill 16 registers: it lacks register allocation, not registers.
-- If predication stays: 3 + 5 + three of 4 leaves a 12-bit immediate, and the predicate `001` (never)
-  can select a second page of 32 unpredicated instructions. (`000` is always.)
+- (Had predication stayed: 3 + 5 + three of 4 leaves a 12-bit immediate, and the predicate `001` (never)
+  can select a second page of 32 unpredicated instructions; `000` is always.)
 
 **Bytes and `BPERM`:** settled 31/12/2026 (section 4). The two ways considered were word access only with `BEXT`
 and `BDEP` (nothing changing in the caches, the write buffer or the address path), and byte loads and stores; the
