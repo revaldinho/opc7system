@@ -185,6 +185,22 @@ a 14-bit immediate for `rd = rs2 OP (rs1 + imm)`; instructions with two register
 `STB`, `JP`, `JSR`) have an 18-bit immediate, and the long forms (`LMOV`, `LJP`, `LJSR`: an opcode and one 4-bit
 field, the register or `LJP`'s condition) 22 bits, 4M words.
 
+**Otherwise OPC7's instructions (31/12/2026).** The instruction list is OPC7's, with the changes above: three
+operands, no `CMP` or `SCMP` (a `SUB` to r0), `JP`/`LJP`/`JSR`/`LJSR` for every write to the PC, `LDB`/`STB` and
+no `BEXT`, `BDEP` or `BPERM`, shifts by n, and no `MULSTEP` or `DIVSTEP` (already gone from OPC7: the
+multiply/divide unit). `LMOV` (22 bits, sign extended) and `MOVT` (a register's top half, so that `LMOV` and
+`MOVT` make any 32-bit constant) stay instructions. `MOV` and `NOT` are not opcodes but assembler aliases (or
+macros): `mov rd, rs, imm` is `add rd, r0, rs, imm`, and `not rd, rs` is `xor rd, rs, r0, -1`.
+
+**No `PUSH` or `POP` (31/12/2026).** Compiled code never uses them: the CG compiler addresses its frames through
+r11 with offsets, and only the syslib's helpers and the ROM use the stack (r14). For n registers the stack is
+adjusted once and the registers stored or loaded with offsets, n + 1 instructions:
+`add r14, r0, r14, -3`; `sto r13, r14, 1`; `sto r5, r14, 2`; `sto r6, r14, 3`. A single register costs
+two, as OPC7's `PUSH` macro does now (and that macro's store, using r14 just after the `mov` that changes it,
+stalls: the compiler's README puts `__div4` and `__mod4`'s at about 1% of the SIAL route). An instruction that
+wrote both a register and memory, or a state machine to sequence several, would break the pipeline's one
+write an instruction.
+
 ## 5. Open questions
 
 **Predication:** dropped, 31/12/2026 (section 4), and the layout chosen from these: C (section 4).
@@ -196,7 +212,7 @@ field, the register or `LJP`'s condition) 22 bits, 4M words.
 | C: 6, three of 4 | 14 | 18 | 22 bits, 4M words |
 
 - C was the suggestion here: the instructions discussed, byte loads and stores included, already come to
-  32 with `MOV` (`ADD` to r0) and `NOT` (`XOR` with -1) dropped.
+  32 with `MOV` (`ADD` to r0) and `NOT` (`XOR` with -1) dropped (now assembler aliases: section 4).
 - A doubles the register file's RAM and puts a multiplexer before the address adder. Our compiler
   doesn't fill 16 registers: it lacks register allocation, not registers.
 - (Had predication stayed: 3 + 5 + three of 4 leaves a 12-bit immediate, and the predicate `001` (never)
