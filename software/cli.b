@@ -155,11 +155,26 @@ AND copyfile(from, to, which) = VALOF
 }
 
 // dir: name and size, directories marked
-AND showent(name, attr, size) BE
-{ writes(name)
-  TEST (attr & #x10) ~= 0 THEN writes("/") ELSE FOR i = name%0 TO 22 DO wrch(' ')
-  UNLESS (attr & #x10) ~= 0 DO writef(" %i8", size)
-  newline()
+// a FAT date and time (fatdir's written: date << 16 | time) in s as yyyy-mm-dd hh:mm (16 characters), or
+// empty if there is none (31/12/2026)
+AND fatdatestr(dt, s) BE
+{ LET d, t = dt >> 16 & #xFFFF, dt & #xFFFF
+  LET put(s, i, n, w) BE FOR k = w - 1 TO 0 BY -1 DO { s%(i + k) := '0' + n REM 10; n := n / 10 }
+  s%0 := 0
+  IF d = 0 RETURN
+  put(s, 1, 1980 + (d >> 9), 4); s%5 := '-'; put(s, 6, d >> 5 & 15, 2); s%8 := '-'; put(s, 9, d & 31, 2)
+  s%11 := ' '; put(s, 12, t >> 11, 2); s%14 := ':'; put(s, 15, t >> 5 & 63, 2)
+  s%0 := 16
+}
+
+AND showent(name, attr, size, dt) BE
+{ LET s = VEC 4
+  writes(name)
+  TEST (attr & #x10) ~= 0
+  THEN { writes("/"); FOR i = name%0 + 1 TO 22 DO wrch(' '); writes("         ") }
+  ELSE { FOR i = name%0 TO 22 DO wrch(' '); writef(" %i8", size) }
+  fatdatestr(dt, s)
+  writef("  %s*n", s)
 }
 
 AND cmd_dir() BE

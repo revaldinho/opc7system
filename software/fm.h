@@ -36,7 +36,7 @@ MANIFEST {
   pn_n = 65; pn_top = 66; pn_sel = 67; pn_ents = 68; pn_pool = 69; pn_used = 70; pn_files = 71
   pn_dirs = 72; pn_marks = 73; pn_mbytes = 74; pn_size = 75
   // an entry: its attributes, size and mark, then its name (a string)
-  en_attr = 0; en_size = 1; en_mark = 2; en_name = 3
+  en_attr = 0; en_size = 1; en_mark = 2; en_date = 3; en_name = 4
   // the keyboard's keys without ASCII (KM: the PS/2 keyboard)
   k_up = #x80; k_down = #x81; k_left = #x82; k_right = #x83; k_home = #x84; k_end = #x85
   k_pgup = #x86; k_pgdn = #x87; k_ins = #x88; k_f1 = #x91; k_f2 = #x92; k_f3 = #x93; k_f5 = #x95
@@ -106,10 +106,21 @@ AND fm_info() BE
   ELSE IF p!pn_sel < p!pn_n DO
   { LET e = (p!pn_ents)!(p!pn_sel)
     LET s = e + en_name
-    FOR k = 1 TO (s%0 <= fm_cols - 22 -> s%0, fm_cols - 22) DO fm_putch(s%k)
-    IF s%0 > fm_cols - 22 DO fm_putch('~')
-    fm_putch(' ')
+    LET d = VEC 4
+    LET t = VEC 10
+    LET w = 0                                          // the name's room: what the size and date leave
+    fatdatestr(e!en_date, d)
+    fm_clr()
     TEST fm_isdir(e) THEN fm_put("<DIR>") ELSE { fm_putn(e!en_size); fm_put(" bytes") }
+    IF d%0 > 0 DO { fm_put("  "); fm_put(d) }
+    FOR k = 0 TO fmbuf%0 DO t%k := fmbuf%k
+    w := fm_cols - 22 - fmbuf%0 - 1
+    IF w < 12 DO w := 12
+    fm_clr()
+    FOR k = 1 TO (s%0 <= w -> s%0, w) DO fm_putch(s%k)
+    IF s%0 > w DO fm_putch('~')
+    fm_putch(' ')
+    fm_put(t)
   }
   WHILE fmbuf%0 < fm_cols - 20 DO fm_putch(' ')
   fm_putn(p!pn_files); fm_put((p!pn_files = 1 -> " file ", " files ")); fm_putn(p!pn_dirs)
@@ -169,14 +180,14 @@ AND fm_draw() BE
 }
 
 // ---------------------------------------------------------------- the panels' entries
-AND fm_add(name, attr, size) BE
+AND fm_add(name, attr, size, dt) BE
 { LET p = fmcur
   LET w = en_name + name%0 / 4 + 1
   LET e = 0
   IF p!pn_n >= fm_maxent | p!pn_used + w > fm_poolw RETURN
   e := p!pn_pool + p!pn_used
   p!pn_used := p!pn_used + w
-  e!en_attr, e!en_size, e!en_mark := attr, size, FALSE
+  e!en_attr, e!en_size, e!en_mark, e!en_date := attr, size, FALSE, dt
   FOR k = 0 TO name%0 DO (e + en_name)%k := name%k
   (p!pn_ents)!(p!pn_n) := e
   p!pn_n := p!pn_n + 1

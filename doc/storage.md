@@ -72,7 +72,7 @@ command) would save most of the wait, if loading programs needs it.
 | `fatopen(path)` | a handle for a file or a directory, or 0 (`fe_notfound`) |
 | `fatrdch(h)`, `fatread(h, v, n)` | the next byte (or `endstreamch`); up to n bytes into `v%0` onwards, how many |
 | `fatsize(h)`, `fatclose(h)` | a file's size (a directory's: `maxint`); close |
-| `fatdir(path, fn)` | `fn(name, attr, size)` for each entry but `.`, `..` and the volume label: how many, or -1 |
+| `fatdir(path, fn)` | `fn(name, attr, size, written)` for each entry but `.`, `..` and the volume label: how many, or -1; `written` is the FAT date << 16 \| the FAT time (31/12/2026; the CLI's `fatdatestr` shows it as yyyy-mm-dd hh:mm) |
 | `fatinfo()` | 16 or 32 once mounted, else 0 |
 
 - The filesystem: the first FAT partition in the partition table, or one from block 0 (a card
@@ -219,7 +219,7 @@ isn't mistaken for BASIC's `>` (23/12/2026). The commands:
 
 | Command | |
 |---|---|
-| `dir [path]`, `ls` | a directory: names, sizes, `/` for directories |
+| `dir [path]`, `ls` | a directory: names, sizes, `/` for directories, the dates and times written (31/12/2026) |
 | `cd [path]` | the current directory (`..`, `/`; no argument: the root), shown in the prompt |
 | `type file`, `cat` | a text file |
 | `cls` | clear the screen |
@@ -258,7 +258,8 @@ For a real card, `system/mkcard.sh` makes `build/card/`: `CLI.BIN` and a set of 
 `fm` (`software/fm.h`, part of the CLI) shows two panels of directory entries on the display, in
 the style of Norton Commander. Both start in the current directory; on leaving, the CLI's directory
 is the active panel's. It takes its size from the mode (22/12/2026): below, the 64 x 32 screen; at 80 x 50 each
-panel is 39 columns, its names 30, with 44 rows of entries, and the last five rows the same.
+panel is 39 columns, its names 30, with 44 rows of entries, and the last five rows the same. Row 28 shows the
+selected entry's date and time written (31/12/2026), its name cut to make room.
 
 ```
 /                              |/SUBDIR                     (row 0: the active one inverted)
@@ -267,7 +268,7 @@ panel is 39 columns, its names 30, with 44 rows of entries, and the last five ro
 *BIG.BIN                  40000| CMP.BIN               14844
  ...                           |                            (rows 1-26)
 ----------------------------------------------------------- (row 27)
-BIG.BIN 40000 bytes                          49 files 1 dir (row 28: the selection, or the marked)
+BIG.BIN 40000 bytes  2025-12-04 00:00       49 files 1 dir (row 28: the selection, or the marked)
 Delete BIG.BIN? (Y/N)                                       (row 29: messages and questions)
 > dir                                                       (row 30: the command line)
 1 Help 2 Name 3 View 5 Copy 6 Move 7 Mkdir 8 Del 10 Quit  ? help

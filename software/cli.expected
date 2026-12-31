@@ -17,64 +17,64 @@ fm           the file manager
 recv name    a file from the UART (sendfile.py)
 quit         end the CLI
 CLI /> mem
-68444 words free, the largest block 68443
+68020 words free, the largest block 68019
 CLI /> dir
-HELLO.TXT                     37
-A long file name.txt          27
-SUBDIR/
-BIG.BIN                    40000
-EMPTY.TXT                      0
-F00.TXT                        7
-F01.TXT                        7
-F02.TXT                        7
-F03.TXT                        7
-F04.TXT                        7
-F05.TXT                        7
-F06.TXT                        7
-F07.TXT                        7
-F08.TXT                        7
-F09.TXT                        7
-F10.TXT                        8
-F11.TXT                        8
-F12.TXT                        8
-F13.TXT                        8
-F14.TXT                        8
-F15.TXT                        8
-F16.TXT                        8
-F17.TXT                        8
-F18.TXT                        8
-F19.TXT                        8
-F20.TXT                        8
-F21.TXT                        8
-F22.TXT                        8
-F23.TXT                        8
-F24.TXT                        8
-F25.TXT                        8
-F26.TXT                        8
-F27.TXT                        8
-F28.TXT                        8
-F29.TXT                        8
-F30.TXT                        8
-F31.TXT                        8
-F32.TXT                        8
-F33.TXT                        8
-F34.TXT                        8
-F35.TXT                        8
-F36.TXT                        8
-F37.TXT                        8
-F38.TXT                        8
-F39.TXT                        8
-CLI.BIN                   107168
-HELLO.BIN                  11676
-SDDIR.BIN                  59332
-OUTTEST.BIN                58576
-BASIC.BIN                 236548
+HELLO.TXT                     37  2025-12-04 00:00
+A long file name.txt          27  2025-12-04 00:00
+SUBDIR/                           2025-12-04 00:00
+BIG.BIN                    40000  2025-12-04 00:00
+EMPTY.TXT                      0  2025-12-04 00:00
+F00.TXT                        7  2025-12-04 00:00
+F01.TXT                        7  2025-12-04 00:00
+F02.TXT                        7  2025-12-04 00:00
+F03.TXT                        7  2025-12-04 00:00
+F04.TXT                        7  2025-12-04 00:00
+F05.TXT                        7  2025-12-04 00:00
+F06.TXT                        7  2025-12-04 00:00
+F07.TXT                        7  2025-12-04 00:00
+F08.TXT                        7  2025-12-04 00:00
+F09.TXT                        7  2025-12-04 00:00
+F10.TXT                        8  2025-12-04 00:00
+F11.TXT                        8  2025-12-04 00:00
+F12.TXT                        8  2025-12-04 00:00
+F13.TXT                        8  2025-12-04 00:00
+F14.TXT                        8  2025-12-04 00:00
+F15.TXT                        8  2025-12-04 00:00
+F16.TXT                        8  2025-12-04 00:00
+F17.TXT                        8  2025-12-04 00:00
+F18.TXT                        8  2025-12-04 00:00
+F19.TXT                        8  2025-12-04 00:00
+F20.TXT                        8  2025-12-04 00:00
+F21.TXT                        8  2025-12-04 00:00
+F22.TXT                        8  2025-12-04 00:00
+F23.TXT                        8  2025-12-04 00:00
+F24.TXT                        8  2025-12-04 00:00
+F25.TXT                        8  2025-12-04 00:00
+F26.TXT                        8  2025-12-04 00:00
+F27.TXT                        8  2025-12-04 00:00
+F28.TXT                        8  2025-12-04 00:00
+F29.TXT                        8  2025-12-04 00:00
+F30.TXT                        8  2025-12-04 00:00
+F31.TXT                        8  2025-12-04 00:00
+F32.TXT                        8  2025-12-04 00:00
+F33.TXT                        8  2025-12-04 00:00
+F34.TXT                        8  2025-12-04 00:00
+F35.TXT                        8  2025-12-04 00:00
+F36.TXT                        8  2025-12-04 00:00
+F37.TXT                        8  2025-12-04 00:00
+F38.TXT                        8  2025-12-04 00:00
+F39.TXT                        8  2025-12-04 00:00
+CLI.BIN                   109428  2025-12-04 00:00
+HELLO.BIN                  11676  2025-12-04 00:00
+SDDIR.BIN                  59492  2025-12-04 00:00
+OUTTEST.BIN                58736  2025-12-04 00:00
+BASIC.BIN                 236708  2025-12-04 00:00
 50 entries
 CLI /> cd subdir
 CLI /subdir> dir
-Deeper/
-INNER.TXT                     15
-CMP.BIN                    12988
+Deeper/                           2025-12-04 00:00
+INNER.TXT                     15  2025-12-04 00:00
+CMP.BIN                    12988  2025-12-04 00:00
 3 entries
 CLI /subdir> type inner.txt
 Inside SUBDIR.
@@ -125,7 +125,7 @@ nothere.txt: not found
 CLI /> cd hello.txt
 hello.txt: not a directory
 CLI /> ls /subdir/deeper
-end.txt                       22
+end.txt                       22  2025-12-04 00:00
 1 entry
 CLI /> type f05.txt
 file 5
@@ -176,11 +176,11 @@ FAT16, root:
   F37.TXT 8
   F38.TXT 8
   F39.TXT 8
-  CLI.BIN 107168
+  CLI.BIN 109428
   HELLO.BIN 11676
-  SDDIR.BIN 59332
-  OUTTEST.BIN 58576
-  BASIC.BIN 236548
+  SDDIR.BIN 59492
+  OUTTEST.BIN 58736
+  BASIC.BIN 236708
 50 entries
 SUBDIR:
     Deeper/
@@ -245,8 +245,8 @@ CLI /> copy hello.txt "My files"
 CLI /> copy "My files/hello.txt" "My files/Copy of hello.txt"
 CLI /> ren "My files/Copy of hello.txt" "My files/second copy.txt"
 CLI /> dir "My files"
-hello.txt                     37
-second copy.txt               37
+hello.txt                     37  2026-12-04 00:00
+second copy.txt               37  2026-12-04 00:00
 2 entries
 CLI /> type "My files/second copy.txt"
 Hello from the SD card.
@@ -264,18 +264,18 @@ subdir: a directory
 CLI /> rm "My files/hello.txt"
 CLI /> mv "My files/second copy.txt" /subdir
 CLI /> dir subdir
-Deeper/
-INNER.TXT                     15
-CMP.BIN                    12988
-bprog                         38
-second copy.txt               37
+Deeper/                           2025-12-04 00:00
+INNER.TXT                     15  2025-12-04 00:00
+CMP.BIN                    12988  2025-12-04 00:00
+bprog                         38  2026-12-04 00:00
+second copy.txt               37  2026-12-04 00:00
 5 entries
 CLI /> rm "subdir/second copy.txt"
 CLI /> rm "My files"
 CLI /> fm
 CLI /fmdir> dir
-HELLO.TXT                     37
-F01.TXT                        7
+HELLO.TXT                     37  2026-12-04 00:00
+F01.TXT                        7  2026-12-04 00:00
 2 entries
 
 Press a key
@@ -284,8 +284,8 @@ Hello World!
 
 Press a key
 CLI /> dir fmdir
-HELLO.TXT                     37
-F01.TXT                        7
+HELLO.TXT                     37  2026-12-04 00:00
+F01.TXT                        7  2026-12-04 00:00
 2 entries
 CLI /> type moved.txt
 file 2
@@ -315,59 +315,62 @@ CLI /> date 2026-13-01 00:00
 date: not a date and time from 2000 to 2099
 CLI /> date 30/12/2026
 date yyyy-mm-dd hh:mm[:ss]
+CLI /> copy hello.txt dated.txt
 CLI /> dir
-HELLO.TXT                     37
-A long file name.txt          27
-SUBDIR/
-BIG.BIN                    40000
-EMPTY.TXT                      0
-F00.TXT                        7
-F01.TXT                        7
-F02.TXT                        7
-F03.TXT                        7
-F04.TXT                        7
-F05.TXT                        7
-F06.TXT                        7
-F07.TXT                        7
-F08.TXT                        7
-F09.TXT                        7
-F10.TXT                        8
-F11.TXT                        8
-F12.TXT                        8
-F13.TXT                        8
-F14.TXT                        8
-F15.TXT                        8
-F16.TXT                        8
-F17.TXT                        8
-F18.TXT                        8
-F19.TXT                        8
-F20.TXT                        8
-F21.TXT                        8
-F22.TXT                        8
-F23.TXT                        8
-F24.TXT                        8
-F25.TXT                        8
-F26.TXT                        8
-F27.TXT                        8
-F28.TXT                        8
-F29.TXT                        8
-F30.TXT                        8
-F31.TXT                        8
-F32.TXT                        8
-F33.TXT                        8
-F34.TXT                        8
-F35.TXT                        8
-F36.TXT                        8
-F37.TXT                        8
-F38.TXT                        8
-F39.TXT                        8
-CLI.BIN                   107168
-HELLO.BIN                  11676
-SDDIR.BIN                  59332
-OUTTEST.BIN                58576
-BASIC.BIN                 236548
-50 entries
+HELLO.TXT                     37  2025-12-04 00:00
+A long file name.txt          27  2025-12-04 00:00
+SUBDIR/                           2025-12-04 00:00
+BIG.BIN                    40000  2025-12-04 00:00
+EMPTY.TXT                      0  2025-12-04 00:00
+F00.TXT                        7  2025-12-04 00:00
+F01.TXT                        7  2025-12-04 00:00
+F02.TXT                        7  2025-12-04 00:00
+F03.TXT                        7  2025-12-04 00:00
+F04.TXT                        7  2025-12-04 00:00
+F05.TXT                        7  2025-12-04 00:00
+F06.TXT                        7  2025-12-04 00:00
+F07.TXT                        7  2025-12-04 00:00
+F08.TXT                        7  2025-12-04 00:00
+F09.TXT                        7  2025-12-04 00:00
+F10.TXT                        8  2025-12-04 00:00
+F11.TXT                        8  2025-12-04 00:00
+F12.TXT                        8  2025-12-04 00:00
+F13.TXT                        8  2025-12-04 00:00
+F14.TXT                        8  2025-12-04 00:00
+F15.TXT                        8  2025-12-04 00:00
+F16.TXT                        8  2025-12-04 00:00
+F17.TXT                        8  2025-12-04 00:00
+F18.TXT                        8  2025-12-04 00:00
+F19.TXT                        8  2025-12-04 00:00
+F20.TXT                        8  2025-12-04 00:00
+F21.TXT                        8  2025-12-04 00:00
+F22.TXT                        8  2025-12-04 00:00
+F23.TXT                        8  2025-12-04 00:00
+F24.TXT                        8  2025-12-04 00:00
+F25.TXT                        8  2025-12-04 00:00
+F26.TXT                        8  2025-12-04 00:00
+F27.TXT                        8  2025-12-04 00:00
+F28.TXT                        8  2025-12-04 00:00
+F29.TXT                        8  2025-12-04 00:00
+F30.TXT                        8  2025-12-04 00:00
+F31.TXT                        8  2025-12-04 00:00
+F32.TXT                        8  2025-12-04 00:00
+F33.TXT                        8  2025-12-04 00:00
+F34.TXT                        8  2025-12-04 00:00
+F35.TXT                        8  2025-12-04 00:00
+F36.TXT                        8  2025-12-04 00:00
+F37.TXT                        8  2025-12-04 00:00
+F38.TXT                        8  2025-12-04 00:00
+F39.TXT                        8  2025-12-04 00:00
+CLI.BIN                   109428  2025-12-04 00:00
+HELLO.BIN                  11676  2025-12-04 00:00
+SDDIR.BIN                  59492  2025-12-04 00:00
+OUTTEST.BIN                58736  2025-12-04 00:00
+BASIC.BIN                 236708  2025-12-04 00:00
+dated.txt                     37  2026-12-30 14:31
+51 entries
+CLI /> del dated.txt
 CLI /> mem
-68444 words free, the largest block 68443
+68020 words free, the largest block 68019
 CLI /> quit
 bye

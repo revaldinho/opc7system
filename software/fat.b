@@ -412,10 +412,11 @@ AND fatopen(path) = VALOF
   } REPEAT
 }
 
-// fatdir's: each entry to the caller's fn, but . and ..
+// fatdir's: each entry to the caller's fn, but . and ..: fn(name, attributes, size, written), written being
+// the FAT date << 16 | the FAT time (31/12/2026; fatdatestr shows it)
 AND listone(v, o, name, short, arg) = VALOF
 { UNLESS v%o = '.' DO
-  { (arg!0)(name, v%(o + 11), get32(v, o + 28))
+  { (arg!0)(name, v%(o + 11), get32(v, o + 28), get16(v, o + 24) << 16 | get16(v, o + 22))
     arg!1 := arg!1 + 1
   }
   RESULTIS FALSE
