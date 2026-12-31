@@ -206,7 +206,9 @@ AND cmd_date() BE
     { writes("date yyyy-mm-dd hh:mm[:ss]*n"); RETURN }
     v!0, v!1, v!2 := num(d, 1, 4), num(d, 6, 2), num(d, 9, 2)
     v!3, v!4, v!5 := num(t, 1, 2), num(t, 4, 2), t%0 = 8 -> num(t, 7, 2), 0
-    UNLESS rtcset(v) DO { writes("date: no calendar clock, or not a date from 2000 to 2099*n"); RETURN }
+    UNLESS 2000 <= v!0 <= 2099 & 1 <= v!1 <= 12 & 1 <= v!2 <= 31 & 0 <= v!3 <= 23 & 0 <= v!4 <= 59 & 0 <= v!5 <= 59 DO
+    { writes("date: not a date and time from 2000 to 2099*n"); RETURN }
+    UNLESS rtcset(v) DO { writes("date: no calendar clock (it didn't answer)*n"); RETURN }
   }
   UNLESS rtcget(v) DO { writes("no calendar clock, or it isn't set (date yyyy-mm-dd hh:mm)*n"); RETURN }
   IF 0 <= v!6 <= 6 DO FOR i = 1 TO 3 DO wrch("SunMonTueWedThuFriSat"%(v!6 * 3 + i))

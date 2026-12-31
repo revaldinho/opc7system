@@ -229,7 +229,7 @@ isn't mistaken for BASIC's `>` (23/12/2026). The commands:
 | `ren from to`, `mv` | rename; to an existing directory, the entry moves into it |
 | `copy from to`, `cp` | copy a file; to an existing directory, the copy goes into it |
 | `mem` | the CLI's heap: words free, the largest block |
-| `date [yyyy-mm-dd hh:mm[:ss]]` | the calendar clock (the ULX3S's), shown, or set (30/12/2026); "no calendar clock, or it isn't set" on the Tang Nano, or before it is set |
+| `date [yyyy-mm-dd hh:mm[:ss]]` | the calendar clock (the ULX3S's), shown, or set (30/12/2026); "no calendar clock, or it isn't set" on the Tang Nano, or before it is set; setting it, "not a date and time from 2000 to 2099" for a bad one, "no calendar clock (it didn't answer)" if the clock doesn't answer (31/12/2026) |
 | `fm` | the file manager (below, 08/12/2026) |
 | `recv name` | a file received over the UART, from `system/sendfile.py` (below, 08/12/2026) |
 | `help`, `quit` | |

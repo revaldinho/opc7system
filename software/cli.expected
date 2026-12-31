@@ -312,7 +312,7 @@ Wed 30 Dec 2026 14:31:00
 CLI /> date
 Wed 30 Dec 2026 14:31:00
 CLI /> date 2026-13-01 00:00
-date: no calendar clock, or not a date from 2000 to 2099
+date: not a date and time from 2000 to 2099
 CLI /> date 30/12/2026
 date yyyy-mm-dd hh:mm[:ss]
 CLI /> dir
