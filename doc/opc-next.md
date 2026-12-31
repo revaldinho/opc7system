@@ -292,6 +292,23 @@ taken: the halt lasts until reset. The CPU needs no halt logic; `hlt` comes from
 (`opc7hsys`), for the testbench to end the simulation, a board to light its LED, and an emulator to stop, the
 platform deciding as OPC7's `__plat_exit` does now.
 
+**The pipeline: five stages (31/12/2026).** OPC7HP (`cpu/opc7hpcpu.v`) has four: the fetch address goes to the
+instruction cache in the cycle before FD (not a stage of its own), FD receives and decodes the word, EA reads
+the registers and adds `src + imm` (loads and stores present their address; stores and `OUT` act as they leave
+EA; early jumps redirect from its adder), MEM receives load data, EX tests the predicate and does the ALU, the
+flags and the register and PC writes. OPC9's is to have five, FETCH, DECODE, EA, MEM, EX:
+- **FETCH** is the new front end, the two-entry fetch buffer with the decision to fetch made from registers (the
+  `FETCH2` trial's extra stage lost clock because the fetch address loop stayed as it was; this is meant to
+  break that loop).
+- **EA** keeps the address adder and the early jumps (`JP`, `LJP`, `JSR`, `LJSR` from its adder).
+- **MEM** gains the barrel shifter (rs2 needed a stage earlier than the ALU needs it) and `LDB`'s byte
+  multiplexer.
+- **EX** keeps the adder and logic, the flags, the register write and a conditional `JP`'s test (or a predicted
+  one's confirmation); no predicate test, no shifts.
+- Interrupts are not a stage: one is taken as an instruction completes in EX, the younger ones cancelled.
+
+The ISA emulator doesn't depend on any of this.
+
 ## 5. Open questions
 
 **Predication:** dropped, 31/12/2026 (section 4), and the layout chosen from these: C (section 4).
@@ -437,6 +454,9 @@ Flags need care: code that relies on those `mov` sets, or on `add pc` and the li
 ## 7. Where to start
 
 1. An emulator and assembler for it, and a version of our compiler (`compiler/bcplcgopc7.b`).
+   Then (the user's plan, 31/12/2026) a simple core that is not pipelined, as `cpu/opc7hcpu.v` is for OPC7HP
+   (96 lines): the one-page version that makes OPC9 a member of the OPC family, and the reference the
+   pipelined one is checked against.
 2. Count instructions **executed**, and memory traffic, for one change at a time: three operands,
    shifts, byte access each way, predication.
 3. Separately, try keeping more locals in registers, r9 and r10 first. That can be tried on OPC7 as it
