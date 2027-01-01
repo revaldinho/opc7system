@@ -210,12 +210,12 @@ the same; the ROM `cmp` 64%, `sub` 14%, `and` 10% for bit tests, `lld` 5.5%, `mo
   `LMOV`, `MOVT` and `JSR`'s link set none, nor do stores, `OUT` and jumps. Compiled code loses nothing; the
   ROM's tests straight after a load or move (about 9% of its conditional jumps) gain a compare. The cache's
   load data no longer feeds zero detection and the PSR, and the flags come from one place, the ALU in EX.
-- **Sixteen conditions in `JP`'s field**, as ARM's, V kept apart: `Z`, `NZ`, `C`, `NC`, `MI`, `PL`, `VS`,
-  `VC`; unsigned `HI`, `LS`; signed `GE`, `LT`, `GT`, `LE` (from S XOR V, and Z); always; and one spare
+- **Sixteen conditions in `JP`'s field**, as ARM's, V kept apart: `Z`, `NZ`, `C`, `NC`, `MI`, `PL`, `V`,
+  `NV`; unsigned `HI`, `LS`; signed `GE`, `LT`, `GT`, `LE` (from S XOR V, and Z); always; and one spare
   (never, or kept for later). No `SCMP`: a `SUB` then `LT` does it, and `GT` and `LE` let a constant be
   compared without swapping the operands.
 - **The PSR** keeps V, S, C, Z, EI and SWI; `GETPSR` and `PUTPSR` stay, and `GETPSR` no longer needs OPC7's
-  V in bit 31 (for `mi.` to test it), as `JP VS` does that. An interrupt saves the PC and the PSR and `RTI`
+  V in bit 31 (for `mi.` to test it), as `JP V` does that. An interrupt saves the PC and the PSR and `RTI`
   restores them, as in OPC7.
 - **No `ADC` or `SBC` in the first version.** The adder has a carry in already, so each would cost only an
   opcode, and they would make a 64-bit add two instructions rather than three and a jump, but the counts
@@ -287,12 +287,12 @@ The others are free; the bracketed ones are kept for instructions that may come 
 
 **Condition numbering (01/01/2027).** `JP`'s and `LJP`'s 4-bit condition field: always is 0, and each
 condition is paired with its opposite, so bit 0 inverts the test (eight conditions computed, then XORed with
-bit 0; ARM pairs them the same way but puts always at 14):
+bit 0; the names pair the same way, `z`/`nz`, `c`/`nc`, `v`/`nv`; ARM pairs them the same way but puts always at 14):
 
 | Code | | Code | | Code | | Code | |
 |---|---|---|---|---|---|---|---|
-| 0 | `al` | 4 | `c` | 8 | `vs` | 12 | `ge` |
-| 1 | (never, spare) | 5 | `nc` | 9 | `vc` | 13 | `lt` |
+| 0 | `al` | 4 | `c` | 8 | `v` | 12 | `ge` |
+| 1 | (never, spare) | 5 | `nc` | 9 | `nv` | 13 | `lt` |
 | 2 | `z` | 6 | `mi` | 10 | `hi` | 14 | `gt` |
 | 3 | `nz` | 7 | `pl` | 11 | `ls` | 15 | `le` |
 
