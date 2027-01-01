@@ -1,7 +1,7 @@
 # A successor to OPC7: design notes
 
 Notes from a discussion on 16/12/2026, for later, with decisions added since (multiply and divide 20/12/2026;
-late miss, bytes, the shifter, `BPERM`, predication, registers, layout, the instruction list, flags, formats and opcodes 31/12/2026). **Nothing here is built yet.** OPC7 stays as
+late miss, bytes, the shifter, `BPERM`, predication, registers, layout, the instruction list, flags, formats and opcodes 31/12/2026; conditions 01/01/2027). **Nothing here is built yet.** OPC7 stays as
 it is until this is taken up. "Agreed" below means that we both thought it right at the time.
 
 ## 1. Aims
@@ -284,6 +284,24 @@ The others are free; the bracketed ones are kept for instructions that may come 
   a byte and bit 1 the I/O space.
 - `ADD` is opcode 0, so an all-zero word is `add r0, r0, r0, 0`: nothing changes but the flags (Z set), as
   OPC7's all-zero `mov r0, r0`.
+
+**Condition numbering (01/01/2027).** `JP`'s and `LJP`'s 4-bit condition field: always is 0, and each
+condition is paired with its opposite, so bit 0 inverts the test (eight conditions computed, then XORed with
+bit 0; ARM pairs them the same way but puts always at 14):
+
+| Code | | Code | | Code | | Code | |
+|---|---|---|---|---|---|---|---|
+| 0 | `al` | 4 | `c` | 8 | `vs` | 12 | `ge` |
+| 1 | (never, spare) | 5 | `nc` | 9 | `vc` | 13 | `lt` |
+| 2 | `z` | 6 | `mi` | 10 | `hi` | 14 | `gt` |
+| 3 | `nz` | 7 | `pl` | 11 | `ls` | 15 | `le` |
+
+In the assembler the condition may be left out, meaning always: `jp r13` is `jp al, r13, 0`, the field all
+zero. Targets are absolute (`rs1 + imm`, or `LJP`'s 22 bits); `jp cond, r0, label` reaches 0x00000-0x1FFFF
+and 0xE0000-0xFFFFF, and the assembler uses `ljp` beyond that. Examples: `jp lt, r0, 0x2040` is `0x93402040`,
+`ljp z, 0x12345` `0xD0812345`, `jsr r13, r4, 0` `0x97500000`, `ljsr r13, 0x3000` `0xD7403000`, `jp r13`
+`0x90340000`. `MOVT`'s immediate bits 17-16 are unused: the assembler requires them zero and the hardware
+ignores them (`lmov r1, 0x5678`; `movt r1, r1, 0x1234` are `0xE0405678`, `0xA0441234`).
 
 **No `HALT`: an `OUT` to I/O port 0x34 (31/12/2026).** Halting is the system's: an `OUT` to 0x34, beside the
 system's control registers at 0x30-0x33, which the system never acknowledges, holding the I/O wait (`dwait`)
