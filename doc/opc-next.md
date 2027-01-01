@@ -298,7 +298,8 @@ bit 0; the names pair the same way, `z`/`nz`, `c`/`nc`, `v`/`nv`; ARM pairs them
 
 In the assembler the condition may be left out, meaning always: `jp r13` is `jp al, r13, 0`, the field all
 zero. Targets are absolute (`rs1 + imm`, or `LJP`'s 22 bits); `jp cond, r0, label` reaches 0x00000-0x1FFFF
-and 0xE0000-0xFFFFF, and the assembler uses `ljp` beyond that. Examples: `jp lt, r0, 0x2040` is `0x93402040`,
+and 0xE0000-0xFFFFF, and the assembler uses `ljp` beyond that. The long forms' 22 bits are an unsigned address for
+`LJP`, `LJSR`, `LLD` and `LSTO` (0-0x3FFFFF), and a signed value only for `LMOV` (-0x200000 to 0x1FFFFF). The assembler rejects the spare condition. Examples: `jp lt, r0, 0x2040` is `0x93402040`,
 `ljp z, 0x12345` `0xD0812345`, `jsr r13, r4, 0` `0x97500000`, `ljsr r13, 0x3000` `0xD7403000`, `jp r13`
 `0x90340000`. `MOVT`'s immediate bits 17-16 are unused: the assembler requires them zero and the hardware
 ignores them (`lmov r1, 0x5678`; `movt r1, r1, 0x1234` are `0xE0405678`, `0xA0441234`).
