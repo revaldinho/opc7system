@@ -206,7 +206,10 @@ almost every time (BASIC by CG, 2,607 conditional jumps: `cmp` 61.8%, `scmp` 37.
 the same; the ROM `cmp` 64%, `sub` 14%, `and` 10% for bit tests, `lld` 5.5%, `mov` 3.4%), with the conditions
 `nz` and `z` about 60%, `mi` and `pl` about 38% (half of them after `scmp`) and `c`, `nc` about 1%. So:
 - **Only the ALU sets flags.** `ADD` and `SUB` (the compare is a `SUB` to r0) set V, S, C and Z; `AND`, `OR`
-  and `XOR` set S and Z (bit tests); the shifts set C, S and Z (C for `RORC` and `ROLC`). Loads, `LDB`, `IN`,
+  and `XOR` set S and Z (bit tests); the barrel shifts (`ASL`, `LSR`, `ASR`, `ROR`) set S and Z and
+  leave C and V unchanged, whatever the amount, 0 included (02/01/2027: so a shift of 0 needs no rule of its own
+  and the shifter no second selection for the last bit out; ARM and x86 leave C unchanged only for a shift of 0,
+  the 68000 clears it, the RISCs have no shift flags); `RORC` and `ROLC` set C, S and Z. Loads, `LDB`, `IN`,
   `LMOV`, `MOVT` and `JSR`'s link set none, nor do stores, `OUT` and jumps. Compiled code loses nothing; the
   ROM's tests straight after a load or move (about 9% of its conditional jumps) gain a compare. The cache's
   load data no longer feeds zero detection and the PSR, and the flags come from one place, the ALU in EX.
